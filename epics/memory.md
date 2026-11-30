@@ -1,21 +1,10 @@
-# Epics memory (global)
+# Mémoire des epics — conventions du projet
 
-> Cap: ≤100 lines. Index only — prune superseded claims. Template: copy to `epics/memory.md`.
-
-## Active
-
-| Feature | Status | Next task | Notes |
-|---------|--------|-----------|-------|
-| — | — | — | — |
-
-## Recently done
-
-<!-- Details live in the dated entry of epics/decisions.md — closed folders are deleted. -->
-| Feature | Closed | One-line summary |
-|---------|--------|------------------|
-| — | — | — |
+> Conventions seulement, quelques lignes. Modèle : `forge/packs/core/templates/memory-epics.md`.
+> Pas d'index ici : ce qui est prévu, en cours ou terminé se lit dans les dossiers (`node forge/packs/core/tools/backlog.mjs list` · `next` · `archive`).
 
 ## Conventions
 
-- Layout style: `E-*/features/*` | `feature-*` — chosen at the first `/forge`, then kept: <!-- write the choice here -->
-- Ceremony default: see `forge/project.md`
+- Identifiants de tâche : choisis à la première `/forge`, puis gardés.
+- Cérémonie par défaut : voir `forge/project.md`
+- Documents produit en français (`docs.language: fr`).
