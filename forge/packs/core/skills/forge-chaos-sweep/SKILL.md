@@ -29,6 +29,8 @@ Measured on a test app with twenty planted problems, on a cheap model: ten gener
 
 ## Who does what
 
+Main records each agent it starts and gets back for the board (`forge/packs/core/rules/board.md`), with the report's name as the task.
+
 - **Main** lists the workflows, deals them, spawns the testers, checks their findings and writes the report. It is the session's own model: the one the human chose to talk to.
 - **Testers** are fresh agents, each with one workflow and one **specialty**: `ux` (how it feels to use), `design` (how it is made to look) or `workflow` (does the whole thing hang together). Their brief is `worker.md`; each reads its own section of `specialties.md` and the reference files it names, and nothing else: no code, no ledger, no other tester's report. They return their report as their final message.
 - **Code readers** are fresh agents on the testers' model, each with one part of the code. Their brief is `code-reader.md`: they read like a junior who has just joined, the documents and the comments first, think again before reporting, and never touch the running app. They and the testers never see each other's reports.
@@ -50,7 +52,7 @@ Chaos is destructive by design. Do what `forge/packs/core/skills/forge-sweep/SKI
 2. **How many testers, and which model.** Look it up first (`forge/packs/core/rules/asking.md`): the request, then `chaos` in `forge/project.md`. What is still open goes in **one question, through the host's question tool**:
    - *The testers' model*: offer the cheapest models **this host lists**, cheapest first. Forge holds no list of models and suggests none by name on its own; if the host shows no choice, the testers inherit the session's model, and the question says so.
    - *How many testers*: default one per specialty for each workflow, so `workflows × 3`. Show the total and what it means: `5 workflows × 3 specialties = 15 testers, 5 at once`. Two testers with the same workflow and the same specialty bring little: on the test app they shared most of their findings, while three specialists on one workflow found almost twice what two generalists did.
-   - *Which area*, when the project has areas and the request names none (`forge/packs/core/rules/areas.md` § 3b): the same call. The number of testers shown is the one for the answer given. This answer is for this run only and is not recorded.
+   - The project has areas and the request names none → every area (`forge/packs/core/rules/areas.md` § 3b); this is not asked.
    Record the answer under `chaos` in `forge/project.md`, so a scheduled run does not ask again. A scheduled run with nothing recorded runs `tool-only` and says so.
 3. **Deal**: `node forge/packs/core/tools/chaos.mjs deal --dir <scratch>/chaos --areas "<workflow>=<url>,…" --workers <n> --angles ux,design,workflow --temperaments impatient,clumsy,curious,stubborn,distracted,hostile,newcomer --run <number of chaos reports so far + 1>`. Each tester gets a workflow, a specialty, a **temperament** (`angles.md`) and a main screen width. No two testers share a workflow and a specialty, and the run number turns temperaments and widths, so the next run meets each workflow differently.
 
@@ -79,7 +81,7 @@ Measured on the same real app, five journey testers on a cheap model: 31 finding
 Many agents at once can hit the host's limits: they share the session's rate limits, and a host refuses agents past its cap (Claude Code: 20 at once by default). So:
 - **Wave 1 is a pilot of 3 testers.** Main notes what each cost (tokens and time, when the host reports them) and whether each returned a report in the asked shape. One that did not → fix the setup before going on.
 - **Projected cost**: pilot average × testers left. When it is more than twice what the plan question announced, ask again before going on (question tool).
-- **Then waves of `at_once`** (default 5), never above the host's cap.
+- **Then waves of `at_once`** (default 5), never above the host's cap. The testers of different workflows inside a wave start in one message.
 - **On a limit or concurrency error: never retry in a loop.** Halve `at_once` and go on. A second error → stop spawning, finish with what has returned, and say in the report which testers did not run.
 - **Stop early when a wave brings nothing new**: every finding of the wave was already reported by an earlier tester. The remaining testers of those workflows are not spawned, and the report says so.
 - Each tester's prompt names `worker.md` and gives its five things: workflow with its URL, specialty, temperament, main screen width, budget; and its account when there is a login. Nothing is added: no list of cases, no hint of what to find. Nothing is added to it: the brief is short on purpose, and the tester's freedom is the method.
@@ -124,11 +126,11 @@ The testers already replayed their own findings. Main does not redo everything; 
    - what was checked and found false, what was seen once, what was not tested;
    - the score: testers run, findings raised, merged, checked, real, false; and what the run cost when the host reports it.
    Copy the replay file of each real signal of the tool to `epics/sweeps/chaos-<date>/` (git-ignored, like the other sweep folders).
-2. One dated line in `epics/decisions.md`. Commit the report and the journal: one commit, no code.
+2. Commit the report: one commit, no code.
 3. **Delete the scratch folder**: deal, notes, walks, the testers' scripts and captures (keep only the captures the report cites, moved to `epics/sweeps/chaos-<date>/`).
 4. **Final message**, 12 lines or fewer: workflows and testers run; the feeling per workflow in one line each when few, else the count of works / shaky / broken; the real problems by severity; what was false; what was not tested; the cost; what needs the human; the report's path.
 
-The fixes are not this skill's job: `/forge-debug <finding>` follows the steps and fixes it, and the next `/forge-sweep` reads the chaos report, replays every open finding first, and records each fixed one as a guard in the ledger.
+The fixes are not this skill's job: what is found is built through `/forge`, which plans the findings as tasks by area and builds them with a team (`/forge-debug <finding>` for one), and the next `/forge-sweep` reads the chaos report, replays every open finding first, and records each fixed one as a guard in the ledger.
 
 ## Anti-goals
 

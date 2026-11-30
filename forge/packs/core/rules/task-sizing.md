@@ -1,45 +1,37 @@
 # Rule: task sizing
 
-How `/forge` decides how many tasks a request becomes. **Default: one task.**
+How `/forge` decides how many tasks a request becomes. **Default: one task.** `forge-plan` § 3c says the same thing.
 
-**Why it matters:** every task pays a fixed cost — a Code agent, a Review agent, often a Quality pass with lenses, a human Go to read, and a set of files. Many small tasks multiply that cost without adding quality, and the human can no longer follow the plan. Past runs split one change into three tasks, then coded and reviewed them in a single pass anyway: the split was paperwork.
+**Why it matters:** every task costs a fresh author, a plan to read and a set of files; many small tasks multiply that without adding quality. Work several authors can build **at once** is the main reason to cut (measured 30 Nov 2026).
 
 ## What a task is
 
 One slice of behaviour that:
 
-- **one Code agent implements in one pass**, and
-- **one reviewer judges from one diff**, and
+- **one fresh author builds in one pass**, and
 - has **at least one acceptance criterion of its own**, verifiable without the other tasks.
 
 A task is a deliverable, not an activity.
 
-## Split only when one of these is true
+## Cut only when
 
-| Reason to split | Example |
-|-----------------|---------|
-| The diff would be too large to review well (roughly >400 changed lines or >10 files) | New domain: store + facade, then the screens that use it |
-| A real dependency boundary: B cannot start until A is merged, and A is useful alone | API contract first, then the client |
-| Different risk needs a different ceremony | A migration (governed) next to a label change (lite) |
-| The human asked for that split | Keep it as stated — do not reinvent it |
+- **Several authors can build it at once:** the cut follows **parts of the code that do not overlap**, each task a slice that owns its files (and its `areas`, `forge/packs/core/rules/depends-on.md`). Same file edited by two tasks → one task, or `shared`.
+- **Different risk needs a different ceremony:** a migration (governed) next to a label change (lite).
+- **The human asked for that split:** keep it as stated.
 
-## Do not split
+## Never cut
 
-- **By activity** — "implement", "write tests", "QA", "docs" are steps inside one task, never tasks.
-- **By layer for its own sake** — tokens / component / page of the same screen is one task unless the diff size rule applies.
-- **By file** or by checklist item.
-- To make a plan look thorough.
+- **By activity** — "implement", "write tests", "QA", "docs" are steps inside one task.
+- **By layer for its own sake**, by checklist item, or to make a plan look thorough.
 
-## Merge test (run before the Go gate)
+## Merge test (before the Go gate)
 
-For each pair of planned tasks, ask:
+For each pair of planned tasks:
 
-1. Would they be coded in the same pass or reviewed from the same diff? → **merge**.
-2. Does one of them have no acceptance criterion of its own? → **fold it into the other** as a DoD line.
-3. Would a reviewer need task B's diff to judge task A? → **merge**.
+1. Would two authors edit the same files? → **merge**.
+2. Would one of them have no acceptance criterion of its own? → **fold it into the other** as a DoD line.
 
 ## Counts
 
-- Most requests: **1 task**. A feature: **1–4 tasks**.
-- More than 5 tasks → the scope is probably two features. Say so and ask the human (`forge/packs/core/rules/asking.md`) instead of producing a long list.
-- Record the reasoning in one line in `feature.md` Notes (`sizing: 2 tasks — API contract precedes client`).
+- Most requests: **1 task**. A feature: **1–4 tasks**; up to **8** in a plan. More → probably two features: say so and ask (`forge/packs/core/rules/asking.md`).
+- Record the reasoning in one line in `feature.md` Notes (`sizing: 3 tasks — API, client, migration; no shared files`). Each is written in full; what is outside the work asked for is an idea (`node forge/packs/core/tools/backlog.mjs idea`).

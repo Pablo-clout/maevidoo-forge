@@ -1,15 +1,14 @@
 # Export sketch (optional)
 
-After Scrum PASS, if `memory-bridge` is enabled and an external store is configured by the human:
+After a task is closed, if `memory-bridge` is enabled and an external store is configured by the human:
 
 ```text
 Title: forge/<task-id> <YYYY-MM-DD>
 Body (≤80 lines):
 - Goal (1 line)
 - Status: done | blocked
-- Decisions (bullets from task notes)
-- Next: path from _next-task-prompt.md
-- Artefacts: key handoff/review paths only
+- What shipped, and the decisions (`backlog.mjs show <feature>/<task-id>`)
+- Next: what `node forge/packs/core/tools/backlog.mjs next` lists
 ```
 
 Do not export full diffs, secrets, or entire pack prose.

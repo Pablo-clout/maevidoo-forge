@@ -26,22 +26,16 @@ A good cut: an ordinary change touches one area. A bad one: ordinary changes kee
 
 | Who | Does |
 |-----|------|
-| Plan (`/forge-plan`, `/forge-light`) | names the area or areas of the task in `task.md` Meta → `areas`. Two areas or more, or shared code: say so and why — it is a wider task, sized and judged as such |
+| Plan (`/forge-plan`) | names the area or areas of the task in `task.md` Meta → `areas`. Two areas or more, or shared code: say so and why — it is a wider task, sized and reviewed as such |
 | Code | stays inside those areas and the shared code they may use. While working: the unit tests of its area (`areas.test`). Needs something from another area → it goes to the shared code, or the task stops with a question; never a direct import |
-| Main | after the work: `areas.check` and `areas.boundary`, then the full checks once (`forge/packs/core/skills/forge-pilot/SKILL.md` § C). `areas.changed` says which areas a change reaches; shared code reaches all of them |
+| Main | after the work: `areas.check` and `areas.boundary`, then the full checks once (`forge/packs/core/skills/forge-pilot/SKILL.md` § D). `areas.changed` says which areas a change reaches; shared code reaches all of them |
 | Review | reads **the diff of the map and of the exception register first**: that is where a bypass shows. A new exception, a raised count, a file moved to shared code that has one user, a member added to the area-facing face of the core → a finding `for: human`, with what it costs. The border lint red → `blocks merge? yes` |
 
 ## 3b. The sweeps in a project that has areas (`/forge-sweep`, `/forge-ux-sweep`, `/forge-chaos-sweep`, `/forge-code-sweep`, `/forge-regression`)
 
 **Which area.** An area name in the request limits the run to that area: its features, its screens, its workflows, read from the map and `docs/features.md`. Several names are allowed.
 
-**Nothing said, and a human is there** → main asks, once, through the host's question tool (`forge/packs/core/rules/asking.md`), before anything is started: *Which area do you want tested?* The question lists the areas by name, and offers:
-- the areas that changed since the last sweep (`areas.changed`, or the lines of `epics/to-sweep.md`) — first, and recommended when there are any;
-- the whole app;
-- one area, typed by name.
-A chaos sweep puts it in the same call as its question on testers and model.
-
-**Nothing said, and nobody is there** (a scheduled run) → the whole app, as before. It never waits.
+**Nothing said** → **the whole app, every area at once**, human there or not: one share of the run per area (its testers, reviewers or readers), all the areas started together, 8 agents at once at most, then the pass of whole journeys across areas. It does not ask which area: the question cost a turn and the usual answer was "all". The sweep queue (`node forge/packs/core/tools/sweep-queue.mjs list`) still orders what is looked at first inside each area. It never waits.
 
 **What a run on one area leaves out, and says so.** The journeys that cross areas are not walked: the report names them under *Not tested* (`cross-area journeys — not walked, run on <area> only`). A finding whose cause is in the shared code is fixed only when the full checks pass afterwards, and its fix is verified on every area that uses that code; a sweep that cannot do that leaves it `open`, `why: shared code — needs a whole-app run`.
 
@@ -49,9 +43,11 @@ A chaos sweep puts it in the same call as its question on testers and model.
 
 **The code sweep** reads one part per area and the shared code as a part of its own; on the whole app it adds one reader for the map and its exceptions. **The regression pack** carries the area of each scenario, and `--area` plays those alone; a scenario that crosses areas names them all and runs with each.
 
-**Fix batches follow the areas**: one batch never mixes two areas, and what touches the shared code is a batch of its own, fixed last. Batches still run one after the other.
+**Fix batches follow the areas**: one batch never mixes two areas, and what touches the shared code is a batch of its own, fixed last. Batches of different areas may be built at once, one fresh author each; the shared-code batch comes last and alone.
 
 **The project has no areas, and the signs of § 4 are there** → the report carries the one finding of § 4 under *Needs you*, unless `areas.decision` is `later` or `declined`.
+
+An area may be written `shared:<part>` (`shared:db`, `shared:app`) in `task.md`: two with different parts do not overlap; a bare `shared` is all the shared code and runs alone.
 
 ## 4. A project that has no areas
 

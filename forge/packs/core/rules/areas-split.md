@@ -17,7 +17,7 @@ Load only when the human has decided the cut (`forge/packs/core/rules/areas.md` 
 - **The map alone changes little.** Until the shared core is cut, nearly every change touches shared code and reruns everything (on the measured project, 2 % of commits would have run less).
 - **Isolation holds for code and reading, not for journeys.** Unit tests of one area run in about a second; its browser tests still cross other areas. An application built from one area is not a way to run its tests.
 - **The reviewers earn their place.** After green suites, they found a way to lift a lock, a rule that vanished when a piece was called alone, and nine ways round the lint.
-- Fix rounds by the resumed author; a fresh fixer relearns the whole step (`docs/benchmarks/pilot-fix-rounds-2026-11-25.md`).
+- The mend by the resumed author; a fresh fixer relearns the whole step (`docs/benchmarks/pilot-fix-rounds-2026-11-25.md`).
 
 ## Back end — principles, not measured
 

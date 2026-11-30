@@ -55,7 +55,7 @@ If more than 3 lenses match → keep highest priority, skip the rest with reason
 
 Same Plan or Quality worker:
 
-1. Hop-1: task + memory (+ orient/ground if needed) — no personas.
+1. Hop-1: the task and its notes (+ orient/ground if needed) — no personas.
 2. Hop-2: `read_file` only matched persona paths (≤3).
 3. Apply checklists into artefacts.
 4. Emit load-trace.

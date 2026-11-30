@@ -1,6 +1,6 @@
 # Lens: Security
 
-Fresh Task. Read-only, no file written. Reply to main in the shape of `forge/packs/core/rules/execution-contract.md` § What every lens returns.  
+Fresh Task. Read-only, no file written. Reply to main in the shape of `forge/packs/core/rules/execution-contract.md` § What every judge returns.  
 Report **only findings tied to the diff** — no generic OWASP tour of untouched code.
 
 ## Check (core)
@@ -16,6 +16,9 @@ Report **only findings tied to the diff** — no generic OWASP tour of untouched
 ## Stack additions (load only if pack enabled + signals)
 - **java/Spring:** security matchers cover new routes (no permitAll leak); mass-assignment on binding (`record` DTO ≠ entity); `@PreAuthorize` on service-level money ops; CSRF stance unchanged
 - **angular:** no `bypassSecurityTrust*` on user data; no `[innerHTML]` with unsanitized input; tokens out of localStorage unless project already decided otherwise (cite decision)
+
+## On a real database
+A task that writes a migration or changes who may do what on the server: do not only read. Build the database from the migrations, with what `forge/project.md` (`commands.reset`) and the repository's own test scripts already say, and call the real functions as several accounts — the owner, another user, a removed one, none. Measured 30 Nov 2026 on a real project: four permission defects found only that way, none by eight reviewers that read; made with the session's strong model, and whether a cheap one finds as much is not known. It cannot be built → say so first: `could not verify: <why>`, a High finding `for: human`, first on the owner's list: not a defect to mend, and it holds neither the mend nor the close.
 
 ## Scope notes
 - Hardening that the diff makes relevant on a file it touches (e.g. a CSP on a page that now renders user data) is in scope as a Low `human` finding. Untouched code is not.

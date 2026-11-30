@@ -36,8 +36,8 @@ Follow `forge/packs/core/personas/review-checklist.md`. Check at least:
 
 ### 4. Write report
 
-- A task path was given → append `## Review round N` to that task's `review.md`.
-- No task context → reply in chat. Write `reviews/review-<YYYYMMDD-HHMM>.md` at repo root only for a FAIL that someone else will fix; that file is deleted once its findings are fixed or carried into `epics/decisions.md` Follow-ups (`forge/packs/core/rules/artefacts.md` § Close-out).
+- A task path was given → append `## Review — <date>` to that task's `review.md`.
+- No task context → reply in chat. Write `reviews/review-<YYYYMMDD-HHMM>.md` at repo root only for a FAIL that someone else will fix; that file is deleted once its findings are fixed or carried into the backlog — an idea each (`node forge/packs/core/tools/backlog.mjs idea "<title>" [--feature <feature>]`; `forge/packs/core/rules/artefacts.md` § Close-out).
 
 Use `forge/packs/core/templates/review.md`.
 

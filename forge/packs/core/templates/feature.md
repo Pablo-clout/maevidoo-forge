@@ -3,7 +3,7 @@
 ## Meta
 - code_root: .            <!-- app subfolder the code targets (e.g. a prototype dir) — set explicitly when repo root ≠ app root -->
 - brief_source: []        <!-- link user briefs (forge/packs/core/rules/brief-fidelity.md) -->
-- status: planned         <!-- planned | in_progress | done -->
+- epic:                   <!-- optional: the larger theme this feature belongs to — a line here, never a folder -->
 
 ## Goal
 <!-- Faithful to the brief: quote or dense paraphrase. Never one line when the brief says more. -->
@@ -36,18 +36,12 @@
 -->
 -
 
-## Tasks
-<!-- Link every task file — a human gates Go from this table (example row):
-| [T01](tasks/T01/task.md) | Tokens + shell | planned | [] |
-At close, Scrum deletes the task folder; the row stays as plain text with the journal date (epics/decisions.md):
-| T01 | Tokens + shell | done 2026-07-24 | [] |
--->
-| ID | Title | Status | depends_on |
-|----|-------|--------|------------|
-| [T01](tasks/T01/task.md) | | planned | [] |
+<!-- No task table: the tasks are the folders beside this file (`<task-id>/task.md`), their status and `depends_on` are in each task.md —
+     `node forge/packs/core/tools/backlog.mjs list --feature <this feature>` prints them. Closed ones: `backlog.mjs archive --feature <this feature>`.
+     This file is removed with the folder when the feature's last task closes: what must outlive it goes to docs/vision.md or docs/lessons.md. -->
 
 ## Decisions & risks
-<!-- Feature-level decisions (dated) and open risks. Task-level working notes go in tasks/<id>/notes.md. -->
+<!-- Feature-level decisions (dated) and open risks; each decision carries `applies to: …` (which tasks, or all). Task-level working notes go in <task-id>/notes.md. -->
 -
 
 ## Notes

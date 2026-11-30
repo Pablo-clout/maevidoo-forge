@@ -1,0 +1,15 @@
+---
+description: Forge always-on — constitution, packs, ceremony, multi-agent
+alwaysApply: true
+---
+
+Follow `AGENTS.md` then `forge/constitution.md` for non-negotiables.
+Project routing: `forge/project.md`. Skills live under `forge/packs/core/skills/`.
+Ceremony: `min` | `normal` | `strict` via `forge/packs/core/rules/execution-contract.md` — never `min` with visual refs.
+Personas: `forge/packs/core/personas/` (roles + product lenses via `forge/packs/core/rules/product-lenses.md`). Continuity: `epics/_next-task-prompt.md` + `node forge/packs/core/tools/backlog.mjs next` (three folders under `epics/`, read, never indexed).
+Prefer artefacts on disk over long chat state. Do not push unless the human asks.
+Multi-agent: follow `forge/packs/core/rules/execution-contract.md` for `/forge`, `/forge-plan` and `/forge-pilot`.
+Subagent model: inherit parent chat by default (omit Task `model`) — never pick a cheaper/faster model unless `profiles.subagent_model` or the human opts in.
+Product lenses (po/bo/ux/…): auto by task class — never slash, never ask.
+Deep Q&A / web research: `/forge-explore` (not blank chat when you want a durable report).
+Stack architects: `forge/packs/<angular|java>/personas/architect.md` when pack enabled.

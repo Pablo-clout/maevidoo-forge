@@ -17,17 +17,19 @@ It is slow and expensive on purpose, and rare: once a month, before a large piec
 
 ## Inputs
 
-- Nothing, or **area names**, or paths. A project with areas, nothing said and a human present → main asks which area first (`forge/packs/core/rules/areas.md` § 3b); a scheduled run takes everything. Optional words:
+- Nothing, or **area names**, or paths. Nothing said → the whole app, **every area at once** (`forge/packs/core/rules/areas.md` § 3b); it does not ask which. Optional words:
   - `only <axes>`: limit the reading to some axes of `axes.md` (`only security,data`);
   - `tools-only`: § 2 alone — the measurements, no reader;
-  - `readers <n>`: how many at once (default 3).
-- Read: `forge/project.md` (`packs`, `commands.*`, `areas`, `knowledge`), `docs/vision.md`, `docs/features.md`, the files of `docs/code-ledger/` for the areas in scope when present, the latest `epics/sweeps/code-*.md`, `epics/decisions.md`, `forge/packs/core/rules/shell-commands.md`.
+  - `readers <n>`: lowers how many start at once (default: every reader of the run, 8 at most).
+- Read: `forge/project.md` (`packs`, `commands.*`, `areas`, `knowledge`), `docs/vision.md`, `docs/features.md`, the files of `docs/code-ledger/` for the areas in scope when present, the latest `epics/sweeps/code-*.md`, the closed tasks (`node forge/packs/core/tools/backlog.mjs archive`: one line each — what shipped; `backlog.mjs show <feature>/<task-id>` for the decisions of one), `forge/packs/core/rules/shell-commands.md`.
 - Next to this file: `reader.md` (the readers' brief), `axes.md` (what each axis looks for, and what counts as proof).
 - **The report's language** is the one the human writes in, as in `/forge-sweep`.
 
-**It never waits for a human**, the area question of an interactive run aside.
+**It never waits for a human**.
 
 ## Who does what
+
+Main records each agent it starts and gets back for the board (`forge/packs/core/rules/board.md`), with the report's name as the task.
 
 - **Main** draws the parts, runs the measurements, spawns the readers and the checkers, applies the ledger and writes the report. It reads no code in depth and judges no finding itself: it would run out of room, and it would not be a second pair of eyes.
 - **Readers** are fresh agents, each with one part and one **reading** (`reader.md`). They read only; they may run a read-only command to prove a point.
@@ -64,15 +66,15 @@ And **over the whole scope**, each once:
 - **the system reader** — what no part shows alone: the map and its exceptions, the shared code and who uses it, how the parts start, configure, log and fail together, the dependencies;
 - **the data reader**, when the project stores data — the schema or the entities as a whole, the migrations in their order, who writes what, what is unique, required, indexed, deleted.
 
-Each gets: `reader.md`, its section of `axes.md`, its part's files and its facts from § 1–2, the rules of the enabled packs that match its files (`forge/packs/core/rules/pack-loading.md`), `forge/packs/core/rules/code-discipline.md`, and the **ledger entries of its part** — so it does not spend its report on what was declined. `readers <n>` at once.
+Each gets: `reader.md`, its section of `axes.md`, its part's files and its facts from § 1–2, the rules of the enabled packs that match its files (`forge/packs/core/rules/pack-loading.md`), `forge/packs/core/rules/code-discipline.md`, and the **ledger entries of its part** — so it does not spend its report on what was declined. **All the readers of the parts in scope start together, in one message**, 8 at once at most; more than 8 → the next ones as soon as a place is free. Reason (30 Nov 2026): the same four reviewers sent three, then one, took 3 min 15; all at once, 50 s, same findings. A run on one zone (`/forge-code-sweep <area or path>`) is the normal way to review a zone deeply, before or after a large piece of work there.
 
 A reader writes at most **10 findings**, most serious first, and a short **"Read and found sound"** — what it checked that holds. Its eleventh finding is less useful than the proof of its first.
 
 **Reports go to files, not to main.** Each reader writes its report to `<scratch>/reports/<part>-<reading>.md` and answers main in a few lines: its impression, the count by severity, the path. Six reports read by main are sixty findings in its memory before the first is checked; the checkers read the files, and main reads what survives.
 
 ### 4. Check — try to refute it
-Every finding goes to a checker that did not write it: one checker per part, given the report files of that part's readers (the whole-scope readers' reports go to one more checker). A checker takes from each finding **the claim, the place and the stated way to verify** — and distrusts the rest: the author's confidence is not evidence.
-The checker opens the code, follows the stated check, and looks for what would make the finding false: a guard one layer up, a caller that never passes that value, a comment or a decision in `epics/decisions.md` that explains the choice, a test that already covers it, a framework that does it by itself. It answers per finding:
+Every finding goes to a checker that did not write it: one checker per part, **all started together like the readers**, given the report files of that part's readers (the whole-scope readers' reports go to one more checker). A checker takes from each finding **the claim, the place and the stated way to verify** — and distrusts the rest: the author's confidence is not evidence.
+The checker opens the code, follows the stated check, and looks for what would make the finding false: a guard one layer up, a caller that never passes that value, a comment, or a decision of the closed task that built it (`node forge/packs/core/tools/backlog.mjs show <feature>/<task-id>`), that explains the choice, a test that already covers it, a framework that does it by itself. It answers per finding:
 - `confirmed` — with what it ran or read;
 - `refuted` — with the line that refutes it;
 - `unclear` — it could neither show nor refute it; kept, marked *unverified*, never above Medium;
@@ -115,7 +117,7 @@ Refuted findings are dropped, counted, and listed in one line each at the bottom
 
 ## How the other commands use it
 
-- **A batch or a finding acted on is a task like any other**: `/forge` or `/forge-debug`, with the batch as its brief. Its close marks the ledger entries `fixed`, with the commit. This command starts no fix by itself: which batches are worth doing, and when, is the human's call.
+- **What is left is built through `/forge`**, which plans the batches as tasks by area and builds them with a team; a finding alone: `/forge-debug`. The batch is the brief. Its close marks the ledger entries `fixed`, with the commit. This command starts no fix by itself: which batches are worth doing, and when, is the human's call.
 - **The backlog cleans itself.** Every Code agent, before it hands over, looks at the `backlog` entries of the area it just worked in (`forge/packs/core/personas/code.md` § 3): an entry that is no longer true is closed; one that is still true, in code the agent has just had in hand, is fixed and closed — at most three per task, small ones only. No task is ever opened for a minor finding.
 - A Review in `/forge` that meets an `open` or `accepted` ledger entry in the files it reads does not report it again; it says `still open (code ledger C-<n>)` — and reports it if the change makes it worse.
 - `/forge-plan` reads the ledger entries of the areas a task touches: a task that walks through a known weakness says whether it fixes it or goes around it.

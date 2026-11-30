@@ -2,7 +2,7 @@
 
 **Purpose:** Use the running app the way its users will — every flow of the changed screen or endpoint, end to end, field by field — and report what does not behave. Findings only; no implementation.
 
-Use it on its own (`/forge-flow-test <url or task path>`). `/forge-pilot` runs it automatically, through the `flow` lens, on every task that creates or changes a screen, next to the UI review. The UI review judges how the screen **looks**; this judges what it **does**.
+Use it on its own (`/forge-flow-test <url or task path>`). `/forge-pilot` runs it automatically, through the `flow` lens, in the end review of every run that creates or changes a screen, next to the UI review. The UI review judges how the screen **looks**; this judges what it **does**.
 
 **Why a dedicated skill:** authors test the path they built, with the data they had in mind. What ships broken is next to that path: the button beside the new one, the second time you press Save, the item someone else deleted, the user who never touches the mouse. Reading the code does not find these; walking the flows does.
 
@@ -53,10 +53,10 @@ Severity (`forge/packs/core/rules/execution-contract.md` § Severity): data lost
 
 Standalone run on a task: you are a judge — append the report to the task's `review.md` as `## Flow test — <date>`. No task: reply only. Leave nothing in the repo.
 
-## Sharing the app, and later rounds
+## Sharing the app, and a second pass
 
 - **Shared app** (the parent says another tester uses it too): create your own records, with a recognisable name; never edit or delete what you did not create, never restart the server or wipe the data. A flow that needs an empty or restarted app: start your own instance on another port if the project's start command takes one, else mark it `not walked`.
-- **Round 2 and later:** walk again only the flows that had a defect and those the fix touched (the parent gives the fix diff), then one happy path of each other flow. Open with the status of each earlier finding: `fixed | open`.
+- **A second pass** (a `governed` re-check, or a run by hand after a fix): walk again only the flows that had a defect and those the fix touched (the parent gives the fix diff), then one happy path of each other flow. Open with the status of each earlier finding: `fixed | open`.
 
 ## Anti-goals
 

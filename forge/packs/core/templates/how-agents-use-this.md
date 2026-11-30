@@ -10,10 +10,10 @@
 
 ## Read order (linked — open in sequence)
 <!-- Fill with real clickable paths (rules/link-density.md). Example:
-1. [feature.md](feature.md) — hub: goal, scope, task table
+1. [feature.md](feature.md) — hub: goal, scope, decisions
 2. [Brief](../../../../_brainstorm/forge-prompts/00b-guest-checkin.md) — human intent (brief-fidelity contract)
 3. SSOT files listed in [feature.md](feature.md) § SSOT & refs — the accepted pick
-4. [tasks/T01/task.md](tasks/T01/task.md) — first open task (AC + visual_refs)
+4. [T01/task.md](T01/task.md) — first open task (AC + visual_refs); what can start: `node forge/packs/core/tools/backlog.mjs next`
 -->
 1.
 
@@ -25,5 +25,5 @@
 
 ## Where truth lives
 - Behaviour: running code + passing tests, then task AC/DoD (`artefacts.md` § Truth hierarchy)
-- Decisions: `feature.md` § Decisions & risks + task `notes.md` while open; closed work → `epics/decisions.md` (dated — verify against code)
-- What's next: `epics/_next-task-prompt.md`
+- Decisions: `feature.md` § Decisions & risks + task `notes.md` while open; closed work → `node forge/packs/core/tools/backlog.mjs archive --feature {{feature}}` (dated — verify against code)
+- What's next: `node forge/packs/core/tools/backlog.mjs next`

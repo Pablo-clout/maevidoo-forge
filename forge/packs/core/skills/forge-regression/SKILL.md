@@ -8,14 +8,14 @@ The sweeps explore: their testers are free, and two runs never do exactly the sa
 
 ## Inputs
 
-- Nothing (update the pack if needed, then run all of it), or scenario ids (`R-3`), or **area names** (`forge/packs/core/rules/areas.md` § 3b: in a project with areas, nothing said and a human present → main asks which area; a scheduled run plays everything). Optional words:
+- Nothing (update the pack if needed, then run all of it), or scenario ids (`R-3`), or **area names** (`forge/packs/core/rules/areas.md` § 3b: nothing said → every area). Optional words:
   - `run-only`: play what is recorded, change nothing in the pack;
   - `update-only`: refresh the pack and its scripts, do not report a run;
   - `propose`: also look for scenarios worth adding (done by itself on the first run, and when the map or the vision changed since the last run).
-- Read: `forge/project.md` (`commands.*`, `sweep_data`, `areas`), `docs/regression.md` when present, `docs/features.md`, `docs/vision.md`, `docs/sweep-ledger.md`, `epics/decisions.md`, `epics/to-sweep.md`, `forge/packs/core/rules/shell-commands.md`.
+- Read: `forge/project.md` (`commands.*`, `sweep_data`, `areas`), `docs/regression.md` when present, `docs/features.md`, `docs/vision.md`, `docs/sweep-ledger.md`, what closed since the last run (`node forge/packs/core/tools/backlog.mjs archive`) and what waits for a sweep (`node forge/packs/core/tools/sweep-queue.mjs list` — its *check* text names the scenarios to record again, `regression: R-<n> to re-record`), `forge/packs/core/rules/shell-commands.md`.
 - **The pack's language** is the one the human writes in, as in `/forge-sweep`. Only the field names stay fixed, in English or French (`why`/`pourquoi`, `status`/`statut`, `area`/`zone`, `start`/`départ`, `in the end`/`à la fin`, `how`/`comment`, and `by hand`/`à la main`): the tool reads them.
 
-**It never waits for a human**, the area question of an interactive run aside. What it cannot decide goes under *Needs you* in the report.
+**It never waits for a human**. What it cannot decide goes under *Needs you* in the report.
 
 ## Who does what
 
@@ -47,7 +47,7 @@ Each scenario is a short section a person can follow with the app open: where it
 
 **Present → keep it up to date, and never against the human.**
 - A scenario the human edited, added or confirmed is **never reworded by Forge**. The app no longer matches its words (a renamed button, a step that moved) → *Needs you*, with the wording Forge would use: `R-4, step 3: the button is now "Check out" — is the scenario out of date, or is the app wrong?`
-- A `proposed` scenario nobody touched may be reworded by Forge when the app changed on purpose (a task in `epics/decisions.md` says so).
+- A `proposed` scenario nobody touched may be reworded by Forge when the app changed on purpose (a closed task says so: `node forge/packs/core/tools/backlog.mjs archive`, then `show <feature>/<task-id>`).
 - A scenario removed by the human goes under **Left out** at the bottom of the file, with one line of reason. Forge does not propose it again. The human may remove the line to hear about it again.
 - With `propose`, on the first run, or when `docs/features.md` or `docs/vision.md` changed since the last run: add what is now missing (a new `core` feature, a newly fixed Critical defect), as `proposed`. Past 25, propose a replacement, not an addition.
 - Numbers are never reused: a removed `R-7` stays removed.

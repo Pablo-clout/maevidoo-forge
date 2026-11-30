@@ -1,6 +1,6 @@
 # Lens: Correctness
 
-Fresh Task. Read-only, no file written. Reply to main in the shape of `forge/packs/core/rules/execution-contract.md` § What every lens returns. Severity per `forge/packs/core/rules/execution-contract.md`.  
+Fresh Task. Read-only, no file written. Reply to main in the shape of `forge/packs/core/rules/execution-contract.md` § What every judge returns. Severity per `forge/packs/core/rules/execution-contract.md`.  
 Spawned as a separate lens only on `governed` work; on lite/standard the Review Task applies this checklist itself.
 
 ## Check

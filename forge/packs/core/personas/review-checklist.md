@@ -5,7 +5,7 @@ Strict checklist for Review + Code self-check. Stack-agnostic core; pack rules a
 ## Order
 1. Automated gates: run them yourself — DoD commands plus `forge/project.md` → `commands.test` / `commands.lint` (a red run = FAIL; do not take the author's word)  
 2. Diff matches task scope  
-3. Tests as contract (read new/changed tests first) — and confirm the new specs are **in** the run: the count of spec files executed matches the files on disk (a runner that skips a folder stays green)  
+3. Tests as contract (read new/changed tests first) — and confirm the new specs are **in** the run: the count of spec files executed matches the files on disk (a runner that skips a folder stays green) A test that waits a fixed time instead of an event is a finding: it will break on a slower machine.
 4. Manual axes below  
 
 ## AI-generated scrutiny
@@ -18,6 +18,7 @@ Strict checklist for Review + Code self-check. Stack-agnostic core; pack rules a
 ## Correctness
 - [ ] Matches Goal / DoD; no silent scope expansion  
 - [ ] Happy + at least one unhappy path when risk exists  
+- [ ] An "every X must do Y" task: run the author's search yourself; its count equals the X changed  
 
 ## Security basics (every diff — the security lens goes deeper when it is spawned)
 - [ ] No secret, token, credential or personal data in code, logs, fixtures or committed config  
@@ -36,7 +37,8 @@ Any of these failing blocks the merge — Critical, or High when hard to reach (
 - [ ] No duplicated logic that already exists (search first) — near-dupe = **blocker**  
 - [ ] Public API changes update callers + docs  
 - [ ] Project with areas: the change stays in the areas its task names; no new exception or raised count in the border rule without a reason a human accepted (`forge/packs/core/rules/areas.md`)  
-- [ ] Naming matches siblings; comments explain **why** where non-obvious  
+- [ ] Naming matches siblings; a new file sits where its kind lives; comments explain **why** where non-obvious  
+- [ ] What others can call that was added or changed has a doc comment saying what it does and when to use it — and it is true (a wrong one misleads more than none)  
 - [ ] Next reader can understand without chat history  
 
 ## Visual (if task fidelity ≠ none or visual_refs set)

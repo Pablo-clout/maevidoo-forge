@@ -1,21 +1,10 @@
-# Epics memory (global)
+# Epics memory — the project's conventions
 
-> Cap: ≤100 lines. Index only — prune superseded claims. Template: copy to `epics/memory.md`.
-
-## Active
-
-| Feature | Status | Next task | Notes |
-|---------|--------|-----------|-------|
-| — | — | — | — |
-
-## Recently done
-
-<!-- Details live in the dated entry of epics/decisions.md — closed folders are deleted. -->
-| Feature | Closed | One-line summary |
-|---------|--------|------------------|
-| — | — | — |
+> Conventions only, a few lines. Template: copy to `epics/memory.md`.
+> There is no index here: what is planned, in progress or closed is read from the folders (`node forge/packs/core/tools/backlog.mjs list` · `next` · `archive`).
 
 ## Conventions
 
-- Layout style: `E-*/features/*` | `feature-*` — chosen at the first `/forge`, then kept: <!-- write the choice here -->
+- Task ids: <!-- how this project names them, e.g. T01-short-name -->
 - Ceremony default: see `forge/project.md`
+- <!-- anything else every task of this project must know and that is not a lesson (docs/lessons.md) nor the vision (docs/vision.md) -->
