@@ -36,7 +36,7 @@
 |------|-------|----------------|
 | The workflows of the app as it is today | `docs/features.md` | agents propose, you accept |
 | The look: scales, patterns, words, screens | `docs/ui-canon.md` | the UX sweep adds, you settle |
-| What was decided, and why | `epics/decisions.md` | every closed task |
+| What was decided, and why | `epics/archive/` — one small file per closed task, read with `node forge/packs/core/tools/backlog.mjs archive` | every closed task |
 
 ## History
 <!-- one line per accepted change: date · section · what changed · why · who proposed it -->

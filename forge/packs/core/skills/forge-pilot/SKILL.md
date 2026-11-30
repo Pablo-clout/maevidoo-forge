@@ -1,104 +1,76 @@
 # Skill: /forge-pilot
 
-**Purpose:** Execute a **human-gated** task or feature. Main is a thin orchestrator: it spawns a fresh agent to write the code and fresh agents to judge it, and does the bookkeeping itself. The author is one agent for the whole task — it is **resumed** for the fix rounds; the judges are always fresh.
+**Purpose:** Build what is planned. Main orchestrates: it starts one fresh author per task, all the tasks that can go together at once, then fresh reviewers all at once on the whole change, then has each finding mended once, and closes. The method behind it is `forge/packs/core/rules/execution-contract.md`.
 
 ## Who does what
 
-A judge that shares the author's context inherits its blind spots, so author and judges are always **separate Tasks, all spawned by main — no nested spawns** (a worker never spawns a worker), and **a judge is always a fresh Task**. The author keeps its context across fix rounds: it knows the code and its own choices, and a fresh fixer would spend a whole build's worth of work finding them again. Main never codes and never judges. Picking judges and **Scrum** are checklists main runs itself — do not spawn a Scrum Task.
+Author and reviewers are always **separate Tasks, all spawned by main — no nested spawns** (a worker never spawns a worker). **An author is one fresh Code agent for one task**, never one for several. **A reviewer is always a fresh Task**: one that shares the author's context inherits its blind spots. Main never codes and never reviews; the close is one command main runs itself — do not spawn a Scrum Task.
 
 | Phase | Who | Fresh Task? | Follows | Writes |
 |-------|-----|-------------|---------|--------|
-| **A Code** | implementer | **Yes** | `forge/packs/core/personas/code.md` (it names what else to load, and when) | code + `notes.md` (Plan, Code handoff, Self-check) |
-| **B Commit** | main | No | — | local commit. **Never push** |
-| **C Judges** — screen created or changed | flow tester ∥ UI reviewer | **Yes, one each, in parallel** | `forge/packs/core/personas/lenses/flow.md` · `forge/packs/core/personas/lenses/qa-ux.md` | reply → main appends `## Flow test round N` / `## UI review round N` to `review.md` |
-| **C Judges** — no screen, or `governed`, or raised | Review | **Yes** | `forge/packs/core/personas/review.md` | `review.md` § Review round N |
-| **D Lenses** — `governed`, or raised | one Task per matched lens | **Yes** | `forge/packs/core/personas/quality.md` (checklist on main) + `forge/packs/core/personas/lenses/*` | reply → main appends § Quality round N |
-| **Fix round** — a judge failed | **the Code agent of phase A, resumed** (a fresh Code agent only in the cases of § C), then the judge that failed | author: No · judge: **Yes** | `forge/packs/core/personas/code-fix-round.md` | max **3** rounds; after 2 FAILs a Debug Task first (`execution-contract.md` § Auto-debug) |
-| **E Scrum** | main | No | `forge/packs/core/skills/forge-pilot/scrum-worker.md` | dated entry in `epics/decisions.md`, line in `epics/to-sweep.md`, `_next-task-prompt.md`; deletes the task folder |
+| **A Build** | one author per task, all at once (at most 8) | **Yes** | `forge/packs/core/personas/code.md` | code + the task's `notes.md` (Plan, Code handoff, Self-check) |
+| **B Land** | main, each branch in turn | — | — | the working branch, local commits. **Never push** |
+| **C End review** — `standard`, `governed` | the reviewers, in one message | **Yes, one each** | `forge/packs/core/personas/lenses/light-tester.md` · `forge/packs/core/personas/lenses/adversary.md` · `forge/packs/core/personas/lenses/whole-change.md` (two tasks or more) · on a screen `forge/packs/core/personas/lenses/flow.md` + `forge/packs/core/personas/lenses/qa-ux.md` · `governed`: the lenses `quality.md` picks (Quality checklist, on main) | reply → main appends `## End review` to each task's `review.md` |
+| **D Mend** | the author of the part, resumed | author: No | `forge/packs/core/personas/code-fix-round.md` | `### Mend` in the author's `notes.md`; main writes `## Mend` in `review.md` |
+| **E Close** | main, per task | No | `forge/packs/core/skills/forge-pilot/scrum-worker.md` | the archive file, the entry in the sweep queue, one commit |
 
-Announce each spawn in one line: `Spawning agent: <Code|Flow test|UI review|Review|<lens>|Debug> for <task-id>…`  
-**Model:** inherit parent chat — omit Task `model` unless `profiles.subagent_model` ≠ inherit or the human overrides (`execution-contract.md` § Model inheritance).
+`forge/project.md` has `board.artifact` → publish the board as `rules/board.md` says; record each spawn and return (`board.mjs log`).  
+Announce each spawn: `Spawning agent: <Code|light tester|adversary|whole change|Flow test|UI review|<lens>> for <task-id>…`, and the team: `🧩 Team: <n> authors at once — <task ids>`.  
+**Model:** inherit parent chat — omit Task `model` unless `profiles.coder_model`, `profiles.reviewer_model` or `profiles.subagent_model` says otherwise, or the human overrides (`execution-contract.md` § Model inheritance).
 
 ## Inputs
 
-- Path to `task.md` or a feature folder, and the gate **Go** — an explicit human message (invoking `/forge-pilot` on a planned task **is** that message). Agents never grant themselves Go; unattended queues need `gate: pre-approved` written by the human (`forge/packs/core/rules/depends-on.md`).
+- A task (`epics/planned/<feature>/<task-id>/task.md`, or *loans/T02*) or a feature, and the gate **Go** — invoking `/forge-pilot` on a planned task **is** that message. Agents never grant themselves Go; unattended queues need `gate: pre-approved` written by the human (`forge/packs/core/rules/depends-on.md`).
+- A task found `in_progress` and named by the human is taken up by a fresh author from its `notes.md`.
 - Optional ceremony word: `min` | `normal` | `strict`.
-- Read now: `forge/project.md`, the task's `task.md`, `forge/packs/core/rules/execution-contract.md` § Ceremony. Read later, only when you reach them: the Scrum checklist at close, `depends-on.md` for a queue, `forge/packs/core/rules/asking.md` before a question. Main does not read the product code — the workers do.
+- Read now: `forge/project.md`, each `task.md`, `execution-contract.md` § Ceremony. Then `node forge/packs/core/tools/backlog.mjs check`: put right what it lists before a run starts on top of it. Later: `scrum-worker.md` at close, `depends-on.md` for a queue, `forge/packs/core/rules/asking.md` before a question. Main reads no product code.
 
-Stop if `forge/project.md` is missing, `task.md` has no Goal + acceptance criteria, or there is no Go.
+Stop if `forge/project.md` is missing, there is no Go, or `task.md` has no Goal + acceptance criteria: it is not detailed — `backlog.mjs check` says how to plan it or move it to ideas; never fill it yourself to get past this. A dependency still open (`backlog.mjs next` lists the task under *waiting*) → stop and say what it waits for.
 
-## Ceremony — how heavy this run is
+## Ceremony
 
-Rule: `execution-contract.md` § Ceremony. Shape:
-
-| Level | What runs |
-|-------|-----------|
-| `lite` | Code → Commit → Scrum → Report |
-| `standard` | Code → Commit → **judged once**: screen → flow test ∥ UI review; no screen → Review → fix round if a judge fails **or leaves a Medium** → Scrum → Report |
-| `governed` | `standard` + the Review on screen tasks too + lenses by signal |
-
-1. Resolve: human word → task meta → `profiles.ceremony_default` if it names a level → **auto** (risk of the task × `profiles.worker_tier`).
-2. Announce `🧩 Ceremony (auto): <level> — <why>`, what is skipped, and how to change it (“more” / “less”). Write `ceremony` + `ceremony_reason` in `task.md`, set `status: in_progress` (workers never edit `task.md`).
-3. **Raise it when the evidence says so** — red tests or a failed Self-check; a FAIL; a tester replying `needs a code review`; something a judge could not verify (`execution-contract.md` § Raising it during the run). One line to the human, appended to `ceremony_reason`. Never lower it after a problem. Visual references ⇒ never `lite`.
+Rule: `execution-contract.md` § Ceremony. `lite`: build → close → report. `standard`: + the end review and one mend. `governed`: + the Go before the build (`/forge` § Gate asks it; `/forge-pilot` on a planned task is that Go), the lenses, the one re-check.  
+Resolve: human word → task meta → `profiles.ceremony_default` → **auto**. Announce `🧩 Ceremony (auto): <level> — <why>`, what is skipped, and how to change it (“more” / “less”). Write `ceremony` + `ceremony_reason` in `task.md`, set `status: in_progress` (once the build starts nobody rewrites, removes or marks `not built` an acceptance criterion — one that turns out wrong is reported, not edited).  
+**Raise it when the evidence says so** — red tests, a failed Self-check, a reviewer's `needs a code review`, something nobody could verify (§ Raising it during the run). One line to the human, appended to `ceremony_reason`. Never lower it after a problem. Visual references ⇒ never `lite`.
 
 ## The run
 
-### A. Code
-Give the agent three things and nothing more: the path of `task.md`, the path of the task's `notes.md`, and `forge/packs/core/personas/code.md` to read and follow. Do not paste rules into the prompt.  
-**Keep the agent's identity** (the id or name the host returns for it): the fix rounds resume it.  
-It returns with `notes.md` § Self-check filled — no Self-check, phase not done. Blocking questions in `notes.md`? **Main** asks the human through the host's question tool (`forge/packs/core/rules/asking.md`), records the answer, spawns Code again.
+### A. Build
+Commit what planning left uncommitted (`epics/planned/<feature>/`, new files of `epics/ideas/`) and note the commit (`BASE`): a worktree starts from it.  
+`node forge/packs/core/tools/backlog.mjs next` lists the ready tasks, each with `can run together with`. A task that runs alone and provides what the others read is built **first**, landed, not closed; its handoff without an `exposes:` line is not done (ask once, the author resumed); main copies that line into the `## Shared shapes` of the tasks that read from it — only that section — commits the edit, and starts them from that commit, every pair that may go together; the rest after. **No `depends_on` joins tasks built together**: what one needs from another is in `## Shared shapes`. A task that waits for a task of this run to be *closed* is a later wave: built after the first wave's close, with its own end review.  
+Several tasks: announce `🧩 Team:`, spawn **one author for each, in one message**, each in a worktree main makes first — one task too (no team line), so the tree holds no uncommitted work while an author builds: the host's own option for a sub-agent in a worktree, else `git worktree add` outside the working tree, on a branch named after the task, from `BASE`; main removes it once its branch is landed. Neither works: the author works in the tree, one after another, main commits. Give each its `task.md`, its `notes.md`, `forge/packs/core/personas/code.md`, the working branch with `BASE`, the path to work in — and this sentence, word for word: `Read every file of your task's § Load before your first edit, and open your handoff with "read: … · not read: … — why".` (30 Nov 2026: none of three authors read all its loadout without it, two of two with it.) It commits in its worktree and returns its branch name, § Self-check filled — none, not done.  
+**A question:** one the plan, the task or the code answers → **main** answers it (it made the plan). One only the owner can answer is written in the task's `## For the owner` and the author builds the safe side meanwhile: **the build never waits for a human**, except on `governed`. What a task needs from another task that is not there yet, the author writes the smallest version of from `## Shared shapes` — it never waits and never redesigns it. The tasks are already detailed: no stop to plan between two.
 
-### B. Commit
-Commit locally. Never push. *Backlog picked up* in the handoff → those changes go in a commit of their own after the task's (`chore(backlog): C-12, C-15`), so one can be dropped without the other; when they share lines with the task's change, one commit, and its message names them. Note the commit the task started from (`BASE`) and each commit you make: the review packages are cut from them.
+### B. Land
+**Main lands each branch in turn** on the working branch (merge; never call that branch "main"). A conflict goes back **once** to the author that landed second, resumed with both sides. Never push. *Backlog picked up* in a handoff → a commit of its own after the tasks' (`chore(backlog): C-12, C-15`). When all landed, main notes `HEAD` and starts the full checks once, **in the background** (`commands.test`, `commands.lint`, the browser suite when a screen changed): reviewers that read start at once, those in the running app when the machine is free; a red check goes to its author's mend. Then:  
+`node forge/packs/core/tools/review-package.mjs --base <BASE> --head <HEAD> --out epics/planned/<feature>/evidence/review-run.diff` — the whole run in one file, in the feature folder; a single task: `<task folder>/evidence/review-run.diff`.
 
-**Review package — for every judge that reads code.** Run `node forge/packs/core/tools/review-package.mjs --base <sha> --head <sha> --out <task folder>/evidence/review-rN.diff` and give the judge that path: the commits, the files changed and the diff with context, in one file it reads once. Round 1: from `BASE`. Later rounds: the fix alone (from the commit the previous round judged), with the whole-task package beside it. Never paste a diff into a prompt.
+### C. End review
+`lite` → none. Otherwise **one message, all the reviewers at once**, each given the package path, the `task.md` of every task, and its lens file — the seams reviewer also each task's `notes.md`, for the follow-ups the authors named; nothing else:
+- the request (`forge/packs/core/personas/lenses/light-tester.md`) and real life (`forge/packs/core/personas/lenses/adversary.md`) — always; the seams (`forge/packs/core/personas/lenses/whole-change.md`) — two tasks or more;
+- a screen created or changed → the flow tester and the UI reviewer too, in the running app. **One app, one owner:** main starts it once (`commands.dev`), tells them it runs at `commands.url` and is shared, that each creates its own records and starts or stops nothing; main stops it when all returned. The UI reviewer saves its screenshots under `evidence/qa/` of the task folder;
+- a task writes a migration or changes who may do what on the server → the security lens joins, from `standard`, to build the database from the migrations and call the real functions as several accounts (`forge/packs/core/personas/lenses/security.md` § On a real database);
+- `governed` → also the lenses `forge/packs/core/personas/quality.md` picks (`execution-contract.md` § Catalogue).
+- an author's handoff says `not read:` a stack rule → `forge/packs/core/personas/lenses/architecture.md` joins, whatever the level; the probe gate not run on a changed screen → the UI reviewer is told. No `read / not read` line → the handoff is not done. A reviewer writing `needs a code review: <what>` → one Review (`personas/review.md`) on that.
 
-### C. Judges
-**A screen was created or changed** → spawn the **flow tester** and the **UI reviewer** together. Give each: the task folder path (the UI reviewer saves its screenshots under that folder's `evidence/qa/`, nowhere else), the commit, its lens file, the URL. **One app, one owner:** main starts the app once (`commands.dev`) before spawning them, tells both it is running at `commands.url`, that they share it — each creates its own records and touches no one else's — and that they must not start or stop it; main stops it when both have returned.  
-**No screen** → spawn the **Review** (it starts what it needs itself).  
-`governed` → the Review runs as well, then step D.
+Main appends each reply to each task's `review.md` under `## End review`: the findings addressed to that task's part, a seam finding to both. Authors never edit `review.md`. Never soften a finding.
 
-Main appends each reply to `review.md` as its own round section and commits it.
+### D. Mend — once
+Each finding goes **once** to the author of that part (main writes `## Mend` in its `review.md` after: what each became): **resume the Code agent** of phase A with the findings as written and `forge/packs/core/personas/code-fix-round.md` (a fresh Code agent only when the host cannot resume, or the author says its memory is lost), in its worktree. Authors of different parts mend at once. Two kinds of finding are not mended: one that contradicts a document of `forge/project.md` → `knowledge`, or a pack of the project (nothing built, the owner's list with both sides quoted), and `could not verify` (`for: human`, first on the owner's list; it holds neither the mend nor the close). High and Medium defects are fixed; a renamed `exposes:` name goes in the author's `### Mend`, and main copies it again. A decision nobody took: the safe side is built and told `decided for you: … (undo: …)`, or it is a question for the owner. A fix that adds behaviour nobody asked for is never written: it is a question. An author's `disputed:` is not ruled by main: the safe side is built and it goes on the owner's list as `disputed`, both sides told. Main lands each mend like the first landing. Main then runs the project's full checks once more. A red check goes back to its author, once.  
+**Nothing is judged again** — except `governed`: one fresh re-check, limited to the High and Critical findings and their fix. No second wave: what is still open goes to the human with the evidence. A finding marked `pre-existing` is mended like the rest. A red check is never one: it is repaired, or named in the report's first line.
 
-- **A judge failed** → **resume the Code agent** of phase A with the findings of **all** judges of the round (tell it the round number, where the latest rounds are in `review.md`, and `forge/packs/core/personas/code-fix-round.md`; pass the findings as written, never softened). Commit. **Main then runs the project's full checks once** (`commands.test`, `commands.lint`, and the browser suite when the project has one and the fix touched a screen), **in the background**, with the output going to `evidence/checks-rN.txt` — and **spawns the judge at the same moment**, without waiting: **only the judge that failed** runs again — a **fresh** Task — with the fix package, the whole-task package and the path the checks will be written to. The judge reads while the checks run. Checks red → back to the same agent **whatever the judge said**; checks still running when the judge returns → main waits for them before closing the round. Never report a round passed on a judge's verdict alone.
-  - **A fresh Code agent instead of the resumed one** only when: the host cannot resume an agent; the agent says its memory of the task was summarised or lost; the judge says the approach itself is wrong, not a defect in it; the same finding came back after a resumed round; or it is round 3. Say which in the report.
-  - **Who runs what, so nothing is run three times:** the author runs the tests that cover what it changed; main runs the full checks once per fix round; a judge of round 2 or later reads the checks file and runs only what a specific doubt calls for. Round 1 is unchanged: the judge verifies for itself.
-- **All passed, Medium `code` findings open** → **fix them without asking**: the Code agent resumed (same brief as a fix round; fresh only in the cases above), told to fix every Medium addressed to `code` and any Low that is quick and inside the task. Main runs the full checks once after it. **Not judged again** — its Self-check and probe gate are the gate, and the report says `fixed after the judges, not re-judged`. A tester's finding nobody acts on is tokens spent for nothing. Exceptions: a fix that would add behaviour the task does not ask for, or change a decision the human took, stays a follow-up; `for: human` findings are put to the human (`forge/packs/core/rules/asking.md`), or kept as follow-ups in an unattended run.
-- **All passed, only Low findings open** → follow-ups in the journal; no extra round.
-- A finding marked `pre-existing` (broken before the task): Code fixes it in the same round when it is small and on the screen the task touches; otherwise it goes to the human as a follow-up.
-- A tester wrote `needs a code review: <what>` → spawn the Review once, pointed at that.
+### E. Close on main
+Each task, once its last gate passed (the Self-check at `lite`, the mends otherwise) or a human override is noted in `notes.md`: `scrum-worker.md`, which ends with **one command**, `backlog.mjs close`. It does all of the close or none of it. `--mode` is the command the human ran: `forge` through `/forge`, `pilot` for `/forge-pilot`. `--judged`: the four cases of `scrum-worker.md` (`execution-contract.md` § Pilot budget).
 
-### D. Lenses (`governed`, or raised)
-Run `forge/packs/core/personas/quality.md` on main: pick the lenses whose signal matches (`execution-contract.md` § Catalogue), spawn one Task per lens (≤3 in parallel), append their findings as § Quality round N. With visual references the UI reviewer also compares zone by zone, on its **own** screenshots (`evidence/qa/`). FAIL → fix round as in C.
-
-### E. Scrum on main
-Only after the last gate of the level passed (Self-check at `lite`, the judges otherwise) or a human override noted in `notes.md`. Run the `scrum-worker.md` checklist. **Clean up by default:** dated entry in `epics/decisions.md` first, then the task folder is deleted; feature complete → entries merged, feature folder deleted (`forge/packs/core/rules/artefacts.md` § Close-out).
-
-### F. Report to the human
-Short, no file dump: what shipped and the commit · judges and rounds · checks actually run with their result · what was skipped, and anything a judge could not verify · open follow-ups · **Next:** one line.  
-Never report PASS on something that was not run or not judged.
-
-## Feature or unattended run
-
-Follow `forge/packs/core/rules/depends-on.md` (dependency order, unattended loop). Stop on a FAIL past the caps. Re-read `_next-task-prompt.md` between tasks.
-
-### Whole-change review — once, when a feature of two tasks or more is complete
-Each task's judges saw one task. Nobody has seen the whole: the function task 4 wrote again although task 2 had it, the change in task 3 that something outside the feature depends on.
-
-1. Main runs the full checks once on the final state (`commands.test`, `commands.lint`, the browser suite when there is one). Red → the normal fix round on what failed, nothing else.
-2. Main cuts one review package over the whole feature (from the commit the feature started from) and spawns **one fresh agent** with `forge/packs/core/personas/lenses/whole-change.md`, the package path, and the follow-ups the tasks left in the journal.
-3. Findings → **one** fix agent for the whole list (a fresh Code agent with `forge/packs/core/personas/code-fix-round.md`: several authors wrote this code), main runs the full checks once, then **one** fresh re-check limited to those findings and that fix. No second wave: what is still open goes to the human with the evidence.
-
-Skip it for a single task: that task's judge has already seen everything.
+### F. Report
+**It opens with the owner's list** (`forge/packs/core/rules/artefacts.md`): first *decided for you*, then *for you to decide* — each: the situation → what the code does today → what is recommended → the word that undoes it. Kept at close: `--decision`, `--idea "Decide: …"`. Then, short: what shipped and the commits · the team and the reviewers · checks actually run with their result · what was skipped or not verified · follow-ups · **Next:** one line. A correction noted at close: `1 correction noted — n waiting, m ready: /forge-improve`.  
+Never report PASS on something not run or not reviewed.
 
 ## Anti-goals
 
-- One agent doing everything; main coding, judging, or softening a finding
-- Skipping the two testers on a screen task, or adding judges the level does not call for
-- A Scrum Task, or a coordinator Task that spawns lenses (nested spawn)
-- Running everything at `governed` by habit, lowering the level after a problem, `lite` with visual references
+- One agent building several tasks; main coding, reviewing or softening a finding
+- A reviewer that is not fresh; reviewers one after another; a judge or a fix round per task
+- A second wave, a round counter, a re-check outside `governed`, a rule added by a mend nobody asked for
+- Lowering the level after a problem; `lite` with visual references
 - Pasting rules, diffs or test logs into prompts or chat — pass paths
-- A fresh agent for a fix round when the author can be resumed; a judge that is not fresh
-- The full test suite run by the author, then main, then the judge, for the same commit
-- Main idle while its checks run, when a judge could be reading; a loop that waits for a background job (`forge/packs/core/rules/shell-commands.md`)
-- Workers on a different or cheaper model without human or `project.md` opt-in
+- Workers on a different model without `project.md` or human opt-in

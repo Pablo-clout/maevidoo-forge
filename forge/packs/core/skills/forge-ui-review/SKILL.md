@@ -2,7 +2,7 @@
 
 **Purpose:** A pure UI/UX review of a running screen — does it *make sense* to a person using it? Spacing, alignment, visibility of every state, readability, feedback. Findings only; no implementation.
 
-Use it on its own (`/forge-ui-review <url or task path>`). `/forge-pilot` runs it automatically, through the `qa-ux` lens, on every task that creates or changes a screen, next to the flow test (`/forge-flow-test`): that one judges what the screen does, this one how it looks.
+Use it on its own (`/forge-ui-review <url or task path>`). `/forge-pilot` runs it automatically, through the `qa-ux` lens, in the end review of every run that creates or changes a screen, next to the flow test (`/forge-flow-test`): that one judges what the screen does, this one how it looks.
 
 **Why a dedicated skill:** UI defects hide in *combinations* a normal screenshot never shows — a field that is invalid **and** focused, the longest valid text on the narrowest screen, an empty list next to an error. A reviewer who looks at one happy-path capture approves them. This skill forces the combinations and **measures** what the eye misjudges.
 

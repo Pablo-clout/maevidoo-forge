@@ -74,7 +74,7 @@ Use `forge/packs/core/templates/explore-report.md`. Include: question, mode, fin
 
 ## Optional continuity
 
-If the synthesis clearly leads to implementation, refresh `epics/_next-task-prompt.md` to point at the report and suggest `/forge`. Do **not** create a full task unless the user asked.
+If the synthesis clearly leads to implementation, say so and suggest `/forge` with the report's path. Do **not** create a full task unless the user asked.
 
 ## Anti-goals
 

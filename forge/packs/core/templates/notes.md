@@ -1,7 +1,7 @@
 # Task notes: {{task_id}}
 
-> **Agent working file.** Orient, Code and Debug append their section here — one writer at a time; parallel workers return their text to main, which appends it.
-> Humans read `task.md`. This file is disposable: Scrum distils it into `epics/decisions.md` and deletes it at close.
+> **Agent working file.** Orient, Code and Debug append their section here — one writer at a time; each author of a team writes only the `notes.md` of its own task.
+> Humans read `task.md`. This file is disposable: the close keeps one sentence and at most three decisions of it (`backlog.mjs close`), and deletes it.
 > Leave a section empty when the task does not use it.
 
 ## Orient
@@ -13,7 +13,7 @@
 - Already exists? / reuse candidates:
 - Existing flows on the screen or module touched: <!-- what a user can already do there — author and testers check they still work -->
 - Recommended location for new work:
-- Journal entries checked: <!-- epics/decisions.md items this request relies on — still true in the code? (path:line) -->
+- Closed work checked: <!-- only when the request builds on earlier work: `backlog.mjs show <feature>/<task-id>` — still true in the code? (path:line) -->
 - Navigation gaps: <!-- what could not be found in the repo -->
 - Questions for Align: <!-- product decisions left open — main asks the human -->
 
@@ -27,13 +27,13 @@
 - loaded:
 
 ## Plan
-<!-- Code writes this BEFORE the first product-code edit. A few lines; one line for a one-line fix. A fix round appends `### Round N`. -->
+<!-- Code writes this BEFORE the first product-code edit. A few lines; one line for a one-line fix. The mend appends `### Mend`. -->
 - Approach:
 - Files to touch:
 - Reuse: <!-- what already exists that you use or extend; "nothing found — searched <where>" otherwise -->
 
 ## Decisions
-<!-- Only real ones — a choice a future reader could not guess from the code. Scrum keeps these. -->
+<!-- Only real ones — a choice a future reader could not guess from the code. The close keeps three at most. -->
 - [date] decision — why
 
 ## Failed approaches
@@ -41,16 +41,18 @@
 - [date] tried — failed because
 
 ## Code handoff
-<!-- One block per Code round. Leave out the lines that do not apply. -->
-### Round 1 — {{date}}
+<!-- Leave out the lines that do not apply. The mend appends a `### Mend` block: what each finding became (fixed · decided for you: … (undo: …) · for the owner · disputed: both sides · left as follow-up). -->
+### Build — {{date}}
+- read: <files of § Load> · not read: <files> — <why>
+- exposes: <names others can now use>   <!-- only when other tasks read from this one -->
 - Summary:
 - Assumptions: <!-- assumption: <what was decided where the task was silent> — <why> -->
 - Left as follow-up:
 - Blocking questions: <!-- only if you stopped; main asks the human -->
 
 ## Self-check
-<!-- One block per Code round. PASS = the author's claim that the work is ready to be judged — not a verdict. -->
-### Round 1 — PASS | FAIL
+<!-- PASS = the author's claim that the work is ready for the end review — not a verdict. The mend appends `### Mend` with the tests run and the reviewer's reproduction, now passing. -->
+### Build — PASS | FAIL
 - Plan written before the first code edit: yes | no
 - Commands run: <!-- command → result (npm test → 21 pass, 0 fail); `not run — <why>` otherwise -->
 - AC evidence: <!-- AC-1: test name, command, or manual steps → what was observed -->
@@ -58,7 +60,7 @@
 - UI probe: <!-- one summary line per run (viewport · state); `n/a — no UI touched` otherwise -->
 
 ## Debug
-<!-- Only when /forge-debug or the auto-debug hop ran. -->
+<!-- Only when /forge-debug ran. -->
 - Repro:
 - Root cause:
 - Verify:

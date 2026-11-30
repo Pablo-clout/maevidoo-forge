@@ -1,41 +1,49 @@
-# Skill: scrum cleanup checklist (run on main at the close of every task)
+# Skill: the close (run on main at the end of every task)
 
-Used by `/forge`, `/forge-pilot`, `/forge-light` and `/forge-debug`: **whatever the command, a task ends the same way** — the journal says what was done and why, the sweep queue says what to test, and no working file is left behind. Main orchestrator runs this checklist after the last gate of the run passed (judges, or the author's Self-check when there is no judge). **Do not spawn** a Scrum Task.  
-Load `forge/packs/core/personas/scrum.md`. You do not write product code.
+Used by `/forge`, `/forge-pilot` and `/forge-debug`: **whatever the command, a task ends the same way** — one command closes it, all of it or nothing (a failed one stays open and says why). Main runs this after the last gate of the run passed (the mends after the end review, or the author's Self-check at `lite`) **and** the code is committed locally. **Do not spawn** a Scrum Task.  
+Load `forge/packs/core/personas/scrum.md`. You do not write product code. Rule: `forge/packs/core/rules/artefacts.md` § Close-out.
 
-**Why cleanup, not archive:** handoffs, reviews, sketches and pseudocode are working notes agents write for themselves. Once the code is committed they go stale, and a later agent reading them takes old plans for current truth. Scrum keeps the few lines worth keeping — dated — and deletes the rest.
+Nothing here is moved, deleted or indexed by hand: `backlog.mjs close` does it. The two files written by hand (steps 2 and 3) come **before** it, so that its commit carries them.
 
-## Inputs
-- Path to completed task folder under `epics/.../tasks/<id>/`
-- Confirm the last gate of the run passed (judges' PASS; the light tester at `/forge-light`; Self-check at `lite` and `/forge-debug`; or a human override noted) **and** the code is committed locally
-- Read `forge/packs/core/rules/artefacts.md` § Close-out
+## 1. Gather — from the task's `notes.md`, `review.md` and the run
 
-## Do
-1. **Write the journal entry first.** Prepend one entry to `epics/decisions.md` (create it from `forge/packs/core/templates/decisions.md` if missing): today's ISO date, commit sha, what shipped, decisions with their why, rejected/failed approaches, open follow-ups, main code paths, and the **Run** line (command, ceremony, who judged it, the loadout, assumptions made without asking). Findings tagged `loading gap: <file>` go under Follow-ups (human), as they are how the loading tables improve (`forge/packs/core/rules/pack-loading.md`). ≤15 lines, Follow-ups not counted. Sources: task `notes.md` (Decisions, Failed approaches), `review.md`, `feature.md` § Decisions.
-2. **Carry over open ends.** Every unresolved Medium/Low finding goes under the entry's Follow-ups, split by who must act (`code` / `human`, from the *For* column of `review.md`) — nothing is lost by the deletion in step 4.
-3. **Queue it for the sweeps — with the tool, never by hand:**
-   ```bash
-   node forge/packs/core/tools/sweep-queue.mjs add --commit <sha> --what "<what shipped · screens or endpoints>" \
-        --mode forge|forge-light|pilot|debug --judged no|light|testers|review|full --check "<what to check in particular>"
-   ```
-   A row to correct later (the commit was amended, a judge ran after all, the text was wrong): `node forge/packs/core/tools/sweep-queue.mjs edit --commit <sha> [--new-commit <sha>] [--judged …] [--what …] [--check …]` — never by hand.
-   It creates `epics/to-sweep.md` when missing and inserts the row in the table, so the format is the same whatever model closes the task. `--check` holds the acceptance criteria in a few words, the assumptions, and what the author or a judge could not verify. `/forge-sweep` and `/forge-ux-sweep` test these first and deepest, unjudged work before the rest. Run it **before** deleting: the acceptance criteria disappear with the task folder.
-   The task changed a flow that a scenario of `docs/regression.md` walks (a step, a label it names, what must be true at the end) → say so in `--check`: `regression: R-<n> to re-record`. Never edit the scenario's words here: the pack is the human's, and `/forge-regression` handles it.
-4. **Delete the task folder** `tasks/<id>/` entirely (`task.md`, `notes.md`, `review.md`, `evidence/`). Delete only what Forge agents generated: a human-authored file found inside (brief, mockup, SSOT ref) stays in place and is named in the entry.
-5. Update the `feature.md` task table (when the feature has one — a single task has no `feature.md`): row stays, status `done`, the link becomes plain text plus the entry date (`T01 — done 2026-11-10`).
-6. **Feature close (all tasks done — including a feature that only ever had this one task):** merge that feature's task entries in `epics/decisions.md` into one feature entry (≤25 lines), then delete `features/<feature>/` (same human-authored exception). Update `epic.md` if any.
-7. Update `epics/memory.md` (create it from `forge/packs/core/templates/memory-epics.md` if missing): move the feature/task to *Recently done* with its close date; active entries carry a **clickable path**; nothing points into deleted folders.
-8. **Rewrite** `epics/_next-task-prompt.md` from template `forge/packs/core/templates/next-task-prompt.md`
-   - If another task remains: point at it **by path** (task.md link — `link-density.md`)
-   - If feature complete: say so and link the next feature/first task, or “none”
-   - Open follow-ups: say how many (code / human) and link the journal entry — they are the natural input of the next `/forge`
-9. **Stale check on the journal:** if this task changed or reversed something an older entry states, mark that entry `superseded <today>` with a pointer to the new one. Follow-ups of older entries that this task resolved are **removed** from those entries — a Follow-ups line lists open ends only.
-10. **Vision and map:** closing never deletes or prunes anything under `docs/` (the vision, the map, the UI canon, the sweep ledger): a feature that is finished stays on the map and goes on being swept. Did this task change what `docs/vision.md` says (a big feature added or dropped, a technology, an architectural rule, the UI direction), or add, change or remove a workflow of `docs/features.md`? A feature this task finished and that is not on the map yet is one of those: it must get there, or no sweep will ever test it. If so, do not edit either file here: return the disagreement to main with its evidence. Main shows the proposal and asks the human (`forge/packs/core/rules/product-docs.md` § 2 and § 3), as the last thing of the task. Nothing to report → one line in the journal entry: `vision: unchanged`.
-11. **Nothing left behind:** `git status` shows no Forge working file outside `epics/decisions.md`, `epics/to-sweep.md`, `epics/memory.md`, `epics/_next-task-prompt.md` and a still-open feature's files: no stray `notes.md`, `review.md`, `evidence/`, `reviews/`, scratch script or screenshot in the repository.
-12. Do not push. Do not edit `forge/packs/` unless the task *is* a Forge framework change and DoD says so.
+- **The sentence**: what shipped, in one sentence a human reads in a list (160 characters at most).
+- **The decisions** — three at most: the ones that still matter to whoever touches this code next, and what was rejected and why. The rest is in the code and in git.
+- **The follow-ups**: every unresolved Medium / Low finding and every open end (a finding tagged `loading gap: <file>` is one), each an idea — a title. Nothing that is still to do stays in the archive.
+- **Who reviewed it** (`execution-contract.md` § Pilot budget: `lite` → `no` · `standard` without a screen → `review` · `standard` with a screen → `testers` · `governed` → `full`; `light` only in what is already archived), the command that ran, and **what to check in particular**: the acceptance criteria in a few words, the assumptions made without asking, what the author or a judge could not verify — they disappear with the task folder. The task changed a flow that a scenario of `docs/regression.md` walks → add `regression: R-<n> to re-record` there; never edit the scenario's words here.
+- **What the human corrected** during this task (step 2).
+- **Vision and map:** did this task change what `docs/vision.md` says, or add, change or remove a workflow of `docs/features.md`? A decision that binds the future belongs there or in `docs/lessons.md`, not in the archive. Do not edit those files here: return the disagreement to main with its evidence; main asks the human as the last thing of the task (`forge/packs/core/rules/product-docs.md` § 2 and § 3).
 
-## Keep instead of delete
-Skip step 4 / the folder deletion in step 6 only when the human said `keep` (this run) — note it in the journal entry. The entry is still written.
+## 2. Note what was corrected
 
-## Announce
-End with: `Scrum done for <task-id> — journal entry <date>, queued in epics/to-sweep.md, task folder deleted. Next: see epics/_next-task-prompt.md`
+One line each, with the tool (`forge/packs/core/rules/lessons.md` § 1): what the human corrected or refused during this task, in their words, and a judge's finding that an earlier task was already failed for.
+
+`node forge/packs/core/tools/lessons.mjs note --did "…" --wanted "…" [--words "…"] --task <feature>/<task-id> [--area <name>] [--standing]`
+
+Nothing was corrected → note nothing. Never write a lesson here: that is `/forge-improve`, with the human.
+
+## 3. Write the context in `epics/_next-task-prompt.md`
+
+One paragraph, from template `forge/packs/core/templates/next-task-prompt.md`: what was just completed, and what the next session should know that no file says. Never what is next — nobody copies that by hand: `node forge/packs/core/tools/backlog.mjs next` says it, after the close.
+
+## 4. Close — one command
+
+```bash
+node forge/packs/core/tools/backlog.mjs close <feature>/<task-id> --shipped "<the sentence>" \
+     [--decision "<decision — why>"]… [--idea "<title of a follow-up — `Bug: …` for a defect seen and not fixed>"]… \
+     --mode forge|pilot|debug --judged no|testers|review|full --check "<what to check in particular>"
+```
+
+It writes `epics/archive/<year>/<feature>--<task-id>.md`, files each idea in `epics/ideas/` under the task's feature, adds the task's entry to the sweep queue (`epics/to-sweep/<feature>--<task-id>.md`), removes the task folder (the feature folder too when no task is left in it) and makes one commit of exactly those paths, with what steps 2 and 3 wrote: `<the sentence> [<feature>/<task-id>]`, the decisions as its body. Report what it printed, including `deleted, never in git`, `deleted with an uncommitted edit` and `left uncommitted`.
+
+- **Exit 2 — it refused, and changed nothing.** It says why and the way on: correct what it names and run it again. Never do by hand what it refused to do. Each criterion id needs its line of evidence in `notes.md` § Self-check; `--unmet "<why>"` only when the human said, in this session, to close it as it is — with no human there the run has failed and closes nothing.
+- **Exit 1 — it failed, and has undone itself**: git did not take the commit (a hook of the project). Report the message; the human settles it, then run it again. A rule of the project on commit messages refuses the subject → close with `--no-commit`, then commit the paths it lists under a subject the project accepts, keeping `[<feature>/<task-id>]` in it.
+- Where git ignores `epics/` it commits nothing and says so: the archive file is what remains.
+- The harness asks for lines at the end of every commit message (attribution, a session link): add `--trailer "<line>"` for each.
+- An entry of the queue to correct later (who judged it, the text): `node forge/packs/core/tools/sweep-queue.mjs edit --task <feature>/<task-id> …` — never by hand.
+
+## 5. Announce
+
+`Closed <feature>/<task-id> — archived, queued for the sweep, task folder removed, commit <sha>.` Then **Next:** what `backlog.mjs next` now says.
+
+Do not push. Do not edit `forge/packs/` unless the task *is* a Forge framework change and its DoD says so.

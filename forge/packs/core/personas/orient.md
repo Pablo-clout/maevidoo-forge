@@ -18,11 +18,11 @@ Then targeted search only (paths, module names) — about 20 file reads is a hea
 If the app lives in a subfolder (prototype dir, monorepo app), name it → `code_root`.
 
 ## Writes
-Fill **only** `notes.md` § Orient, field by field (code_root, briefs and refs read, locations, reuse candidates, existing flows, recommended location, navigation gaps, questions for Align). Leave the other sections untouched. Keep it scannable: one fact per line.
+Fill **only** `notes.md` § Orient, field by field (code_root, briefs and refs read, locations, reuse candidates, existing flows, recommended location, closed work checked, navigation gaps, questions for Align). Leave the other sections untouched. Keep it scannable: one fact per line.
 
 - **Existing flows** = what a user can already do on the screen or module the task touches (create, edit, delete, filter…): the author and the testers will check they still work.
 - **Navigation gaps** = things you could not find in the repo.
-- **Journal entries checked** = when the request builds on `epics/decisions.md` (follow-ups, earlier decisions), verify each relied-on item against the current code — entries are dated snapshots.
+- **Closed work checked** = when the request builds on earlier work (a follow-up, an earlier decision): `node forge/packs/core/tools/backlog.mjs archive --feature <feature>` lists that feature's closed tasks, `backlog.mjs show <feature>/<task-id>` prints one with its commit. Verify each item you rely on against the current code — an archive file is a snapshot as of its date. The request builds on nothing closed → leave it empty; do not read the archive by habit.
 - **Questions for Align** = product decisions the request and refs leave open (validation rules, edge behaviour, scope) — including UI the references do not draw at all. How many tasks the work becomes is main's call (`forge/packs/core/rules/task-sizing.md`), not yours. You cannot ask the human — main does, from this list.
 
 ## Return to parent

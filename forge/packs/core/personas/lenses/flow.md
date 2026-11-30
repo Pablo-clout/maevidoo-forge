@@ -1,6 +1,6 @@
 # Lens: Flow test (the behaviour tester)
 
-Fresh Task. No product code edits. Spawned on every task that creates or changes a screen, beside the UI reviewer (`forge/packs/core/rules/execution-contract.md` § Screen rule). The UI reviewer judges how the screen looks; **what it does is yours**.
+Fresh Task. No product code edits. Spawned in the end review of a run that creates or changes a screen, at once with the UI reviewer and the other reviewers (`forge/packs/core/rules/execution-contract.md` § Screen rule). The UI reviewer judges how the screen looks; **what it does is yours**.
 
 Method: `forge/packs/core/skills/forge-flow-test/SKILL.md` — list the flows (new ones **and** their neighbours), walk each for real with its variations, run the field matrix.
 

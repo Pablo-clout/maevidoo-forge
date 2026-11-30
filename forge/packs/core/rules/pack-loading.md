@@ -2,7 +2,7 @@
 
 **The quality of a build comes from what its author has read before writing.** An author who loads nothing writes generic code; one who loads everything drowns the task in rules that do not apply, and pays for them. So each task gets a **loadout**: the few files that match *this* project, *this* code and *this* piece of work. It is chosen once, at planning, and written in `task.md`, so that it can be checked afterwards.
 
-This matters most for `/forge-light`, where the author is the main source of quality.
+The loadout is what each fresh author reads before it writes: with one author per task and no judge after each, it is the main source of quality.
 
 ## The loadout — three look-ups
 
@@ -13,7 +13,7 @@ This matters most for `/forge-light`, where the author is the main source of qua
 2. the code: the paths the task will touch, as Orient listed them;
 3. the request and its briefs: the kind of work.
 
-Do the look-ups at planning (`/forge-plan` step 4, `/forge-light` step 1). If a document that clearly governs the work exists in the repository but is missing from `knowledge` (a design document, a conventions file), load it for this task and propose the `knowledge` line in the report. Do not ask.
+Do the look-ups at planning (`/forge-plan` step 4). If a document that clearly governs the work exists in the repository but is missing from `knowledge` (a design document, a conventions file), load it for this task and propose the `knowledge` line in the report. Do not ask.
 
 ### 1. Which project is this? → what is always true here (from `forge/project.md`)
 | Signal | Load |
@@ -42,8 +42,8 @@ Read from the paths Orient listed, not from the request's wording.
 | builds or changes a **component**: a field, a select or dropdown, a button, a table or list, a navigation, a dialog, a card, a badge, a footer, an empty state, a message | **the matching cards only** of `forge/packs/core/skills/forge-ui-detail/anatomy.md` — parts, clearance, states, layout per band. Build to the card: it is the same card the reviewers and the sweeps will judge against |
 | adds a **screen** or changes a **layout** | the `page` card of the same file, with its per-band lines (phone, tablet, desktop, wide) |
 | has **visual references** (a mockup, `visual_refs`) | `forge/packs/visual-qa/rules/visual-qa.md` — the Visual loop |
-| is a **fix round** after a judge or a tester | `forge/packs/core/personas/code-fix-round.md` |
-| is a **bug fix** | the entry of `epics/decisions.md` that built the thing, when there is one (what was decided and why) |
+| is a **mend** after the end review | `forge/packs/core/personas/code-fix-round.md` |
+| is a **bug fix** | the closed task that built the thing, when there is one: `node forge/packs/core/tools/backlog.mjs show <feature>/<task-id>` (what was decided and why) |
 | touches **wording** the user reads | the canon's § Words |
 | changes what the product **does for the user** (scope, money, operations) | the product lenses `forge/packs/core/rules/product-lenses.md` selects |
 
@@ -53,10 +53,11 @@ Nothing matches in a question → load nothing for it. A typo fix has an empty l
 
 | Level | Files in the loadout, beyond `task.md`, `notes.md` and the Code persona |
 |-------|-------------------------------------------------------------------------|
-| `lite`, `/forge-light` | **at most 4** |
+| `lite` | **at most 4** |
 | `standard` | at most 6 |
 | `governed` | at most 8 |
 
+- **The stack is outside the count.** A stack pack enabled and touched by the task: its architect persona and its matched rules are always in the loadout, and so is `safety` when enabled. They are not counted against the budget above.
 - A long file counts once, but is read **by section**: the cards of the components touched, the canon's block of one screen, the pack rule's matching chapter.
 - Over budget → keep what is most specific to the task (project and component files first, general ones last) and name what was left out.
 - Never the whole catalogue "to be safe".
@@ -65,8 +66,7 @@ Nothing matches in a question → load nothing for it. A typo fix has an empty l
 
 1. **At planning**, the loadout goes in `task.md` § Load: one line per file, with the signal that selected it (`anatomy.md § table, dialog — the task changes the Gear table and the Lend dialog`). Announce it once: `🧩 Loaded: <files> — left out: <files>`.
 2. **The author** reads exactly that list before the first edit, and may add one file when the code turns out to need it, saying so in the handoff (`loaded during the work: <file> — <why>`).
-3. **At close**, the journal's *Run* line carries the loadout.
-4. **When a judge, the light tester or a sweep finds a defect that a file not loaded would have prevented** (a clearance defect on a task that touched a select and did not load its card; a broken house convention), the finding is tagged `loading gap: <file>`. Scrum lists it under *Follow-ups (human)* of the journal entry. Three gaps pointing at the same signal mean the table above, or the project's own pack, needs a line: propose it; an agent never edits these tables on its own.
+3. **When a reviewer or a sweep finds a defect that a file not loaded would have prevented** (a clearance defect on a task that touched a select and did not load its card; a broken house convention), the finding is tagged `loading gap: <file>`. The close turns it into an idea (`backlog.mjs close … --idea "loading gap: <file> — <signal>"`): it needs the human before it is work. Three gaps pointing at the same signal mean the table above, or the project's own pack, needs a line: propose it; an agent never edits these tables on its own.
 
 ## Pack layout
 
@@ -102,8 +102,8 @@ Stack packs add **rules** + optional **architect** preflight — not duplicate c
 A **hop** is one batch of file reads before the agent acts. Small first batches keep hosts with tight context (Copilot) from failing.
 
 - Hop-1: ≤3 reads (workflow + task paths). **No** product lenses or pack architects in hop-1.
-- Product lenses / pack architects / extra rules: **hop 2+**, signal-matched only.
-- Cap product lens files at **≤3** per worker; pack rule files at **≤5** total including architect persona.
+- Product lenses / extra rules: **hop 2+**, signal-matched only. A stack pack that is enabled and touched — its architect and matched rules — and `safety` are hop 2, always, and outside the caps below.
+- Cap product lens files at **≤3** per worker; other pack rule files at **≤5**.
 - Never put the full lens/architect catalogue into agent YAML `rules:` frontmatter.
 
 ### Stack signals
@@ -112,7 +112,7 @@ A **hop** is one batch of file reads before the agent acts. Small first batches 
 |--------------|--------|------|
 | `angular` | `*.ts`/`*.html`/`*.scss`, Angular/domain/store/facade | `forge/packs/angular/personas/architect.md` + matched `forge/packs/angular/rules/*` (`forge/packs/angular/rules/pwa.md` only for service worker / offline / persistence work) |
 | `java` | `*.java`, `pom.xml`, Spring | `forge/packs/java/personas/architect.md` + matched `forge/packs/java/rules/*` |
-| `safety` | always when pack enabled (Code / Pilot / Debug) | **only** `forge/packs/safety/rules/agent-safety.md` (short). Never hop-1 load `forge/packs/safety/rules/denied-actions.md` or `forge/packs/safety/catalog/deny-patterns.yml` |
+| `safety` | always when pack enabled (Code / Pilot / Debug), outside the budget | **only** `forge/packs/safety/rules/agent-safety.md` (short). Never hop-1 load `forge/packs/safety/rules/denied-actions.md` or `forge/packs/safety/catalog/deny-patterns.yml` |
 
 ## Never
 

@@ -36,7 +36,7 @@ When Align generated several design proposals (HTML/PNG/PDF) and the human picke
 
 1. **Split on pick** — accepted file(s) → an `ssot/` folder (or equivalent clearly named); non-picked → `dna/` or `align-archive/`. Never leave winners and losers mixed in one flat folder.
 2. **README at the proposals root** — states `pick locked: <option> (<date>)`, **links each SSOT file**, and says explicitly: *dna is history / style DNA — not an open choice*.
-3. **`visual_refs` = the explicit SSOT file list** — one path per accepted file. A bare folder ref while SSOT files exist = procedure fail (Quality blocks).
+3. **`visual_refs` = the explicit SSOT file list** — one path per accepted file. A bare folder ref while SSOT files exist = procedure fail (the end review blocks).
 4. **DNA is secondary** — rejected options may be cited only as labeled inspiration (`dna:` prefix in Notes), never as a primary target.
 5. Reopening a rejected option requires a **human** Align decision — never agent judgment.
 
@@ -103,7 +103,7 @@ The tester does not trust the author's screenshots — it produces its own (`for
 
 1. Open `visual_refs`; run the app (`forge/project.md` → `commands.dev` / `commands.url`).
 2. Capture each listed viewport/state → `evidence/qa/`; zone-by-zone verdict of **those** shots vs refs, then vs the author's `evidence/visual.md`.
-3. If fidelity ≠ `none` or refs set and evidence missing → **FAIL**. App could not be run → `evidence: author-only` recorded in the Quality round: FAIL for `pixel`, High otherwise unless the human accepted it.
+3. If fidelity ≠ `none` or refs set and evidence missing → **FAIL**. App could not be run → `evidence: author-only` recorded in the end review: FAIL for `pixel`, High otherwise unless the human accepted it.
 4. If `pixel` and no screenshot assertion/baseline flow → **FAIL**.
 
 ## Evidence template (`evidence/visual.md`)
@@ -126,8 +126,8 @@ The tester does not trust the author's screenshots — it produces its own (`for
 
 - Claim UI done because “it compiles”
 - Ignore an attached mockup
-- Pass Quality without evidence when a reference exists
+- Pass the end review without evidence when a reference exists
 - Classify UI+refs as `lite` / `min`
 - Let a UI change go out without the probe gate, or a new or changed screen without its two testers (flow test + UI review)
-- Infinite regenerate-screenshot loops — max 3 Quality rounds still applies
+- Infinite regenerate-screenshot loops — one mend, nothing judged again
 - Mandate three viewports when the task lists one

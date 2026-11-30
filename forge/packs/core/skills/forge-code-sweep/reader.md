@@ -9,7 +9,7 @@ You only read. You change no file and start nothing that writes. You may run a r
 ## 1. Understand before judging
 
 1. Read what the product is for: `docs/vision.md`, and the features of `docs/features.md` your part serves. A piece of code is only wrong against what it is meant to do.
-2. Read `epics/decisions.md` for your part, and the ledger entries you were given: a choice that was made on purpose, or already declined, is not a finding.
+2. Read what was decided for your part — `node forge/packs/core/tools/backlog.mjs archive --feature <feature>` for the features your part serves, `backlog.mjs show <feature>/<task-id>` for one task — and the ledger entries you were given: a choice that was made on purpose, or already declined, is not a finding.
 3. **Read every file of your part, top to bottom, comments included** — the hotspots and the largest files first, since that is where a defect is most likely and most costly. When your part calls something that lives elsewhere, open it before you say anything about the call.
 4. Then read your section of `axes.md`, and go through the code again with it in hand.
 

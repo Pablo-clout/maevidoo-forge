@@ -2,6 +2,7 @@
 
 ```yaml
 version: 1
+layout: 4
 name: maevidoo-forge
 profiles:
   ceremony_default: auto

@@ -1,0 +1,11 @@
+#!/bin/sh
+# forge:backlog-check — optional Forge hook, run by git after a merge or a pull.
+# It prints what was forgotten in epics/ (a closed task whose folder is still there, a task left "done" in planned/…)
+# and never blocks git: it always exits 0, and does nothing when Node or the script is missing.
+# Installed and removed by: node forge/packs/core/tools/backlog.mjs hooks install | remove
+tool=forge/packs/core/tools/backlog.mjs
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+[ -f "$root/$tool" ] || exit 0
+command -v node >/dev/null 2>&1 || exit 0
+(cd "$root" && node "$tool" check --quiet) 1>&2 || true
+exit 0

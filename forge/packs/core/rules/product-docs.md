@@ -10,10 +10,10 @@ Forge is a plugin: the `forge/` folder is installed, replaced on upgrade and can
 | **The sweep ledger** | `docs/sweep-ledger.md` (template `forge/packs/core/templates/sweep-ledger.md`) | What the sweeps already fixed, with the check that guards each fix, and what the human decided. It is what lets a feature keep being tested the same way for as long as it exists. | The sweeps; the human edits any entry, and their edit wins. |
 | **Off the map** | nowhere | What exists in the app and is written in none of them. | Every sweep goes looking for it (§ 4). |
 
-**These documents outlive the work that produced them.** `epics/` is where work is planned, done and closed: a task's folder is deleted when it closes, a feature's folder when the feature is done, and only the journal stays. Nothing a sweep needs to keep testing a feature may live there, because the feature goes on being tested long after its epic is closed. So:
+**These documents outlive the work that produced them.** `epics/` is where work is planned, done and closed: a task's folder is deleted when it closes, a feature's folder with its last task, and only one small archive file per closed task stays. Nothing a sweep needs to keep testing a feature may live there, because the feature goes on being tested long after its epic is closed. So:
 - closing a task, a feature or an epic **never deletes, archives or prunes** anything under `docs/`;
 - a feature that is finished **stays on the map**, with its workflows, and its guards stay in the ledger. It leaves the map only when the feature itself is removed from the product, and then by a proposal the human accepts (§ 3);
-- what belongs to one piece of work stays under `epics/`: the plans, the journal (`epics/decisions.md`), the queue of what shipped since the last sweep (`epics/to-sweep.md`) and the sweep reports.
+- what belongs to one piece of work stays under `epics/`: the plans (`epics/planned/`), the ideas (`epics/ideas/`), the archive of closed tasks (`epics/archive/`), the queue of what shipped since the last sweep (`epics/to-sweep/`) and the sweep reports.
 
 Forge's own settings for the project stay in `forge/project.md`, the one file of `forge/` that belongs to the project; the installer never overwrites it.
 
@@ -30,7 +30,7 @@ Forge's own settings for the project stay in `forge/project.md`, the one file of
 
 Forge arrives in projects that already have their own documentation, organised their own way, and in projects set up by an older Forge. `/forge-init` brings them to this layout, and any skill that finds the layout missing says once: `this project has no docs/vision.md — run /forge-init, it will consolidate what exists`.
 
-1. **Move what an older Forge left in `forge/`**, with `git mv` so history follows: the feature map, the UI canon and the sweep ledger that used to sit beside `forge/project.md` go to `docs/`, under the same file names. Then fix the paths written inside them. This is mechanical: do it, and tell the human what moved. A sweep that finds them still in the old place does this one step itself before it starts, so that it does not begin a second map or a second ledger beside the first.
+1. **Move what an older Forge left in `forge/`**: the feature map, the UI canon and the sweep ledger that used to sit beside `forge/project.md` go to `docs/`, under the same file names, and the paths written inside them are fixed. This is mechanical, so a script does it: migration 001 (`forge/migrations/001-docs-out-of-forge.md`), which `/forge-init` applies first (`node forge/packs/core/tools/migrate.mjs plan`, then `apply` — `git mv`, so history follows). A sweep never migrates on its own — a migration is always shown to a human first. One that finds them still in the old place reads them where they are, begins no second map or ledger beside them, and reports under *Needs you*: `this project's layout is behind: run /forge-init`.
 2. **Take stock of what the project already says about itself**, wherever it is: the README, `docs/`, `doc/`, a wiki folder, ADRs, a design document, a tokens file, the instruction files of the harnesses (`AGENTS.md`, `CLAUDE.md`, rule files), comments at the top of the main modules. For each document: what it covers (product, vision, features, architecture, UI direction, conventions), and its state against the code (current, stale, contradicted).
 3. **Propose a consolidation, never impose one.** The project's own documents are the project's: nothing of them is moved, merged, rewritten or deleted without the human. For each document, one of:
    - **cite**: it stays where it is, and the vision points to it for the detail. The default for anything current and well kept;
@@ -43,7 +43,7 @@ Forge arrives in projects that already have their own documentation, organised t
 
 ## 1. Reading the vision
 
-- **Every plan reads it first** (`/forge`, `/forge-plan`, `/forge-light`): a task that goes against the vision is stopped at planning, with the question put to the human, never discovered at review.
+- **Every plan reads it first** (`/forge`, `/forge-plan`): a task that goes against the vision is stopped at planning, with the question put to the human, never discovered at review.
 - **Every sweep reads it** (`/forge-sweep`, `/forge-ux-sweep`, `/forge-chaos-sweep`): it is the yardstick for "is this what the product is meant to do".
 - **Missing** → the work goes on without it, and the report or the close says so once (§ 0).
 - `status: draft — unconfirmed` → it is used, and said to be a draft.
@@ -56,7 +56,7 @@ Nothing is worse than a vision that has moved while its document did not, or cod
 
 **First, say which way it goes.** For each disagreement the agent states what it believes and why:
 - **the code drifted**: the vision still says what is wanted, the code went elsewhere by accident. This is a finding against the code, not a change to the vision;
-- **the vision moved**: decisions already taken (a task the human asked for, an entry of `epics/decisions.md`) changed what the product is, and the document is behind;
+- **the vision moved**: decisions already taken (a task the human asked for, a decision of a closed task — `node forge/packs/core/tools/backlog.mjs show <feature>/<task-id>`) changed what the product is, and the document is behind;
 - **cannot tell**: say so. The human decides.
 
 **Then, the proposal.** One entry per change, each with all of this, or it is not proposed:
@@ -64,7 +64,7 @@ Nothing is worse than a vision that has moved while its document did not, or cod
 - the **text today**, quoted;
 - the **text proposed**, in full;
 - what is **removed**, said in so many words, when anything is;
-- **why**: the evidence, with its place (a file and line, a screen, a dated entry of the journal, the human's own request);
+- **why**: the evidence, with its place (a file and line, a screen, a closed task by name, the human's own request);
 - what **follows** if accepted (a workflow of the map, a rule of the canon, work to schedule) and what follows if refused (the code is then the thing to fix).
 Also list what **does not change**, so the human can see the proposal touches nothing else.
 
@@ -74,7 +74,7 @@ Also list what **does not change**, so the human can see the proposal touches no
 3. A scheduled run has nobody to ask: the proposal goes under *Needs you* in its report, with the page's path, and the vision is left as it is.
 
 **After the answer.**
-- **Accepted** → edit `docs/vision.md` exactly as shown, add the line to its *History*, add the dated decision to `epics/decisions.md`, and update what follows (the map, the canon) or list it as work to do.
+- **Accepted** → edit `docs/vision.md` exactly as shown, add the line to its *History* — that line is the record of the decision — and update what follows (the map, the canon) or list it as work to do.
 - **Refused** → nothing changes in the vision. The disagreement becomes a finding or a follow-up against the code, recorded so that it is not proposed again in new words.
 - **Rework** → the human's wording, shown back once before it is written.
 
