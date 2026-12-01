@@ -1,0 +1,54 @@
+/*
+ * Maevidoo design tokens — the only place style values are written (forge angular pack, § 2).
+ * Mobile first, one hand in the kitchen (docs/vision.md § 2, § 5): body text 18px, touch targets
+ * 48px, spacing on a 4px scale. Sizes in rem so the system text size (up to 200 %) scales them.
+ */
+:root {
+  /* Spacing scale: 4 · 8 · 12 · 16 · 24 · 32 · 48 px */
+  --espace-1: 0.25rem;
+  --espace-2: 0.5rem;
+  --espace-3: 0.75rem;
+  --espace-4: 1rem;
+  --espace-6: 1.5rem;
+  --espace-8: 2rem;
+  --espace-12: 3rem;
+
+  /* Type: body 18px, line height 1.5 */
+  --police: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --texte-corps: 1.125rem;
+  --texte-petit: 1rem;
+  --texte-titre: 1.75rem;
+  --texte-sous-titre: 1.375rem;
+  --interligne: 1.5;
+  --interligne-titre: 1.25;
+  --graisse-forte: 650;
+
+  /* Colours (contrast ≥ 4.5:1 on their background) */
+  --couleur-fond: #fbfaf7;
+  --couleur-surface: #ffffff;
+  --couleur-texte: #1f1d1a;
+  --couleur-texte-doux: #57534c;
+  --couleur-bordure: #8a847a;
+  --couleur-separateur: #e4e0d8;
+  --couleur-principale: #1d5c46;
+  --couleur-principale-survol: #164a38;
+  --couleur-sur-principale: #ffffff;
+  --couleur-danger: #a32a1f;
+  --couleur-danger-fond: #fbeceb;
+  --couleur-info-fond: #e8f1ed;
+  --couleur-focus: #1a56b0;
+
+  /* Shapes */
+  --rayon: 0.5rem;
+  --bordure: 1px;
+  --bordure-forte: 2px;
+  --anneau-focus: 3px;
+
+  /* Touch target (AC-8): 48px */
+  --cible: 3rem;
+
+  /* Layout */
+  --gouttiere: 1rem;
+  --colonne: 45rem;
+  --ombre-barre: 0 -1px 0 var(--couleur-separateur);
+}

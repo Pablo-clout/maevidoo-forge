@@ -1,0 +1,60 @@
+:host {
+  display: inline-flex;
+}
+
+:host(.pleine-largeur) {
+  display: flex;
+  flex: 1 1 0;
+}
+
+.bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espace-2);
+  width: 100%;
+  min-height: var(--cible);
+  min-width: var(--cible);
+  padding: var(--espace-2) var(--espace-4);
+  border: var(--bordure-forte) solid transparent;
+  border-radius: var(--rayon);
+  font: inherit;
+  font-size: var(--texte-corps);
+  font-weight: var(--graisse-forte);
+  line-height: var(--interligne-titre);
+  text-align: center;
+  cursor: pointer;
+}
+
+.bouton--principal {
+  background: var(--couleur-principale);
+  color: var(--couleur-sur-principale);
+}
+
+.bouton--principal:hover {
+  background: var(--couleur-principale-survol);
+}
+
+.bouton--secondaire {
+  background: var(--couleur-surface);
+  color: var(--couleur-principale);
+  border-color: var(--couleur-principale);
+}
+
+.bouton--danger {
+  background: var(--couleur-surface);
+  color: var(--couleur-danger);
+  border-color: var(--couleur-danger);
+}
+
+.bouton--discret {
+  background: transparent;
+  color: var(--couleur-principale);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.bouton[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.75;
+}

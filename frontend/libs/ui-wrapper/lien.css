@@ -1,0 +1,74 @@
+:host {
+  display: inline-flex;
+}
+
+:host(.pleine-largeur) {
+  display: flex;
+  flex: 1 1 0;
+}
+
+.lien {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+  min-height: var(--cible);
+  color: var(--couleur-principale);
+  font-size: var(--texte-corps);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.lien--retour {
+  font-weight: var(--graisse-forte);
+  text-decoration: none;
+  padding-right: var(--espace-2);
+}
+
+.lien--retour:hover {
+  text-decoration: underline;
+}
+
+.lien--principal,
+.lien--secondaire {
+  justify-content: center;
+  width: 100%;
+  min-width: var(--cible);
+  padding: var(--espace-2) var(--espace-4);
+  border: var(--bordure-forte) solid var(--couleur-principale);
+  border-radius: var(--rayon);
+  font-weight: var(--graisse-forte);
+  line-height: var(--interligne-titre);
+  text-align: center;
+  text-decoration: none;
+}
+
+.lien--principal {
+  background: var(--couleur-principale);
+  color: var(--couleur-sur-principale);
+}
+
+.lien--principal:hover {
+  background: var(--couleur-principale-survol);
+}
+
+.lien--secondaire {
+  background: var(--couleur-surface);
+}
+
+.lien--carte {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--espace-1);
+  width: 100%;
+  padding: var(--espace-4);
+  border: var(--bordure) solid var(--couleur-separateur);
+  border-radius: var(--rayon);
+  background: var(--couleur-surface);
+  color: var(--couleur-texte);
+  text-decoration: none;
+}
+
+.lien--carte:hover {
+  border-color: var(--couleur-principale);
+}

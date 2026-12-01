@@ -1,0 +1,12 @@
+.principal {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.annonce:not(:empty) {
+  width: 100%;
+  max-width: calc(var(--colonne) + 2 * var(--gouttiere));
+  margin: 0 auto;
+  padding: var(--espace-4) var(--gouttiere) 0;
+}

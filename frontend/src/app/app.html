@@ -1,0 +1,8 @@
+<main class="principal">
+  <div class="annonce" role="status">
+    @if (annonceur.cle(); as cle) {
+      <ui-message variante="succes" annonce="aucune">{{ cle | transloco }}</ui-message>
+    }
+  </div>
+  <router-outlet />
+</main>
