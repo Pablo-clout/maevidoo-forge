@@ -1,7 +1,7 @@
 import { Page, Route } from '@playwright/test';
 
 // In-browser simulation of `/api/recettes`, after the contract of
-// epics/planned/recettes/T01/task.md § Shared shapes (statuses, bodies, error codes).
+// docs/api-recettes.md (statuses, bodies, error codes).
 
 interface Recette {
   id: number;

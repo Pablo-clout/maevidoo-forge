@@ -1,4 +1,4 @@
-// DTOs of the HTTP contract `/api/recettes` (epics/planned/recettes/T01/task.md § Shared shapes),
+// DTOs of the HTTP contract `/api/recettes` (docs/api-recettes.md),
 // written by hand. They never leave data/: the mapper turns them into models.
 
 export interface RecetteResumeDto {

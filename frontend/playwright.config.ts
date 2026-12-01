@@ -7,7 +7,7 @@ const executablePath = process.env['PW_CHROMIUM'] ?? (existsSync(CHROMIUM_LOCAL)
 
 /**
  * User journeys at 360 px. The API is simulated in the browser (`page.route`) after the contract
- * of epics/planned/recettes/T01/task.md § Shared shapes: the dev server needs no backend.
+ * of docs/api-recettes.md: the dev server needs no backend.
  */
 export default defineConfig({
   testDir: './e2e',

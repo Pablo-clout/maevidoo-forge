@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** API REST des recettes ({@code /api/recettes}) ; contrat : {@code epics/planned/recettes/T01/task.md} § Shared shapes. */
+/** API REST des recettes ({@code /api/recettes}) ; contrat : {@code docs/api-recettes.md}. */
 @RestController
 @RequestMapping(RecetteControleur.CHEMIN)
 class RecetteControleur {
