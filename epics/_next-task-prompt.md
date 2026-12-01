@@ -4,5 +4,5 @@
 
 ## Context
 
-Last completed: /forge-init (2026-11-27, relancé le 2026-11-30 après la mise à jour de Forge, projet au niveau de structure 4).  
-What the next session should know that no file says: zones acceptées à /forge-init : **recettes** (créer, modifier, supprimer une recette), **catalogue** (catégories, étiquettes, recherche), **cuisine** (mode pas à pas), **nutrition** (photo des ingrédients, composition du plat). Aucun code encore : la première tâche crée la carte des zones, la règle d'import et la commande de test par zone, avec la première zone (`forge/packs/core/rules/areas.md`).
+Last completed: /forge recettes/T01 + T02 (2026-12-01) — API Spring (`backend/`) et écrans Angular (`frontend/`) des recettes, carte des zones `areas.json` + `tools/areas-check.mjs`.
+What the next session should know that no file says: Contrat HTTP : `docs/api-recettes.md`. Pablo veut **aucun texte en dur** (Transloco `fr.json`, `messages.properties`) et une recette = titre + portions + au moins 1 ingrédient et 1 étape. Trois questions restent ouvertes chez lui (photos, saisie des ingrédients structurée ou libre, connexion) : le code suit les recommandations (pas de photo, quantité/unité/nom, pas de connexion, API sur 127.0.0.1). Pour lancer : `mvn -f backend/pom.xml spring-boot:run` puis `npm --prefix frontend start` (http://localhost:4200). Playwright : utiliser le Chromium préinstallé, ne pas lancer `playwright install`.
