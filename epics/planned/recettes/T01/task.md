@@ -67,6 +67,7 @@ type RecetteSaisie = { titre: string; portions: number; ingredients: Ingredient[
 type RecetteModification = RecetteSaisie & { version: number };
 // Erreur (RFC 9457, Content-Type application/problem+json)
 type Erreur = { type: string; title: string; status: number; detail?: string;
+                code: string;   // recette_introuvable (404), version_perimee (409), saisie_invalide (400), requete_illisible (400), erreur_interne (500)
                 erreurs?: { champ: string; code: string; message: string }[] };   // 400 seulement ; champ = "titre", "portions", "ingredients[2].nom", "etapes[0].texte"
 ```
 
@@ -78,7 +79,7 @@ type Erreur = { type: string; title: string; status: number; detail?: string;
 | PUT | `/api/recettes/{id}` | `RecetteModification` | 200 `Recette` | 400, 404, 409 `Erreur` |
 | DELETE | `/api/recettes/{id}` | — | 204 | 404 `Erreur` |
 
-Limites (les mêmes des deux côtés) : titre 1..120 caractères ; portions entier 1..100 ; 1..100 ingrédients ; nom 1..120 ; quantité > 0, ≤ 1 000 000, 3 décimales au plus, ou nulle ; unité 0..20 (vide → nulle) ; 1..100 étapes ; texte d'étape 1..2 000. Chaque erreur de champ porte un `code` stable : `obligatoire`, `trop_long`, `hors_limites`, `trop_de_decimales`, `liste_vide`, `liste_trop_longue`, `format`, `conflit`. `message` et `title`/`detail` viennent de `messages.properties` (français, lisibles par la personne : « Le titre est obligatoire. ») ; aucun texte en dur dans le code Java. Le front affiche ses propres textes d'après `code`.
+Limites (les mêmes des deux côtés) : titre 1..120 caractères ; portions entier 1..100 ; 1..100 ingrédients ; nom 1..120 ; quantité > 0, ≤ 1 000 000, 3 décimales au plus, ou nulle ; unité 0..20 (vide → nulle) ; 1..100 étapes ; texte d'étape 1..2 000. Chaque erreur de champ porte un `code` stable : `obligatoire`, `trop_long`, `hors_limites`, `trop_de_decimales`, `liste_vide`, `liste_trop_longue`, `format`, `conflit`. `message` et `title`/`detail` viennent de `messages.properties` (français, lisibles par la personne : « Le titre est obligatoire. ») ; aucun texte en dur dans le code Java. Le front affiche ses propres textes d'après `code` (celui de l'erreur et celui de chaque champ) et ne montre jamais `message`, `title` ni `detail` ; ceux-ci servent aux journaux et aux autres clients.
 
 Paquets Java : la classe d'application est `app.maevidoo.MaevidooApplication` ; toute autre classe est dans `app.maevidoo.commun` (partagé : format d'erreur, horloge, configuration) ou `app.maevidoo.recettes` (zone) ; `FrontieresZonesTest` est dans `backend/src/test/java/app/maevidoo/`. Aucun autre paquet. Migrations : `backend/src/main/resources/db/migration/V<n>__<zone>_<quoi>.sql`.
 
