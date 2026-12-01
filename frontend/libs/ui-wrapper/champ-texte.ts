@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  computed,
   input,
   model,
   viewChild,
@@ -56,7 +55,7 @@ let suivant = 0;
       </p>
     }
   `,
-  host: { '[class.invalide]': 'invalide()', '[class.compact]': 'compact()' },
+  host: { '[class.compact]': 'compact()' },
   styleUrl: './champ-texte.css',
 })
 export class UiChampTexte {
@@ -72,7 +71,6 @@ export class UiChampTexte {
 
   protected readonly id = `ui-champ-${++suivant}`;
   protected readonly idErreur = `${this.id}-erreur`;
-  protected readonly invalide = computed(() => this.erreur() !== null);
 
   private readonly controle = viewChild.required<ElementRef<HTMLInputElement | HTMLTextAreaElement>>('controle');
 

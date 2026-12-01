@@ -19,9 +19,15 @@
 }
 
 .lien--retour {
+  white-space: nowrap;
   font-weight: var(--graisse-forte);
   text-decoration: none;
   padding-right: var(--espace-2);
+}
+
+.lien--retour::before {
+  /* decorative arrow, silent for screen readers (empty alternative text) */
+  content: '←' / '';
 }
 
 .lien--retour:hover {
@@ -30,6 +36,8 @@
 
 .lien--principal,
 .lien--secondaire {
+  /* a label breaks between words only: at 200 % text, side-by-side buttons stack instead */
+  overflow-wrap: break-word;
   justify-content: center;
   width: 100%;
   min-width: var(--cible);
@@ -56,10 +64,8 @@
 }
 
 .lien--carte {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--espace-1);
+  /* a card is a block of text, not a button: its lines may wrap */
+  display: block;
   width: 100%;
   padding: var(--espace-4);
   border: var(--bordure) solid var(--couleur-separateur);

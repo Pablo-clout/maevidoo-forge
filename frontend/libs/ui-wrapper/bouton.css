@@ -8,6 +8,8 @@
 }
 
 .bouton {
+  /* a label breaks between words only: at 200 % text, side-by-side buttons stack instead */
+  overflow-wrap: break-word;
   display: inline-flex;
   align-items: center;
   justify-content: center;

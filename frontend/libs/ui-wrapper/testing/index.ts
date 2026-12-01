@@ -127,7 +127,7 @@ export interface HarnaisLien {
 
 /** The link whose visible text is `nom`. */
 export function lien(racine: Element, nom: string): HarnaisLien {
-  const element = [...racine.querySelectorAll<HTMLAnchorElement>('ui-lien a')].find((a) => texte(a).replace(/^←\s*/, '') === nom);
+  const element = [...racine.querySelectorAll<HTMLAnchorElement>('ui-lien a')].find((a) => texte(a) === nom);
   if (!element) throw new Error(`Aucun lien « ${nom} »`);
   return {
     nom,

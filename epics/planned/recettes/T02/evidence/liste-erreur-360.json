@@ -1,0 +1,176 @@
+{
+  "probe": "forge-ui-probe/2",
+  "url": "http://localhost:4200/recettes",
+  "viewport": {
+    "width": 360,
+    "height": 740
+  },
+  "controls": 2,
+  "spacingValues": [
+    8,
+    12,
+    16,
+    24
+  ],
+  "load": {
+    "controls": 2,
+    "boxes": 3,
+    "words": 14,
+    "accents": 0,
+    "primaryAction": null
+  },
+  "components": [
+    {
+      "type": "header",
+      "name": "header.entete \"Mes recettes\"",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 59
+      },
+      "radius": 0,
+      "padding": [
+        16,
+        16,
+        0,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "message",
+      "name": "div.message.message--erreur \"! Impossible de charger vos re\"",
+      "box": {
+        "x": 16,
+        "y": 83,
+        "w": 328,
+        "h": 165
+      },
+      "radius": 8,
+      "padding": [
+        12,
+        16,
+        12,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "badge",
+      "name": "span.icone \"!\"",
+      "box": {
+        "x": 36,
+        "y": 95,
+        "w": 24,
+        "h": 24
+      },
+      "radius": 50,
+      "padding": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "font": "16px 650"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--secondaire \"Réessayer\"",
+      "box": {
+        "x": 72,
+        "y": 188,
+        "w": 128,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    },
+    {
+      "type": "card",
+      "name": "ui-barre-actions \"Nouvelle recette\"",
+      "box": {
+        "x": 0,
+        "y": 668,
+        "w": 360,
+        "h": 72
+      },
+      "radius": 0,
+      "padding": [
+        12,
+        16,
+        12,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "button",
+      "name": "a.lien.lien--principal \"Nouvelle recette\"",
+      "box": {
+        "x": 16,
+        "y": 680,
+        "w": 328,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    }
+  ],
+  "typography": {
+    "sizes": [
+      16,
+      18,
+      28
+    ],
+    "bodySize": 18,
+    "families": [
+      "system-ui"
+    ],
+    "weights": [
+      "400",
+      "650",
+      "700"
+    ]
+  },
+  "colours": {
+    "text": 3,
+    "values": [
+      "rgb(31, 29, 26)",
+      "rgb(255, 255, 255)",
+      "rgb(29, 92, 70)"
+    ]
+  },
+  "checks": {
+    "pageOverflow": {
+      "ok": true,
+      "scrollWidth": 360,
+      "viewport": 360
+    },
+    "controls": 2,
+    "focusJudged": true,
+    "invalidControls": 0
+  },
+  "notes": [],
+  "findings": [],
+  "focus": "h1 \"Mes recettes\"",
+  "pageErrors": [],
+  "blocked": {
+    "urlContains": "api/recettes",
+    "as": "unreachable",
+    "requests": 1
+  },
+  "screenshot": "epics/planned/recettes/T02/evidence/liste-erreur-360.png"
+}

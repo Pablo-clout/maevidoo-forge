@@ -1,0 +1,78 @@
+{
+  "probe": "forge-ui-probe/2",
+  "url": "http://localhost:4200/recettes/999",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "controls": 2,
+  "spacingValues": [
+    8,
+    16,
+    24
+  ],
+  "load": {
+    "controls": 2,
+    "boxes": 0,
+    "words": 10,
+    "accents": 0,
+    "primaryAction": null
+  },
+  "components": [
+    {
+      "type": "header",
+      "name": "header.entete \"Mes recettes Cette recette n'e\"",
+      "box": {
+        "x": 264,
+        "y": 0,
+        "w": 752,
+        "h": 115
+      },
+      "radius": 0,
+      "padding": [
+        16,
+        16,
+        0,
+        16
+      ],
+      "font": "18px 400"
+    }
+  ],
+  "typography": {
+    "sizes": [
+      18,
+      28
+    ],
+    "bodySize": 18,
+    "families": [
+      "system-ui"
+    ],
+    "weights": [
+      "400",
+      "650",
+      "700"
+    ]
+  },
+  "colours": {
+    "text": 2,
+    "values": [
+      "rgb(29, 92, 70)",
+      "rgb(31, 29, 26)"
+    ]
+  },
+  "checks": {
+    "pageOverflow": {
+      "ok": true,
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    "controls": 2,
+    "focusJudged": true,
+    "invalidControls": 0
+  },
+  "notes": [],
+  "findings": [],
+  "focus": "h1 \"Cette recette n'existe plus\"",
+  "pageErrors": [],
+  "screenshot": "epics/planned/recettes/T02/evidence/fiche-404-1280.png"
+}

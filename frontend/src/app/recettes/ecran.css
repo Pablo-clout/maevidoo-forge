@@ -23,6 +23,15 @@
   list-style: none;
 }
 
+.recette__titre,
+.recette__portions {
+  display: block;
+}
+
+.recette__portions {
+  margin-top: var(--espace-1);
+}
+
 .recette__titre {
   font-size: var(--texte-sous-titre);
   font-weight: var(--graisse-forte);

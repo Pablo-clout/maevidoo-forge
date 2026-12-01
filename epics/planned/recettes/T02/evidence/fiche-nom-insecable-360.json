@@ -1,0 +1,147 @@
+{
+  "probe": "forge-ui-probe/2",
+  "url": "http://localhost:4200/recettes/4",
+  "viewport": {
+    "width": 360,
+    "height": 740
+  },
+  "controls": 3,
+  "spacingValues": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32
+  ],
+  "load": {
+    "controls": 3,
+    "boxes": 3,
+    "words": 16,
+    "accents": 0,
+    "primaryAction": null
+  },
+  "components": [
+    {
+      "type": "header",
+      "name": "header.entete \"Mes recettes Insécable 1 porti\"",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 150
+      },
+      "radius": 0,
+      "padding": [
+        16,
+        16,
+        0,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "card",
+      "name": "ui-barre-actions \"Supprimer Modifier\"",
+      "box": {
+        "x": 0,
+        "y": 668,
+        "w": 360,
+        "h": 72
+      },
+      "radius": 0,
+      "padding": [
+        12,
+        16,
+        12,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--danger \"Supprimer\"",
+      "box": {
+        "x": 16,
+        "y": 680,
+        "w": 158,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    },
+    {
+      "type": "button",
+      "name": "a.lien.lien--principal \"Modifier\"",
+      "box": {
+        "x": 186,
+        "y": 680,
+        "w": 158,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    }
+  ],
+  "typography": {
+    "sizes": [
+      18,
+      22,
+      28
+    ],
+    "bodySize": 18,
+    "families": [
+      "system-ui"
+    ],
+    "weights": [
+      "400",
+      "650",
+      "700"
+    ]
+  },
+  "colours": {
+    "text": 5,
+    "values": [
+      "rgb(31, 29, 26)",
+      "rgb(29, 92, 70)",
+      "rgb(87, 83, 76)",
+      "rgb(163, 42, 31)",
+      "rgb(255, 255, 255)"
+    ]
+  },
+  "checks": {
+    "pageOverflow": {
+      "ok": true,
+      "scrollWidth": 360,
+      "viewport": 360
+    },
+    "controls": 3,
+    "focusJudged": true,
+    "invalidControls": 0
+  },
+  "notes": [],
+  "findings": [
+    {
+      "rule": "squeezed-text",
+      "principle": "fit",
+      "severity": "Medium",
+      "target": "li \"1 g WWWWWWWWWWWWWWWWWWWWWWWWWW\"",
+      "detail": "3 words on 9 lines — about one word per line; the box is too narrow for its label"
+    }
+  ],
+  "focus": "h1 \"Insécable\"",
+  "pageErrors": [],
+  "screenshot": "epics/planned/recettes/T02/evidence/fiche-nom-insecable-360.png"
+}

@@ -91,7 +91,7 @@ export class FicheContainer {
     if (this.facade.statutSuppression() === 'error') {
       // the dialog closes and gives the focus back to "Supprimer"; the card and the message stay
       this.confirmation.set(false);
-      this.vue()?.focusSupprimer();
+      afterNextRender(() => this.vue()?.focusSupprimer(), { injector: this.injector });
     }
   }
 }

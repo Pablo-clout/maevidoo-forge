@@ -32,12 +32,16 @@
   border-color: var(--couleur-focus);
 }
 
-:host(.invalide) .controle {
+.controle[aria-invalid='true'] {
   border: var(--bordure-forte) solid var(--couleur-danger);
 }
 
-:host(.invalide) .controle:focus-visible {
-  outline-color: var(--couleur-danger);
+.controle[aria-invalid='true']:focus,
+.controle[aria-invalid='true']:focus-visible {
+  /* invalid and focused: one ring, in the danger colour */
+  outline: var(--anneau-focus) solid var(--couleur-danger);
+  outline-offset: 0;
+  border-color: var(--couleur-danger);
 }
 
 .erreur {

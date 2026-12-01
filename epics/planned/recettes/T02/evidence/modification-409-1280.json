@@ -1,0 +1,558 @@
+{
+  "probe": "forge-ui-probe/2",
+  "url": "http://localhost:4200/recettes/2/modifier",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "controls": 20,
+  "spacingValues": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32
+  ],
+  "load": {
+    "controls": 10,
+    "boxes": 12,
+    "words": 34,
+    "accents": 0,
+    "primaryAction": {
+      "name": "Enregistrer",
+      "fromTop": 96,
+      "filledInView": 1,
+      "outsideRows": 1
+    }
+  },
+  "components": [
+    {
+      "type": "header",
+      "name": "header.entete \"Mes recettes Modifier la recet\"",
+      "box": {
+        "x": 264,
+        "y": 0,
+        "w": 752,
+        "h": 115
+      },
+      "radius": 0,
+      "padding": [
+        16,
+        16,
+        0,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "field",
+      "name": "input#ui-champ-1.controle \"Ma version\"",
+      "box": {
+        "x": 280,
+        "y": 170,
+        "w": 720,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        12,
+        8,
+        12
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "field",
+      "name": "input#ui-champ-2.controle \"1\"",
+      "box": {
+        "x": 280,
+        "y": 273,
+        "w": 160,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        12,
+        8,
+        12
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "card",
+      "name": "fieldset.ligne \"Ingrédient 1 Quantité Unité No\"",
+      "box": {
+        "x": 280,
+        "y": 397,
+        "w": 720,
+        "h": 303
+      },
+      "radius": 8,
+      "padding": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "field",
+      "name": "input#ui-champ-3.controle \"250\"",
+      "box": {
+        "x": 297,
+        "y": 484,
+        "w": 337,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        12,
+        8,
+        12
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "field",
+      "name": "input#ui-champ-4.controle \"g\"",
+      "box": {
+        "x": 646,
+        "y": 484,
+        "w": 337,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        12,
+        8,
+        12
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "field",
+      "name": "input#ui-champ-5.controle \"farine\"",
+      "box": {
+        "x": 297,
+        "y": 575,
+        "w": 686,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        12,
+        8,
+        12
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--discret \"Retirer\"",
+      "box": {
+        "x": 888,
+        "y": 635,
+        "w": 95,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    },
+    {
+      "type": "card",
+      "name": "fieldset.ligne \"Ingrédient 2 Quantité Unité No\"",
+      "box": {
+        "x": 280,
+        "y": 716,
+        "w": 720,
+        "h": 303
+      },
+      "radius": 8,
+      "padding": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "field",
+      "name": "input#ui-champ-6.controle \"0,5\"",
+      "box": {
+        "x": 297,
+        "y": 803,
+        "w": 337,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        12,
+        8,
+        12
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "field",
+      "name": "input#ui-champ-7.controle \"l\"",
+      "box": {
+        "x": 646,
+        "y": 803,
+        "w": 337,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        12,
+        8,
+        12
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "field",
+      "name": "input#ui-champ-8.controle \"lait\"",
+      "box": {
+        "x": 297,
+        "y": 894,
+        "w": 686,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        12,
+        8,
+        12
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--discret \"Retirer\"",
+      "box": {
+        "x": 888,
+        "y": 954,
+        "w": 95,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--secondaire \"Ajouter un ingrédient\"",
+      "box": {
+        "x": 280,
+        "y": 1035,
+        "w": 222,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    },
+    {
+      "type": "card",
+      "name": "li.ligne \"Étape 1 Retirer\"",
+      "box": {
+        "x": 280,
+        "y": 1158,
+        "w": 720,
+        "h": 224
+      },
+      "radius": 8,
+      "padding": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "field",
+      "name": "textarea#ui-champ-9.controle.controle--multiligne \"Mélanger. Laisser reposer.\"",
+      "box": {
+        "x": 297,
+        "y": 1206,
+        "w": 686,
+        "h": 99
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        12,
+        8,
+        12
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--discret \"Retirer\"",
+      "box": {
+        "x": 888,
+        "y": 1317,
+        "w": 95,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    },
+    {
+      "type": "card",
+      "name": "li.ligne \"Étape 2 Retirer\"",
+      "box": {
+        "x": 280,
+        "y": 1398,
+        "w": 720,
+        "h": 224
+      },
+      "radius": 8,
+      "padding": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "field",
+      "name": "textarea#ui-champ-10.controle.controle--multiligne \"Cuire.\"",
+      "box": {
+        "x": 297,
+        "y": 1446,
+        "w": 686,
+        "h": 99
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        12,
+        8,
+        12
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--discret \"Retirer\"",
+      "box": {
+        "x": 888,
+        "y": 1557,
+        "w": 95,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--secondaire \"Ajouter une étape\"",
+      "box": {
+        "x": 280,
+        "y": 1638,
+        "w": 193,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    },
+    {
+      "type": "card",
+      "name": "ui-barre-actions \"! Cette recette a été modifiée\"",
+      "box": {
+        "x": 0,
+        "y": 605,
+        "w": 1280,
+        "h": 195
+      },
+      "radius": 0,
+      "padding": [
+        12,
+        16,
+        12,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "message",
+      "name": "div.message.message--erreur \"! Cette recette a été modifiée\"",
+      "box": {
+        "x": 280,
+        "y": 617,
+        "w": 720,
+        "h": 111
+      },
+      "radius": 8,
+      "padding": [
+        12,
+        16,
+        12,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "badge",
+      "name": "span.icone \"!\"",
+      "box": {
+        "x": 300,
+        "y": 629,
+        "w": 24,
+        "h": 24
+      },
+      "radius": 50,
+      "padding": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "font": "16px 650"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--secondaire \"Recharger la recette\"",
+      "box": {
+        "x": 336,
+        "y": 668,
+        "w": 213,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--secondaire \"Annuler\"",
+      "box": {
+        "x": 280,
+        "y": 740,
+        "w": 354,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--principal \"Enregistrer\"",
+      "box": {
+        "x": 646,
+        "y": 740,
+        "w": 354,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    }
+  ],
+  "typography": {
+    "sizes": [
+      16,
+      18,
+      22,
+      28
+    ],
+    "bodySize": 18,
+    "families": [
+      "system-ui"
+    ],
+    "weights": [
+      "400",
+      "650",
+      "700"
+    ]
+  },
+  "colours": {
+    "text": 4,
+    "values": [
+      "rgb(31, 29, 26)",
+      "rgb(29, 92, 70)",
+      "rgb(87, 83, 76)",
+      "rgb(255, 255, 255)"
+    ]
+  },
+  "checks": {
+    "pageOverflow": {
+      "ok": true,
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    "controls": 20,
+    "focusJudged": true,
+    "invalidControls": 0
+  },
+  "notes": [],
+  "findings": [],
+  "focus": "h1 \"Modifier la recette\"",
+  "pageErrors": [],
+  "screenshot": "epics/planned/recettes/T02/evidence/modification-409-1280.png"
+}

@@ -10,9 +10,7 @@ export type VarianteLien = 'texte' | 'retour' | 'principal' | 'secondaire' | 'ca
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
   host: { '[class.pleine-largeur]': 'pleineLargeur()' },
-  template: `<a #lien [routerLink]="vers()" [class]="'lien lien--' + variante()"
-    >@if (variante() === 'retour') {<span class="fleche" aria-hidden="true">←</span>}<ng-content
-  /></a>`,
+  template: `<a #lien [routerLink]="vers()" [class]="'lien lien--' + variante()"><ng-content /></a>`,
   styleUrl: './lien.css',
 })
 export class UiLien {
