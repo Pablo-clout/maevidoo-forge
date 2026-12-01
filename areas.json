@@ -1,0 +1,10 @@
+{
+  "zones": {
+    "recettes":  { "statut": "active",  "chemins": ["frontend/src/app/recettes/", "frontend/e2e/recettes/", "backend/src/main/java/app/maevidoo/recettes/", "backend/src/test/java/app/maevidoo/recettes/"] },
+    "catalogue": { "statut": "prevue", "chemins": [] },
+    "cuisine":   { "statut": "prevue", "chemins": [] },
+    "nutrition": { "statut": "prevue", "chemins": [] }
+  },
+  "partage": ["frontend/libs/", "frontend/src/app/core/", "frontend/src/app/app*", "frontend/src/*.*", "frontend/src/environments/", "backend/src/main/java/app/maevidoo/commun/", "backend/src/main/java/app/maevidoo/MaevidooApplication.java", "backend/src/test/java/app/maevidoo/commun/", "backend/src/test/java/app/maevidoo/*.java", "backend/src/main/resources/", "backend/src/test/resources/"],
+  "exceptions": []
+}

@@ -1,0 +1,198 @@
+{
+  "probe": "forge-ui-probe/2",
+  "url": "http://localhost:4200/recettes",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "controls": 5,
+  "spacingValues": [
+    8,
+    16,
+    24,
+    32,
+    48
+  ],
+  "load": {
+    "controls": 5,
+    "boxes": 6,
+    "words": 18,
+    "accents": 0,
+    "primaryAction": null
+  },
+  "components": [
+    {
+      "type": "header",
+      "name": "header.entete \"Mes recettes\"",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1280,
+        "h": 118
+      },
+      "radius": 0,
+      "padding": [
+        32,
+        32,
+        0,
+        32
+      ],
+      "font": "36px 400"
+    },
+    {
+      "type": "button",
+      "name": "a.lien.lien--carte \"Crêpes de la Chandeleur 1 port\"",
+      "box": {
+        "x": 32,
+        "y": 166,
+        "w": 1216,
+        "h": 183
+      },
+      "radius": 16,
+      "padding": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "font": "36px 400"
+    },
+    {
+      "type": "button",
+      "name": "a.lien.lien--carte \"Insécable 1 portion\"",
+      "box": {
+        "x": 32,
+        "y": 373,
+        "w": 1216,
+        "h": 183
+      },
+      "radius": 16,
+      "padding": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "font": "36px 400"
+    },
+    {
+      "type": "button",
+      "name": "a.lien.lien--carte \"Tarte aux pommes 6 portions\"",
+      "box": {
+        "x": 32,
+        "y": 580,
+        "w": 1216,
+        "h": 183
+      },
+      "radius": 16,
+      "padding": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "font": "36px 400"
+    },
+    {
+      "type": "button",
+      "name": "a.lien.lien--carte \"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW\"",
+      "box": {
+        "x": 32,
+        "y": 787,
+        "w": 1216,
+        "h": 403
+      },
+      "radius": 16,
+      "padding": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "font": "36px 400"
+    },
+    {
+      "type": "card",
+      "name": "ui-barre-actions \"Nouvelle recette\"",
+      "box": {
+        "x": 0,
+        "y": 656,
+        "w": 1280,
+        "h": 144
+      },
+      "radius": 0,
+      "padding": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "font": "36px 400"
+    },
+    {
+      "type": "button",
+      "name": "a.lien.lien--principal \"Nouvelle recette\"",
+      "box": {
+        "x": 32,
+        "y": 680,
+        "w": 1216,
+        "h": 96
+      },
+      "radius": 16,
+      "padding": [
+        16,
+        32,
+        16,
+        32
+      ],
+      "font": "36px 650"
+    }
+  ],
+  "typography": {
+    "sizes": [
+      36,
+      44,
+      56
+    ],
+    "bodySize": 44,
+    "families": [
+      "system-ui"
+    ],
+    "weights": [
+      "400",
+      "650",
+      "700"
+    ]
+  },
+  "colours": {
+    "text": 3,
+    "values": [
+      "rgb(31, 29, 26)",
+      "rgb(87, 83, 76)",
+      "rgb(255, 255, 255)"
+    ]
+  },
+  "checks": {
+    "pageOverflow": {
+      "ok": true,
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    "controls": 5,
+    "focusJudged": true,
+    "invalidControls": 0
+  },
+  "notes": [],
+  "findings": [
+    {
+      "rule": "style-drift",
+      "principle": "consistency",
+      "severity": "Low",
+      "target": "li \"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW\"",
+      "detail": "height 403px where 3 of its 4 look-alike siblings have 183px"
+    }
+  ],
+  "focus": "h1 \"Mes recettes\"",
+  "pageErrors": [],
+  "screenshot": "epics/planned/recettes/T02/evidence/texte-200-liste-1280.png"
+}

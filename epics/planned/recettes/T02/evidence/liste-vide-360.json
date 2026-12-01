@@ -1,0 +1,123 @@
+{
+  "probe": "forge-ui-probe/2",
+  "url": "http://localhost:4200/recettes",
+  "viewport": {
+    "width": 360,
+    "height": 740
+  },
+  "controls": 1,
+  "spacingValues": [
+    8,
+    12,
+    16,
+    24
+  ],
+  "load": {
+    "controls": 1,
+    "boxes": 2,
+    "words": 10,
+    "accents": 0,
+    "primaryAction": null
+  },
+  "components": [
+    {
+      "type": "header",
+      "name": "header.entete \"Mes recettes\"",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 59
+      },
+      "radius": 0,
+      "padding": [
+        16,
+        16,
+        0,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "card",
+      "name": "ui-barre-actions \"Ajouter ma première recette\"",
+      "box": {
+        "x": 0,
+        "y": 668,
+        "w": 360,
+        "h": 72
+      },
+      "radius": 0,
+      "padding": [
+        12,
+        16,
+        12,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "button",
+      "name": "a.lien.lien--principal \"Ajouter ma première recette\"",
+      "box": {
+        "x": 16,
+        "y": 680,
+        "w": 328,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    }
+  ],
+  "typography": {
+    "sizes": [
+      18,
+      28
+    ],
+    "bodySize": 18,
+    "families": [
+      "system-ui"
+    ],
+    "weights": [
+      "400",
+      "650",
+      "700"
+    ]
+  },
+  "colours": {
+    "text": 3,
+    "values": [
+      "rgb(31, 29, 26)",
+      "rgb(87, 83, 76)",
+      "rgb(255, 255, 255)"
+    ]
+  },
+  "checks": {
+    "pageOverflow": {
+      "ok": true,
+      "scrollWidth": 360,
+      "viewport": 360
+    },
+    "controls": 1,
+    "focusJudged": true,
+    "invalidControls": 0
+  },
+  "notes": [],
+  "findings": [],
+  "focus": "h1 \"Mes recettes\"",
+  "findable": [
+    {
+      "name": "Ajouter ma première recette",
+      "status": "visible",
+      "top": 680
+    }
+  ],
+  "pageErrors": [],
+  "screenshot": "epics/planned/recettes/T02/evidence/liste-vide-360.png"
+}

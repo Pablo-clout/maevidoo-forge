@@ -1,0 +1,195 @@
+{
+  "probe": "forge-ui-probe/2",
+  "url": "http://localhost:4200/recettes/2",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "controls": 5,
+  "spacingValues": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32
+  ],
+  "load": {
+    "controls": 5,
+    "boxes": 5,
+    "words": 36,
+    "accents": 0,
+    "primaryAction": null
+  },
+  "components": [
+    {
+      "type": "header",
+      "name": "header.entete \"Mes recettes Crêpes de la Chan\"",
+      "box": {
+        "x": 264,
+        "y": 0,
+        "w": 752,
+        "h": 150
+      },
+      "radius": 0,
+      "padding": [
+        16,
+        16,
+        0,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "card",
+      "name": "ui-barre-actions \"Supprimer Modifier\"",
+      "box": {
+        "x": 0,
+        "y": 728,
+        "w": 1280,
+        "h": 72
+      },
+      "radius": 0,
+      "padding": [
+        12,
+        16,
+        12,
+        16
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--danger \"Supprimer\"",
+      "box": {
+        "x": 280,
+        "y": 740,
+        "w": 354,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    },
+    {
+      "type": "button",
+      "name": "a.lien.lien--principal \"Modifier\"",
+      "box": {
+        "x": 646,
+        "y": 740,
+        "w": 354,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    },
+    {
+      "type": "dialog",
+      "name": "dialog.dialogue \"Supprimer « Crêpes de la Chand\"",
+      "box": {
+        "x": 400,
+        "y": 293,
+        "w": 480,
+        "h": 214
+      },
+      "radius": 8,
+      "padding": [
+        24,
+        24,
+        24,
+        24
+      ],
+      "font": "18px 400"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--secondaire \"Annuler\"",
+      "box": {
+        "x": 424,
+        "y": 435,
+        "w": 210,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    },
+    {
+      "type": "button",
+      "name": "button.bouton.bouton--danger \"Supprimer\"",
+      "box": {
+        "x": 646,
+        "y": 435,
+        "w": 210,
+        "h": 48
+      },
+      "radius": 8,
+      "padding": [
+        8,
+        16,
+        8,
+        16
+      ],
+      "font": "18px 650"
+    }
+  ],
+  "typography": {
+    "sizes": [
+      18,
+      22,
+      28
+    ],
+    "bodySize": 18,
+    "families": [
+      "system-ui"
+    ],
+    "weights": [
+      "400",
+      "650",
+      "700"
+    ]
+  },
+  "colours": {
+    "text": 5,
+    "values": [
+      "rgb(31, 29, 26)",
+      "rgb(29, 92, 70)",
+      "rgb(163, 42, 31)",
+      "rgb(87, 83, 76)",
+      "rgb(255, 255, 255)"
+    ]
+  },
+  "checks": {
+    "pageOverflow": {
+      "ok": true,
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    "controls": 5,
+    "focusJudged": false,
+    "invalidControls": 0
+  },
+  "notes": [
+    "focus rules skipped: the page does not have focus (run in a focused tab, or headless with focus emulation — tools/run-ui-probe.mjs does this)"
+  ],
+  "findings": [],
+  "focus": "button \"Annuler\"",
+  "pageErrors": [],
+  "screenshot": "epics/planned/recettes/T02/evidence/fiche-confirmation-1280.png"
+}

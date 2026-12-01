@@ -1,0 +1,81 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+
+.formulaire {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-8);
+  width: 100%;
+  max-width: calc(var(--colonne) + 2 * var(--gouttiere));
+  margin: 0 auto;
+  padding: var(--espace-6) var(--gouttiere) var(--espace-8);
+}
+
+.groupe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-6);
+}
+
+.portions {
+  max-width: 10rem;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-4);
+  align-items: flex-start;
+}
+
+.section > h2 {
+  align-self: stretch;
+}
+
+.etapes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-4);
+  align-self: stretch;
+  list-style: none;
+}
+
+.ligne {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+  align-self: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: var(--espace-4);
+  border: var(--bordure) solid var(--couleur-separateur);
+  border-radius: var(--rayon);
+  background: var(--couleur-surface);
+}
+
+.ligne__titre {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-weight: var(--graisse-forte);
+  color: var(--couleur-texte-doux);
+}
+
+.ligne__mesure {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: var(--espace-3);
+}
+
+.ligne__retirer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.erreur-liste {
+  color: var(--couleur-danger);
+  font-weight: var(--graisse-forte);
+}

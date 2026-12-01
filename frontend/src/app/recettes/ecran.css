@@ -1,0 +1,77 @@
+/* Layout shared by the screens of the recettes area: a content column, then the action bar. */
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+
+.contenu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-6);
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: calc(var(--colonne) + 2 * var(--gouttiere));
+  margin: 0 auto;
+  padding: var(--espace-6) var(--gouttiere) var(--espace-8);
+}
+
+.recettes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+  list-style: none;
+}
+
+.recette__titre,
+.recette__portions {
+  display: block;
+}
+
+.recette__portions {
+  margin-top: var(--espace-1);
+}
+
+.recette__titre {
+  font-size: var(--texte-sous-titre);
+  font-weight: var(--graisse-forte);
+  line-height: var(--interligne-titre);
+}
+
+.recette__portions,
+.portions {
+  color: var(--couleur-texte-doux);
+}
+
+.vide {
+  color: var(--couleur-texte-doux);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+}
+
+.ingredients {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+  padding-left: var(--espace-6);
+}
+
+.etapes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-4);
+  padding-left: var(--espace-8);
+}
+
+.etape {
+  white-space: pre-line;
+  padding-left: var(--espace-1);
+}
+
+.etape::marker {
+  font-weight: var(--graisse-forte);
+}
