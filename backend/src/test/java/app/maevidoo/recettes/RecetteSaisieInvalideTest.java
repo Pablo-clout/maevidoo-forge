@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -102,6 +103,41 @@ class RecetteSaisieInvalideTest {
                 .andExpect(jsonPath("$.erreurs[0].champ").value("etapes[0].texte"))
                 .andExpect(jsonPath("$.erreurs[0].message")
                         .value("Le texte de l’étape 1 ne doit pas dépasser 2\u202F000 caractères."));
+        rienNEstEcrit();
+    }
+
+    /** Mend X1 : un exposant énorme est refusé vite (400), jamais en 500 ni en minutes de calcul. */
+    @ParameterizedTest
+    @ValueSource(strings = {"1e1000000000", "1e100000000", "-1e1000000000", "1e-1000000000"})
+    @Timeout(10)
+    void quantiteAExposantEnormeRefuseeEn400(String quantite) throws Exception {
+        String corps = corps("\"Tarte\"", "4").replace("\"quantite\": 0.5", "\"quantite\": " + quantite);
+        String code = quantite.equals("1e-1000000000") ? "trop_de_decimales" : "hors_limites";
+        creer(corps)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erreurs[0].champ").value("ingredients[1].quantite"))
+                .andExpect(jsonPath("$.erreurs[0].code").value(code));
+        rienNEstEcrit();
+
+        String cree = creer(corps("\"Tarte\"", "4")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(cree, "$.id")).longValue();
+        mvc.perform(json(put("/api/recettes/" + id), corps.replaceFirst("\\{", "{\"version\": 0, ")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erreurs[0].code").value(code));
+        mvc.perform(get("/api/recettes/" + id)).andExpect(content().json(cree, JsonCompareMode.STRICT));
+        jdbc.update("delete from recette");
+    }
+
+    /** Mend X2 : au-delà de 100 entrées, une seule erreur pour la liste, pas une par entrée. */
+    @Test
+    void listeTropLongueUneSeuleErreur() throws Exception {
+        String ingredients = String.join(",", java.util.Collections.nCopies(5000, "{\"nom\": \"\"}"));
+        String etapes = String.join(",", java.util.Collections.nCopies(5000, "{\"texte\": \"\"}"));
+        creer("{\"titre\": \"T\", \"portions\": 4, \"ingredients\": [" + ingredients + "], \"etapes\": [" + etapes + "]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erreurs[*].champ").value(containsInAnyOrder("ingredients", "etapes")))
+                .andExpect(jsonPath("$.erreurs[*].code").value(containsInAnyOrder("liste_trop_longue", "liste_trop_longue")));
         rienNEstEcrit();
     }
 

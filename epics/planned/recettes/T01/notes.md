@@ -31,7 +31,9 @@ Greenfield (no code in repo; `usages.mjs` has nothing to find). Lessons: no `doc
 7. Tests (all `*Test`): `ValidateurRecetteTest` (limits max/max+1), `RecetteApiTest` (MockMvc, AC-2..7), concurrence test, `MessagesTest`, `FrontieresZonesTest` (ArchUnit core, plain JUnit).
 Reuse: nothing in repo to reuse; JDK `Collator`, Spring `MessageSource`, Hibernate `@Version` instead of hand-written equivalents. Bean Validation not used (hand validator gives the contract's codes, trimming and indexes directly) → starter-validation not added.
 
-## Decisions
+### Mend
+- X1: in `ValidateurRecette`, check the quantity's range (`signum`/`compareTo`, cheap at any exponent) before `normaliser`; out-of-range values are no longer normalised. X2: stop the per-entry checks once a list has more than `LISTE_MAX` entries. X3/R3: `server.address=127.0.0.1`.
+
 
 ## Code handoff
 read: forge/packs/java/personas/architect.md, forge/packs/java/rules/architecture.md, forge/packs/java/rules/coding-standard.md, forge/packs/java/rules/library-first.md, forge/packs/core/rules/areas.md § 1–3, forge/packs/core/rules/areas-split.md § Back end, forge/packs/core/rules/code-discipline.md, ../feature.md § Decisions & risks, docs/vision.md § 2, forge/project.md, forge/packs/core/personas/review-checklist.md (at the end, as § Load says) · not read: — (none left out)
@@ -81,3 +83,15 @@ Commands (final run, on the finished work):
 - AC-8: `FrontieresZonesTest` green; red proof (not committed): `app.maevidoo.catalogue.Sonde` using `recettes.Recette` + `commun.SondeCommun` using `recettes.Etape` → 2 failures ("paquets absents de la carte" for catalogue; "le commun importe une zone"); with `catalogue` added to ZONES → "imports entre zones: Field <…Sonde.r> has type <…recettes.Recette>" + commun failure. Probes removed, test green again.
 - AC-9: area command above → 46 tests, only `app.maevidoo.recettes.*` classes (RecetteErreurInattendueTest 4, ValidateurRecetteTest 12, RecetteSaisieInvalideTest 16, RecetteConcurrenceTest 2, RecetteApiTest 12); no failsafe in the pom.
 - Neighbour flows: none (no code before). UI probe: not run — no screen in this task.
+
+### Mend
+Code handoff:
+- X1 (High) fixed: `ValidateurRecette.verifierIngredients` checks the range first and normalises only an in-range quantity; `1e1000000000`, `-1e1000000000` → 400 `hors_limites`; `1e-1000000000` → 400 `trop_de_decimales` (stripTrailingZeros on the unscaled value 1 is cheap). POST and PUT covered.
+- X2 (Low) fixed: over `LISTE_MAX` entries → one `liste_trop_longue` error for the list and no per-entry check (ingredients and steps).
+- X3/R3 (Medium, for: human) decided for you: API listens on localhost only (undo: remove server.address) — `backend/src/main/resources/application.properties`. The front's dev proxy (`localhost:8080`) is unaffected.
+- A3 left as follow-up, as asked (HttpStatus in business exceptions not changed).
+Self-check:
+- Reproduction of the reviewer, now passing: `RecetteSaisieInvalideTest.quantiteAExposantEnormeRefuseeEn400` (4 values × POST and PUT, `@Timeout(10)`) → 400 in 0.02–0.10 s each; `listeTropLongueUneSeuleErreur` (5 000 empty ingredients + 5 000 empty steps) → 400 with 2 errors only. `ValidateurRecetteTest` extended (huge exponents, 101 empty ingredients → one error).
+- Red on the code as it was (validator stashed): `ValidateurRecetteTest.quantiteAuxLimites` ERROR (ArithmeticException), `centElementsAcceptesCentUnRefuses` FAILURE; the HTTP test hung (CPU loop, no answer after > 2 min, JVM killed). Restored.
+- `mvn test -Dtest='ValidateurRecetteTest,RecetteSaisieInvalideTest'` → 33 tests, 0 failures. `mvn -f backend/pom.xml clean verify` → Tests run: 56, Failures: 0, Errors: 0 — BUILD SUCCESS. `spring-boot:run`: `localhost:8080/api/recettes` → 200; via the machine's other address (192.0.2.2:8080) → no connection. Server stopped.
+

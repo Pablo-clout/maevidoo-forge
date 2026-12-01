@@ -93,6 +93,9 @@ class ValidateurRecetteTest {
         List<Etape> centUnEtapes = new ArrayList<>(centEtapes);
         centUnEtapes.add(new Etape("b"));
         assertThat(erreurs(saisie("T", 4, centUn, centUnEtapes))).containsExactly("ingredients:liste_trop_longue", "etapes:liste_trop_longue");
+        // Mend X2 : entrées fautives d'une liste trop longue non détaillées.
+        List<Ingredient> videsTropNombreux = Collections.nCopies(101, ingredient(" "));
+        assertThat(erreurs(saisie("T", 4, videsTropNombreux, centEtapes))).containsExactly("ingredients:liste_trop_longue");
     }
 
     @Test
@@ -126,6 +129,10 @@ class ValidateurRecetteTest {
         assertThat(erreurs(quantite("-1"))).containsExactly("ingredients[0].quantite:hors_limites");
         assertThat(erreurs(quantite("1000000.001"))).containsExactly("ingredients[0].quantite:hors_limites");
         assertThat(erreurs(quantite("0.0001"))).containsExactly("ingredients[0].quantite:trop_de_decimales");
+        // Mend X1 : exposants énormes, refusés sans normaliser.
+        assertThat(erreurs(quantite("1e1000000000"))).containsExactly("ingredients[0].quantite:hors_limites");
+        assertThat(erreurs(quantite("-1e1000000000"))).containsExactly("ingredients[0].quantite:hors_limites");
+        assertThat(erreurs(quantite("1e-1000000000"))).containsExactly("ingredients[0].quantite:trop_de_decimales");
     }
 
     @Test
