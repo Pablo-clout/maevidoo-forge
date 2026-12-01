@@ -33,6 +33,7 @@ let suivant = 0;
         [attr.aria-invalid]="erreur() ? 'true' : null"
         [attr.aria-describedby]="erreur() ? idErreur : null"
         (input)="saisir($event)"
+        (focus)="montrerEnEntier($event)"
       ></textarea>
     } @else {
       <input
@@ -77,6 +78,15 @@ export class UiChampTexte {
   /** Moves the keyboard focus into the field. */
   focus(): void {
     this.controle().nativeElement.focus();
+  }
+
+  /**
+   * A tall field (a step) whose top is visible is not scrolled by the browser: bring all of it above
+   * the action bar (`scroll-padding-bottom`), without moving when it is already in view.
+   */
+  protected montrerEnEntier(evenement: FocusEvent): void {
+    const controle = evenement.target as HTMLElement;
+    if (typeof controle.scrollIntoView === 'function') controle.scrollIntoView({ block: 'nearest' });
   }
 
   protected saisir(evenement: Event): void {

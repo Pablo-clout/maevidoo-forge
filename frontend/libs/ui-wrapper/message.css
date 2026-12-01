@@ -4,6 +4,8 @@
 
 .message {
   display: flex;
+  /* large text: the text goes under the icon rather than one word per line beside it */
+  flex-wrap: wrap;
   gap: var(--espace-3);
   align-items: flex-start;
   padding: var(--espace-3) var(--espace-4);
@@ -37,6 +39,9 @@
 }
 
 .contenu {
+  flex: 1 1 12rem;
+  overflow-wrap: break-word;
+  hyphens: auto;
   display: flex;
   flex-direction: column;
   gap: var(--espace-3);

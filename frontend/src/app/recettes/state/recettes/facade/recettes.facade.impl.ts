@@ -12,6 +12,13 @@ export class RecettesFacadeImpl extends RecettesFacade {
   private readonly repository = inject(RecettesRepository);
   private readonly requeteListe = new DernierGagnant();
   private readonly requeteRecette = new DernierGagnant();
+  /**
+   * Bumped by `select` and `reset` (a screen opening): a save or removal started before it is
+   * abandoned — its outcome is not written into the state, and it no longer blocks a new one.
+   */
+  private generation = 0;
+  private enregistrementEnCours: number | null = null;
+  private suppressionEnCours: number | null = null;
 
   readonly liste = computed(() => this.store.liste().valeur);
   readonly statutListe = computed(() => this.store.liste().statut);
@@ -33,6 +40,7 @@ export class RecettesFacadeImpl extends RecettesFacade {
   }
 
   select(id: number): void {
+    this.generation++;
     const signal = this.requeteRecette.suivant();
     this.store.oublierRecette();
     this.store.demarrer('recette');
@@ -47,39 +55,51 @@ export class RecettesFacadeImpl extends RecettesFacade {
   }
 
   async save(saisie: RecetteSaisie, cible?: CibleModification): Promise<Recette | null> {
-    if (this.store.enregistrement().statut === 'loading') return null;
+    const generation = this.generation;
+    if (this.enregistrementEnCours === generation) return null;
+    this.enregistrementEnCours = generation;
     this.store.demarrer('enregistrement');
     try {
       const recette = cible
         ? await this.repository.modifier(cible.id, saisie, cible.version)
         : await this.repository.creer(saisie);
+      if (generation !== this.generation) return null;
       this.store.reussir('enregistrement', recette);
       this.store.reussir('recette', recette);
       return recette;
     } catch (erreur) {
+      if (generation !== this.generation) return null;
       this.store.echouer('enregistrement', erreur as AppError);
       return null;
+    } finally {
+      if (this.enregistrementEnCours === generation) this.enregistrementEnCours = null;
     }
   }
 
   async remove(id: number): Promise<boolean> {
-    if (this.store.suppression().statut === 'loading') return false;
+    const generation = this.generation;
+    if (this.suppressionEnCours === generation) return false;
+    this.suppressionEnCours = generation;
     this.store.demarrer('suppression');
     try {
       await this.repository.supprimer(id);
     } catch (erreur) {
       if ((erreur as AppError).status !== 404) {
-        this.store.echouer('suppression', erreur as AppError);
+        if (generation === this.generation) this.store.echouer('suppression', erreur as AppError);
         return false;
       }
       // 404: someone removed it already — the outcome the person asked for.
+    } finally {
+      if (this.suppressionEnCours === generation) this.suppressionEnCours = null;
     }
-    this.store.reussir('suppression', null);
     this.store.retirerDeLaListe(id);
+    if (generation !== this.generation) return false;
+    this.store.reussir('suppression', null);
     return true;
   }
 
   reset(): void {
+    this.generation++;
     this.requeteListe.annuler();
     this.requeteRecette.annuler();
     this.store.reset();

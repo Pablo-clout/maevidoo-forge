@@ -222,4 +222,24 @@ describe('Nouvelle recette (formulaire)', () => {
     window.dispatchEvent(apres);
     expect(apres.defaultPrevented).toBe(true);
   });
+
+  it('opening the form abandons an earlier save (reset), and a save finishing after leaving does nothing', async () => {
+    const { racine, facade, router, remplir, enregistrer, stable } = await nouvelle();
+    expect(facade.appelsDe('reset')).toHaveLength(1);
+    let fin!: (r: ReturnType<typeof recette>) => void;
+    facade.reponseSave = () => new Promise((ok) => (fin = ok));
+    await remplir();
+    await enregistrer();
+    // the person leaves while the save runs ("Quitter")
+    const sortie = router.navigateByUrl('/ailleurs');
+    await vi.waitFor(() => expect(dialogueOuvert(racine)).not.toBeNull());
+    dialogue(racine).bouton(texte('formulaire.sortie.quitter')).appuyer();
+    expect(await sortie).toBe(true);
+    const navigation = vi.spyOn(router, 'navigate');
+    fin(recette({ id: 12 }));
+    await vi.waitFor(() => expect(facade.appelsDe('save')).toHaveLength(1));
+    await stable();
+    expect(navigation).not.toHaveBeenCalled();
+    expect(router.url).toBe('/ailleurs');
+  });
 });

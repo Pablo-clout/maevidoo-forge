@@ -81,14 +81,17 @@ export function infraction(fichier, cible, carte) {
 
 /**
  * The app's route table mounts each area with a lazy `import()` (`loadChildren`): the one place the
- * shared code names an area, and it takes no code from it at build time. Only a dynamic import, and
- * only in this file; a static import from it into an area is still a breach.
+ * shared code names an area. Only a dynamic import, only in this file, and only of the area's own
+ * route file `./<zone>/<zone>.routes` for a zone of the map; anything else from it into an area
+ * (a store, a repository, a static import) is still a breach. Mounts are counted in the report.
  */
 export const TABLE_DES_ROUTES = 'frontend/src/app/app.routes.ts';
 
 /** Whether an import is the lazy mount of an area by the route table. */
-export function estMontage(fichier, dynamique) {
-  return dynamique && fichier === TABLE_DES_ROUTES;
+export function estMontage(fichier, dynamique, importe, carte) {
+  if (!dynamique || fichier !== TABLE_DES_ROUTES) return false;
+  const m = /^\.\/([^/]+)\/([^/]+)\.routes$/.exec(importe);
+  return !!m && m[1] === m[2] && Object.hasOwn(carte.zones, m[1]);
 }
 
 /** Whether the register excuses this import (`importe` = the specifier as written). */
@@ -144,8 +147,11 @@ function resoudre(fichier, specifiant, alias) {
   return null;
 }
 
-/** Every import that crosses a border, with whether the register excuses it. */
-export function importsFrontaliers(racine = RACINE, carte = lireCarte(racine)) {
+/**
+ * Every import that crosses a border, with whether the register excuses it; the route table's mounts
+ * of areas are collected apart in `montages` (when given).
+ */
+export function importsFrontaliers(racine = RACINE, carte = lireCarte(racine), montages = []) {
   const alias = aliasFrontend(racine);
   const trouves = [];
   for (const fichier of fichiersControles(racine)) {
@@ -155,7 +161,10 @@ export function importsFrontaliers(racine = RACINE, carte = lireCarte(racine)) {
     const motif = java ? IMPORT_JAVA : IMPORT_TS;
     for (const m of texte.matchAll(motif)) {
       const importe = java ? m[1] + (m[2] ?? '') : m[2];
-      if (!java && estMontage(fichier, m[1] === '(')) continue;
+      if (!java && estMontage(fichier, m[1] === '(', importe, carte)) {
+        montages.push({ fichier, importe });
+        continue;
+      }
       let cible = resoudre(fichier, java ? m[1] : importe, alias);
       if (!cible) continue;
       if (java && !existsSync(join(racine, cible))) cible = cible.replace('/src/main/', '/src/test/');
@@ -176,7 +185,8 @@ export function verifier(racine = RACINE) {
     if (qui.length === 0) lignes.push(`sans zone : ${fichier}`);
     else if (qui.length > 1) lignes.push(`plusieurs zones (${qui.join(', ')}) : ${fichier}`);
   }
-  const frontaliers = importsFrontaliers(racine, carte);
+  const montages = [];
+  const frontaliers = importsFrontaliers(racine, carte, montages);
   for (const f of frontaliers.filter((f) => !f.excuse)) {
     lignes.push(`import entre zones : ${f.fichier} → ${f.importe} (${f.raison}) — à retirer, ou à inscrire dans areas.json → exceptions avec sa raison`);
   }
@@ -189,7 +199,8 @@ export function verifier(racine = RACINE) {
   const excuses = frontaliers.filter((f) => f.excuse).length;
   lignes.push(
     `${ok ? 'OK' : 'ÉCHEC'} — ${fichiers.length} fichiers sous ${RACINES_CONTROLEES.join(', ')} ; ` +
-      `imports entre zones excusés : ${excuses} / exceptions au registre : ${carte.exceptions.length}`,
+      `imports entre zones excusés : ${excuses} / exceptions au registre : ${carte.exceptions.length} ; ` +
+      `montages de zone par ${TABLE_DES_ROUTES} : ${montages.length}`,
   );
   return { ok, lignes };
 }

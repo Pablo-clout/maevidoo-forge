@@ -34,7 +34,7 @@ const frontieresZones = {
       const importe = node.source?.value;
       if (typeof importe !== 'string') return;
       const cible = cibleDe(fichier, importe);
-      if (!cible || estMontage(fichier, node.type === 'ImportExpression')) return;
+      if (!cible || estMontage(fichier, node.type === 'ImportExpression', importe, carte)) return;
       const raison = infraction(fichier, cible, carte);
       if (raison && !estExcuse(fichier, importe, carte)) {
         context.report({ node: node.source, messageId: 'frontiere', data: { raison, importe } });

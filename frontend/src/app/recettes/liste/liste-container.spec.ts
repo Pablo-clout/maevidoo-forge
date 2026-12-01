@@ -51,4 +51,15 @@ describe('Mes recettes (liste)', () => {
     expect(performance.now() - debut).toBeGreaterThanOrEqual(300);
     expect(aBouton(racine, texte('commun.reessayer'))).toBe(false);
   });
+
+  it('after "Réessayer" the focus goes to the heading, not to the page', async () => {
+    const { facade, racine, stable } = await ouvrir('/recettes', ListeContainer, { statutListe: 'error' });
+    const reessayer = bouton(racine, texte('commun.reessayer'));
+    reessayer.element.focus();
+    reessayer.appuyer();
+    facade.statutListe.set('success');
+    facade.liste.set([resume(1, 'Crêpes', 4)]);
+    await stable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(racine.querySelector('h1')));
+  });
 });

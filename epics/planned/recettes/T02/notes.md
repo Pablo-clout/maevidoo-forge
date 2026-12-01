@@ -45,6 +45,9 @@ Pre-flight (architect) :
 Lieux concernés (dépôt sans code — `usages.mjs` sans objet) : tout est créé ; rien d'existant à changer.
 Réutilisation : rien dans le dépôt ; `run-ui-probe.mjs` de Forge pour le probe.
 
+### Mend
+Plan (avant les changements) : A1 resserrer `estMontage` (zone de la carte, `./<zone>/<zone>.routes`) et compter les montages ; R1 génération dans la façade (`select`/`reset` abandonnent un enregistrement ou une suppression en cours) + drapeau `quitte` (DestroyRef) dans les trois conteneurs, le formulaire neuf appelle `reset()` ; U1 barre collante seulement si elle prend ≤ 25 % de la hauteur visible, sinon dans le flux ; boutons empilés à grand texte, césure ; U3 `scrollIntoView({ block: 'nearest' })` au focus ; Q1/F1 et F2 focus au h1 après « Réessayer » et après « Recharger ».
+
 ## Decisions
 - Reuse decision — Searched: dépôt sans code (aucun `frontend/`, aucun helper) · Found: none · Decision: create new ; seul outil réutilisé : `forge/packs/visual-qa/tools/run-ui-probe.mjs`. La frontière des zones est tracée par une seule fonction (`tools/areas-check.mjs` → `proprietaires`/`infraction`/`estMontage`), importée aussi par la règle ESLint (pas de 2e copie).
 - Lib API vérifiées dans `node_modules` : `@jsverse/transloco` 8.4 (`provideTransloco`, `TranslocoTestingModule.forRoot`, `selectTranslate`), `@angular/build:unit-test` 22.3 (`include`, erreur « No tests found »), `angular-eslint` 22.8 (sélecteurs `Text`, `BoundText`, `Element > TextAttribute` lus dans `rules/i18n.js`), router `withRouterConfig({ canceledNavigationResolution: 'computed' })`.
@@ -105,3 +108,21 @@ AC :
 - AC-11: tous les textes via `fr.json` (gabarits, titres du document, noms accessibles, fenêtres) ; erreurs choisies par `code`/`erreurs[].code` (`erreurs.<code>`), par `status` sans corps lisible (mapper spec : 502 en texte → code null) ; règle `maevidoo/texte-en-dur` et sa preuve rouge ci-dessus ; `index.html` sans titre en dur (`lang="fr"`).
 
 Neighbours: aucun flux existant (dépôt sans code). Serveurs arrêtés (4200 et le mock 8099 du probe ne répondent plus).
+
+### Mend
+read: review.md § End review, forge/packs/core/personas/code-fix-round.md (même auteur, mémoire gardée).
+- **U1 (High)** → corrigé. `ui-barre-actions` mesure sa hauteur (ResizeObserver + `visualViewport`/`resize`) : collante tant qu'elle prend ≤ 25 % de la hauteur visible (`PART_MAX_BARRE_COLLANTE`), sinon classe `en-flux` (`position: static`, en fin de page) et `--hauteur-barre` retirée. Les boutons pleine largeur ont `flex: 1 1 9rem; min-width: 0` (côte à côte à 100 %, l'un sous l'autre à 200 %), césure `hyphens: auto` + `overflow-wrap: break-word` (plus de « conserv/ée ») ; `ui-message` passe le texte sous l'icône quand il manque de place.
+- **R1 (Medium)** → corrigé. Façade : compteur de génération augmenté par `select` et `reset` ; un `save`/`remove` lancé avant n'écrit plus dans l'état, rend null/false et ne bloque plus le suivant (le blocage « double appui » ne vaut que dans la même génération). Conteneurs nouvelle, modification, fiche : `DestroyRef.onDestroy` → `quitte`, plus aucune navigation, annonce ni fenêtre après la sortie. `NouvelleContainer` appelle `facade.reset()` à l'ouverture. `facade.reset()` doc mise à jour.
+- **A1 (Medium)** → corrigé. `estMontage(fichier, dynamique, importe, carte)` n'accepte que `./<zone>/<zone>.routes` d'une zone de `carte.zones`, dans `frontend/src/app/app.routes.ts` ; ESLint passe le spécifiant et la carte ; le rapport dit « montages de zone par frontend/src/app/app.routes.ts : 1 ».
+- **Q1/F1 (Medium)** → corrigé : « Réessayer » de la liste remet le focus au h1 (`FocusArrivee.versLeTitre()` après rendu). `FocusArrivee` cherche `main h1`, puis tout `h1` (écran rendu sans la coquille, specs).
+- **F2 (Low)** → corrigé : après « Recharger » (409) et l'arrivée de la recette, focus au h1.
+- **U3 (Low)** → corrigé : `ui-champ-texte` fait `scrollIntoView({ block: 'nearest' })` au focus d'une zone de texte (respecte `scroll-padding-bottom`).
+- Non touchés, comme demandé : U2, U4, S3, A5, A6.
+decided for you: le seuil « barre collante » est 25 % de la hauteur visible (le quart bas de AC-8) (undo: `PART_MAX_BARRE_COLLANTE`).
+
+### Mend — Self-check
+- Specs ajoutées (toutes vertes) : façade « a screen opening abandons a save still running… » et « a removal finishing after another recipe was opened… » ; nouvelle « opening the form abandons an earlier save (reset), and a save finishing after leaving does nothing » (reproduction R1 : enregistrement en attente, « Quitter », la réponse arrive → `router.navigate` jamais appelé, URL `/ailleurs`) ; fiche « a removal finishing after the person left neither navigates nor announces » ; liste « after "Réessayer" the focus goes to the heading » ; modification 409 : focus au h1 après rechargement. Morsure vérifiée : sans `if (this.quitte) return;` (nouvelle, puis fiche) et sans le focus de la liste → chaque spec correspondante rouge, remis.
+- A1 prouvé : `eslint --stdin` sur `src/app/app.routes.ts` avec `import('./recettes/state/recettes/store/recettes.store')` → `maevidoo/frontieres-zones` « le partagé importe la zone « recettes » » ; même import écrit dans le fichier → `areas-check` « import entre zones … », sortie 1, « montages … : 0 » (fichier remis). Dépôt : OK, 112 fichiers, exceptions 0/0, montages 1.
+- U1 prouvé comme le relecteur (probe 360, texte 200 %, JSON + PNG `evidence/mend-*`) : liste, fiche, nouvelle, refus, 409, clavier ouvert 360×440 → **0 High, overflow none (360 dans 360)** partout, 0 erreur de page ; capture `mend-texte-200-conflit-409-barre.png` : barre dans le flux, message lisible et coupé par césure, « Annuler » et « Enregistrer » l'un sous l'autre. Mediums restants à 200 % (180 px utiles) : libellés de plusieurs mots sur 2 lignes (« Ajouter un ingrédient », « Recharger la recette ») et titres de 4 mots sur 4 lignes — renvoi à la ligne, rien de coupé ni superposé.
+- U3 : `mend-etape-focus-100.json` (100 %, Étape 1 focalisée) → bas de l'étape 495 px, haut de la barre 668 px, non cachée ; 0 High/Medium.
+- Commandes finales : `npm --prefix frontend test` 13/13 fichiers, 87 tests verts · `run lint` « All files pass linting. » · `run build` OK · `run e2e` 2 passed · `node tools/areas-check.mjs` OK. Serveurs arrêtés (4200, mock 8099).

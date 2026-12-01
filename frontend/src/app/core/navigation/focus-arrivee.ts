@@ -40,7 +40,8 @@ export class FocusArrivee {
   }
 
   private focaliser(): boolean {
-    const titre = this.document.querySelector<HTMLElement>('main h1');
+    // the main region's heading; any h1 when the screen is rendered without the app shell (specs)
+    const titre = this.document.querySelector<HTMLElement>('main h1') ?? this.document.querySelector<HTMLElement>('h1');
     if (!titre) return false;
     if (!titre.hasAttribute('tabindex')) titre.setAttribute('tabindex', '-1');
     titre.focus();

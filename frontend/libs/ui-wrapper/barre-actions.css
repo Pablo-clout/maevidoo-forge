@@ -22,3 +22,11 @@
   flex-wrap: wrap;
   gap: var(--espace-3);
 }
+
+/* Too tall to stick (large text, keyboard open): it sits at the end of the page. */
+:host(.en-flux) {
+  position: static;
+  box-shadow: none;
+  border-top: var(--bordure) solid var(--couleur-separateur);
+}
+

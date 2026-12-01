@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Injector,
   afterNextRender,
   computed,
@@ -70,8 +71,11 @@ export class ModificationContainer implements EcranAvecSaisie {
   protected readonly message = signal<Texte | null>(null);
   protected readonly rechargementPossible = signal(false);
   private rechargementDemande = false;
+  /** Set when the screen is left: an answer arriving later no longer navigates nor shows anything. */
+  private quitte = false;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.quitte = true));
     const titre = inject(TitreDocument);
     // effect: the form is filled from the recipe the first time it arrives, and again only when
     // the person asked to reload it; any other change of the domain's recipe leaves the form alone.
@@ -80,6 +84,10 @@ export class ModificationContainer implements EcranAvecSaisie {
       const charge = this.facade.statutRecette() === 'success';
       untracked(() => {
         if (!recette || !charge || (this.depart() && !this.rechargementDemande)) return;
+        if (this.rechargementDemande) {
+          // the "Recharger la recette" button that had the focus goes away with its message
+          afterNextRender(() => this.focus.versLeTitre(), { injector: this.injector });
+        }
         this.rechargementDemande = false;
         this.depart.set({ brouillon: versBrouillon(recette), version: recette.version });
         this.message.set(null);
@@ -112,6 +120,7 @@ export class ModificationContainer implements EcranAvecSaisie {
     this.erreursServeur.set([]);
     this.rechargementPossible.set(false);
     const recette = await this.facade.save(saisie, { id: this.id, version });
+    if (this.quitte) return;
     if (recette) {
       this.formulaire()?.liberer();
       await this.router.navigate(['/recettes', recette.id], { replaceUrl: true });

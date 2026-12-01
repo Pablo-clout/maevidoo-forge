@@ -117,4 +117,27 @@ describe('RecettesFacadeImpl', () => {
     expect(await facade.remove(9)).toBe(false);
     expect(facade.statutSuppression()).toBe('error');
   });
+
+  it('a screen opening abandons a save still running: its outcome is ignored and blocks nothing', async () => {
+    const ancienne = differee<Recette>();
+    depot.creer.mockReturnValueOnce(ancienne.promesse).mockResolvedValueOnce({ ...recette, id: 8 });
+    const premiere = facade.save(saisie);
+    facade.reset();
+    expect(await facade.save(saisie)).toEqual({ ...recette, id: 8 });
+    ancienne.resoudre(recette);
+    expect(await premiere).toBeNull();
+    expect(facade.recette()?.id).toBe(8);
+    expect(depot.creer).toHaveBeenCalledTimes(2);
+  });
+
+  it('a removal finishing after another recipe was opened leaves that screen alone', async () => {
+    const d = differee<void>();
+    depot.supprimer.mockReturnValueOnce(d.promesse);
+    depot.lire.mockResolvedValue({ ...recette, id: 9 });
+    const suppression = facade.remove(7);
+    facade.select(9);
+    d.resoudre();
+    expect(await suppression).toBe(false);
+    expect(facade.statutSuppression()).toBe('idle');
+  });
 });

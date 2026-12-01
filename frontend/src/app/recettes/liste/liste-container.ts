@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject } from '@angular/core';
+import { FocusArrivee } from '../../core/navigation/focus-arrivee';
 import { RecettesFacade } from '../state/recettes';
 import { EtatListe, ListeVue } from './liste-vue';
 
@@ -7,7 +8,7 @@ import { EtatListe, ListeVue } from './liste-vue';
   selector: 'app-liste-container',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ListeVue],
-  template: `<app-liste-vue [etat]="etat()" [recettes]="facade.liste()" (reessayer)="facade.load()" />`,
+  template: `<app-liste-vue [etat]="etat()" [recettes]="facade.liste()" (reessayer)="reessayer()" />`,
   styleUrl: '../ecran.css',
 })
 export class ListeContainer {
@@ -26,7 +27,16 @@ export class ListeContainer {
     }
   });
 
+  private readonly focus = inject(FocusArrivee);
+  private readonly injector = inject(Injector);
+
   constructor() {
     this.facade.load();
+  }
+
+  protected reessayer(): void {
+    this.facade.load();
+    // the "Réessayer" button that had the focus goes away: the focus goes to the heading
+    afterNextRender(() => this.focus.versLeTitre(), { injector: this.injector });
   }
 }
