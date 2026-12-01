@@ -1,7 +1,7 @@
 # Task: Écrans des recettes (Angular, mobile d'abord) et carte des zones
 
 ## Meta
-- status: planned
+- status: in_progress
 - type: feature
 - ceremony: governed
 - ceremony_reason: nouvelle application Angular (structure sous le pack angular : workspace, domaines, bibliothèques) + carte des zones et règle d'import → governed (Go avant la construction, lentilles par signal, une re-vérification) ; écrans → testeur de parcours et revue UI
@@ -101,7 +101,7 @@ Cette tâche : le squelette Angular, la carte des zones avec sa règle d'import 
 - [ ] `exposes:` dans le handoff : les commandes telles qu'elles marchent vraiment
 
 ## Gate
-- [ ] Human approved plan (Go) —
+- [x] Human approved plan (Go) — gate: Go — /forge, 2026-12-01 (Pablo : « ok go ! »)
 
 ## Notes
 - means: wrappers maison sur les éléments natifs dans `frontend/libs/ui-wrapper` — because aucune bibliothèque de composants choisie (blueprint, question 1).

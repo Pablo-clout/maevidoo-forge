@@ -1,7 +1,7 @@
 # Task: API des recettes (Spring Boot) — créer, lire, modifier, supprimer
 
 ## Meta
-- status: planned
+- status: in_progress
 - type: feature
 - ceremony: governed
 - ceremony_reason: nouvelle application Java (structure sous le pack java : nouveau domaine, nouvelles bibliothèques) + première migration de base → governed (Go avant la construction, lentilles architecture et sécurité, une re-vérification)
@@ -120,7 +120,7 @@ Paquets Java : la classe d'application est `app.maevidoo.MaevidooApplication` ; 
 - [ ] `exposes:` dans le handoff : la commande de test, de lancement et de frontière telles qu'elles marchent vraiment
 
 ## Gate
-- [ ] Human approved plan (Go) —
+- [x] Human approved plan (Go) — gate: Go — /forge, 2026-12-01 (Pablo : « ok go ! »)
 
 ## Notes
 - means: transactions au niveau du service, entités JPA ≠ DTO (records), `Clock` injectée pour `creeeLe`/`modifieeLe` — because pack java coding-standard.
