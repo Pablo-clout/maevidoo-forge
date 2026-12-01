@@ -31,7 +31,8 @@ export abstract class RecettesFacade {
   abstract select(id: number): void;
   /**
    * Creates the recipe, or changes it when `cible` is given. Resolves with the recipe saved, or
-   * null when it failed (see `erreurEnregistrement`) or a save was already running (no double send).
+   * null when it failed (see `erreurEnregistrement`), a save of the same screen was already running
+   * (no double send), or a screen opened since (`select`, `reset`) abandoned it.
    */
   abstract save(saisie: RecetteSaisie, cible?: CibleModification): Promise<Recette | null>;
   /**
@@ -39,6 +40,9 @@ export abstract class RecettesFacade {
    * (see `erreurSuppression`) or a removal was already running.
    */
   abstract remove(id: number): Promise<boolean>;
-  /** Forgets everything (back to the initial state). */
+  /**
+   * Forgets everything (back to the initial state). A save or removal still running is abandoned:
+   * its outcome is ignored and it no longer blocks a new one. A new form calls it when it opens.
+   */
   abstract reset(): void;
 }

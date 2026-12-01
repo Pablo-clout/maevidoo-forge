@@ -4,7 +4,9 @@
 
 :host(.pleine-largeur) {
   display: flex;
-  flex: 1 1 0;
+  /* side by side while both fit; each on its own row when the text is large */
+  flex: 1 1 9rem;
+  min-width: 0;
 }
 
 .lien {
@@ -38,6 +40,7 @@
 .lien--secondaire {
   /* a label breaks between words only: at 200 % text, side-by-side buttons stack instead */
   overflow-wrap: break-word;
+  hyphens: auto;
   justify-content: center;
   width: 100%;
   min-width: var(--cible);

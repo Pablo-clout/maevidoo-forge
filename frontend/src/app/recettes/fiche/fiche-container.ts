@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Injector,
   afterNextRender,
   computed,
@@ -61,8 +62,11 @@ export class FicheContainer {
   protected readonly confirmation = signal(false);
   protected readonly etat = computed(() => etatOuverture(this.facade));
   private readonly vue = viewChild(FicheVue);
+  /** Set when the screen is left: an answer arriving later no longer navigates nor shows anything. */
+  private quitte = false;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.quitte = true));
     const titre = inject(TitreDocument);
     // effect: the document title is the recipe's title once it is loaded.
     effect(() => {
@@ -82,6 +86,7 @@ export class FicheContainer {
 
   protected async supprimer(id: number): Promise<void> {
     const supprimee = await this.facade.remove(id);
+    if (this.quitte) return;
     if (supprimee) {
       this.confirmation.set(false);
       this.annonceur.annoncer('liste.supprimee');

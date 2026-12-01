@@ -116,4 +116,21 @@ describe('Fiche de recette', () => {
     expect(racine.querySelector('h1')?.textContent).toContain('Crêpes');
     expect(supprimer.aLeFocus()).toBe(true);
   });
+
+  it('a removal finishing after the person left neither navigates nor announces', async () => {
+    const { facade, racine, router, stable } = await ouvrir('/recettes/7', FicheContainer, chargee);
+    const annonce = vi.spyOn(TestBed.inject(Annonceur), 'annoncer');
+    let fin!: (ok: boolean) => void;
+    facade.reponseRemove = () => new Promise((ok) => (fin = ok));
+    bouton(racine, texte('fiche.supprimer')).appuyer();
+    await stable();
+    dialogue(racine).bouton(texte('fiche.suppression.confirmer')).appuyer();
+    expect(await router.navigateByUrl('/ailleurs')).toBe(true);
+    const navigation = vi.spyOn(router, 'navigate');
+    fin(true);
+    await stable();
+    expect(router.url).toBe('/ailleurs');
+    expect(navigation).not.toHaveBeenCalled();
+    expect(annonce).not.toHaveBeenCalled();
+  });
 });

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { EnteteEcran } from '../entete/entete-ecran';
@@ -42,6 +42,14 @@ export class NouvelleContainer implements EcranAvecSaisie {
   protected readonly depart = NOUVEAU;
   protected readonly erreursServeur = signal<readonly ErreurSaisie[]>([]);
   protected readonly message = signal<Texte | null>(null);
+  /** Set when the screen is left: an answer arriving later no longer navigates nor shows anything. */
+  private quitte = false;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.quitte = true));
+    // a new form: a save still running from an earlier form is abandoned and blocks nothing here
+    this.facade.reset();
+  }
 
   aDesModifications(): boolean {
     return this.formulaire().aDesModifications();
@@ -55,6 +63,7 @@ export class NouvelleContainer implements EcranAvecSaisie {
     this.message.set(null);
     this.erreursServeur.set([]);
     const recette = await this.facade.save(saisie);
+    if (this.quitte) return;
     if (recette) {
       this.formulaire().liberer();
       await this.router.navigate(['/recettes', recette.id], { replaceUrl: true });

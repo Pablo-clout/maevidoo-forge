@@ -89,6 +89,7 @@ describe('Modifier une recette', () => {
     await stable();
     expect(champ(racine, T.titre).valeur()).toBe('Leur version');
     expect(messages(racine)).toHaveLength(0);
+    await vi.waitFor(() => expect(document.activeElement).toBe(racine.querySelector('h1')));
 
     facade.reponseSave = async () => recette({ version: 6 });
     await enregistrer();
