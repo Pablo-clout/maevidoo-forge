@@ -111,6 +111,7 @@ final class ValidateurRecette {
         if (envoyes.size() > LISTE_MAX) {
             erreurs.add(ErreurChamp.de("ingredients", CodeChamp.LISTE_TROP_LONGUE,
                     "erreur.recette.ingredients.liste_trop_longue", LISTE_MAX));
+            return List.of(); // pas de vérification par entrée : la réponse resterait bornée par la taille envoyée
         }
         List<Ingredient> nets = new ArrayList<>();
         for (int i = 0; i < envoyes.size(); i++) {
@@ -127,9 +128,13 @@ final class ValidateurRecette {
                         "erreur.recette.ingredient.nom.trop_long", numero, NOM_MAX));
             }
 
+            // Plage vérifiée avant toute normalisation : signum et compareTo restent rapides même pour 1e1000000000,
+            // alors que stripTrailingZeros/setScale sur un tel exposant coûtent des minutes ou lèvent une exception.
             BigDecimal quantite = envoye.quantite();
+            boolean quantiteDansLaPlage = true;
             if (quantite != null) {
                 if (quantite.signum() <= 0 || quantite.compareTo(QUANTITE_MAX) > 0) {
+                    quantiteDansLaPlage = false;
                     erreurs.add(ErreurChamp.de(champ + "quantite", CodeChamp.HORS_LIMITES,
                             "erreur.recette.ingredient.quantite.hors_limites", numero, QUANTITE_MAX.toPlainString()));
                 } else if (quantite.stripTrailingZeros().scale() > DECIMALES_MAX) {
@@ -146,7 +151,7 @@ final class ValidateurRecette {
                 erreurs.add(ErreurChamp.de(champ + "unite", CodeChamp.TROP_LONG,
                         "erreur.recette.ingredient.unite.trop_long", numero, UNITE_MAX));
             }
-            nets.add(new Ingredient(normaliser(quantite), unite, nom));
+            nets.add(new Ingredient(quantiteDansLaPlage ? normaliser(quantite) : quantite, unite, nom));
         }
         return nets;
     }
@@ -159,6 +164,7 @@ final class ValidateurRecette {
         if (envoyees.size() > LISTE_MAX) {
             erreurs.add(ErreurChamp.de("etapes", CodeChamp.LISTE_TROP_LONGUE,
                     "erreur.recette.etapes.liste_trop_longue", LISTE_MAX));
+            return List.of(); // pas de vérification par entrée : la réponse resterait bornée par la taille envoyée
         }
         List<Etape> nettes = new ArrayList<>();
         for (int i = 0; i < envoyees.size(); i++) {
