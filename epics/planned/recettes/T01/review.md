@@ -48,3 +48,13 @@ Base construite depuis les migrations (copie de `backend/`, H2 jetable, port 180
 | X4 | Low | no | human | T02 | `npm audit` : 7 modérées, toutes outils de dev (minimatch via typescript-eslint, lint seulement) ; `--omit=dev` : 0. | |
 Vérifié correct : erreurs sans trace, pas de console H2 ni actuator, pas d'injection (JPQL paramétré, id vérifié), pas d'assignation de masse, pas d'innerHTML/stockage local, `<script>` rendu en texte, pas de secret.
 
+## Mend
+- X1 (High) → fixed (155dbe0) : plage vérifiée avant `normaliser` ; tests POST et PUT `1e1000000000` → 400. 
+- X2 (Low) → fixed : un seul `liste_trop_longue` au-delà de 100 entrées.
+- X3/R3 (Medium, human) → decided for you : l'API n'écoute que sur 127.0.0.1 (undo : retirer `server.address`).
+- R2 (Medium, human) → pour le propriétaire : doublon après une réponse perdue.
+- A3, S2, A4 (Low) → follow-ups.
+- Contrôles complets après les corrections (7d6ef84) : backend 56 tests verts, front 87, lint, build, e2e 2/2, areas-check, frontières.
+
+## Re-check (governed)
+- X1 : fixed — 400 `saisie_invalide` en 0,01–0,09 s sur POST et PUT pour 1e1000000000, -1e1000000000, 1e10000000, 1e-1000000000, 1E+2147483647 ; recette inchangée après PUT refusé.

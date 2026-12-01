@@ -66,3 +66,15 @@ Captures : `evidence/qa/` du dossier T02.
 | U4 | Low | no | code | T02 | À 1280, un bouton principal seul s'étire sur 720 px (≤ 480 px voulu) et s'éloigne de la phrase de l'état vide. | `1280x800-vide.png`, `1280x800-liste.png` |
 Vérifié correct : AC-8 à 100 % (probe sans High/Medium, texte ≥ 18 px, cibles ≥ 48 px, action principale en bas, focus h1, titres), tous les états visibles, refus d'enregistrement accessible, clavier, contenus longs, sobriété.
 
+## Mend
+- U1 (High) → fixed (366370e) : la barre n'est collante que si elle prend au plus 25 % de la hauteur visible, sinon elle se place en fin de page ; boutons empilés, césure.
+- R1 (Medium) → fixed : un écran quitté ne navigue plus, n'annonce rien, n'ouvre pas de fenêtre ; un enregistrement en cours ne bloque plus un nouveau formulaire (5 specs).
+- A1 (Medium) → fixed : seul `./<zone>/<zone>.routes` d'une zone de `areas.json` est un montage ; areas-check affiche le nombre de montages (1).
+- A2 (Medium, human) → decided for you : le montage des zones reste une règle codée et resserrée, pas une entrée du registre (undo : une entrée par zone dans `exceptions`, retirer `estMontage`) ; écrit dans `forge/project.md` notes.
+- Q1/F1 (Medium) → fixed : focus au h1 après « Réessayer » sur la liste. F2, U3 (Low) → fixed.
+- U2 (Medium, human) → pour le propriétaire : erreurs de champ affichées jusqu'au prochain « Enregistrer ».
+- U4, S3, A5, A6 (Low), X4 (audit npm, dev) → follow-ups.
+- Contrôles complets après les corrections (7d6ef84) : verts (voir T01).
+
+## Re-check (governed)
+- U1 : fixed — à 360×740 et texte à 200 % : aucun défilement horizontal ; liste : barre collante 174 px (23,5 %) ; fiche, formulaire, refus : barre en fin de page ; 409 : barre dans la page, « conservée » entier ; 360×440 étape focalisée entièrement visible. À 100 % inchangé. Aucun nouveau High.
