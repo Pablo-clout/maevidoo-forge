@@ -31,7 +31,8 @@ Cette tâche : le squelette Spring et la partie serveur de la zone recettes — 
 | AC-3 | `GET /api/recettes` rend le résumé de toutes les recettes, triées par titre sans tenir compte de la casse ni des accents ; `GET /api/recettes/{id}` rend la recette complète ; id inconnu ou non numérique (`/api/recettes/abc`) → 404 au format erreur, sur toutes les méthodes. | tests d'intégration |
 | AC-4 | `PUT /api/recettes/{id}` avec la `version` lue remplace titre, portions, ingrédients et étapes, incrémente `version` et `modifieeLe` ; avec une `version` dépassée → 409 et rien n'est modifié ; id inconnu → 404. | tests d'intégration, dont deux mises à jour concurrentes avec la même version |
 | AC-5 | `DELETE /api/recettes/{id}` → 204 et la recette ne revient plus ni dans la liste ni par son id ; id inconnu → 404. | test d'intégration |
-| AC-6 | Une saisie invalide (titre vide ou blanc, titre > 120, portions hors 1..100, plus de 100 ingrédients ou étapes, nom d'ingrédient vide ou > 120, quantité ≤ 0 ou > 1 000 000 ou plus de 3 décimales, unité > 20, texte d'étape vide ou > 2 000, JSON illisible) → 400 au format erreur avec un message par champ fautif ; rien n'est écrit. Les blancs autour du titre, des noms, unités et textes sont retirés avant validation et enregistrement. | tests des cas limites : valeur maximale acceptée, maximale + 1 refusée ; `portions` à `2.5` ou `"4"` refusées, `version` absente d'un PUT refusée |
+| AC-6 | Une saisie invalide (titre vide ou blanc, titre > 120, portions hors 1..100, aucun ingrédient ou aucune étape, plus de 100 ingrédients ou étapes, nom d'ingrédient vide ou > 120, quantité ≤ 0 ou > 1 000 000 ou plus de 3 décimales, unité > 20, texte d'étape vide ou > 2 000, JSON illisible) → 400 au format erreur avec un message par champ fautif ; rien n'est écrit. Les blancs autour du titre, des noms, unités et textes sont retirés avant validation et enregistrement. | tests des cas limites : valeur maximale acceptée, maximale + 1 refusée ; `portions` à `2.5` ou `"4"` refusées, `version` absente d'un PUT refusée |
+| AC-11 | Aucun texte destiné à la personne n'est en dur dans le code Java : messages d'erreur, `title` et `detail` viennent de `messages.properties` par leur clé. | test qui vérifie que chaque clé utilisée existe dans `messages.properties` ; relecture du diff |
 | AC-7 | Aucune réponse d'erreur ne contient de trace de pile ni de nom de classe ; une erreur inattendue → 500 au format erreur avec un message générique. | test d'intégration |
 | AC-8 | La règle d'import des zones est tenue par un test : une classe de `app.maevidoo.<zone>` n'importe que sa zone, `app.maevidoo.commun` et des bibliothèques ; `app.maevidoo.commun` n'importe aucune zone. Le test échoue sur une violation volontaire (preuve faite une fois, non commitée). | `FrontieresZonesTest` (ArchUnit) vert ; la preuve rouge notée dans `notes.md` |
 | AC-9 | `mvn -f backend/pom.xml test -Dtest='app/maevidoo/recettes/**/*' -Dsurefire.failIfNoSpecifiedTests=false` ne lance que les tests de la zone recettes (tous les tests sont des `*Test` lancés par surefire ; pas de failsafe). | sortie de la commande (nombre de tests) |
@@ -47,7 +48,7 @@ Base : `/api/recettes`, JSON UTF-8, noms de champs en français camelCase. Dates
 - `Location` : relatif (`/api/recettes/42`) ; le front ouvre la recette créée par `id` du corps, il ne lit pas `Location`.
 - Id non numérique dans le chemin → 404, comme un id inconnu.
 - Erreurs : `type` vaut `about:blank` ; le front ne se fie qu'au `status` (le proxy de dev peut répondre 502/504 en texte brut).
-- `erreurs[].champ` : `titre`, `portions`, `version`, `ingredients`, `etapes` (liste trop longue), `ingredients[i].nom|quantite|unite`, `etapes[i].texte` ; `i` = l'index dans le tableau **envoyé**.
+- `erreurs[].champ` : `titre`, `portions`, `version`, `ingredients`, `etapes` (liste vide ou trop longue), `ingredients[i].nom|quantite|unite`, `etapes[i].texte` ; `i` = l'index dans le tableau **envoyé**.
 
 ```ts
 // Réponses
@@ -66,7 +67,7 @@ type RecetteSaisie = { titre: string; portions: number; ingredients: Ingredient[
 type RecetteModification = RecetteSaisie & { version: number };
 // Erreur (RFC 9457, Content-Type application/problem+json)
 type Erreur = { type: string; title: string; status: number; detail?: string;
-                erreurs?: { champ: string; message: string }[] };   // 400 seulement ; champ = "titre", "portions", "ingredients[2].nom", "etapes[0].texte"
+                erreurs?: { champ: string; code: string; message: string }[] };   // 400 seulement ; champ = "titre", "portions", "ingredients[2].nom", "etapes[0].texte"
 ```
 
 | Méthode | Chemin | Corps | Succès | Échecs |
@@ -77,7 +78,7 @@ type Erreur = { type: string; title: string; status: number; detail?: string;
 | PUT | `/api/recettes/{id}` | `RecetteModification` | 200 `Recette` | 400, 404, 409 `Erreur` |
 | DELETE | `/api/recettes/{id}` | — | 204 | 404 `Erreur` |
 
-Limites (les mêmes des deux côtés) : titre 1..120 caractères ; portions entier 1..100 ; 0..100 ingrédients ; nom 1..120 ; quantité > 0, ≤ 1 000 000, 3 décimales au plus, ou nulle ; unité 0..20 (vide → nulle) ; 0..100 étapes ; texte d'étape 1..2 000. Les messages d'erreur sont en français et lisibles par la personne (« Le titre est obligatoire. »).
+Limites (les mêmes des deux côtés) : titre 1..120 caractères ; portions entier 1..100 ; 1..100 ingrédients ; nom 1..120 ; quantité > 0, ≤ 1 000 000, 3 décimales au plus, ou nulle ; unité 0..20 (vide → nulle) ; 1..100 étapes ; texte d'étape 1..2 000. Chaque erreur de champ porte un `code` stable : `obligatoire`, `trop_long`, `hors_limites`, `trop_de_decimales`, `liste_vide`, `liste_trop_longue`, `format`, `conflit`. `message` et `title`/`detail` viennent de `messages.properties` (français, lisibles par la personne : « Le titre est obligatoire. ») ; aucun texte en dur dans le code Java. Le front affiche ses propres textes d'après `code`.
 
 Paquets Java : la classe d'application est `app.maevidoo.MaevidooApplication` ; toute autre classe est dans `app.maevidoo.commun` (partagé : format d'erreur, horloge, configuration) ou `app.maevidoo.recettes` (zone) ; `FrontieresZonesTest` est dans `backend/src/test/java/app/maevidoo/`. Aucun autre paquet. Migrations : `backend/src/main/resources/db/migration/V<n>__<zone>_<quoi>.sql`.
 

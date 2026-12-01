@@ -31,5 +31,5 @@ areas:
   changed: node tools/areas-check.mjs --changed <base>
   boundary: mvn -f backend/pom.xml test -Dtest=FrontieresZonesTest && npm --prefix frontend run lint
   test: mvn -f backend/pom.xml test -Dtest='app/maevidoo/<zone>/**/*' -Dsurefire.failIfNoSpecifiedTests=false && npm --prefix frontend test -- --include='src/app/<zone>/**'
-notes: API Spring Boot dans `backend/` (Java 21, Maven, H2 + Flyway), app Angular dans `frontend/` (mobile d'abord, sans bibliothèque de composants, sans i18n, PWA plus tard). Contrat HTTP de référence tant que la feature recettes est ouverte : `epics/planned/recettes/T01/task.md` § Shared shapes.
+notes: API Spring Boot dans `backend/` (Java 21, Maven, H2 + Flyway), app Angular dans `frontend/` (mobile d'abord, sans bibliothèque de composants, aucun texte en dur : Transloco + `public/i18n/fr.json`, PWA plus tard ; côté Java `messages.properties`). Contrat HTTP de référence tant que la feature recettes est ouverte : `epics/planned/recettes/T01/task.md` § Shared shapes.
 ```

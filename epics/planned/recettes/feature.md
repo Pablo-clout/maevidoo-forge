@@ -20,7 +20,7 @@ Référence produit : `docs/vision.md` § 3 « Mes recettes : créer, modifier e
 - Photos de recette (assumption, en attente de la réponse de Pablo) → idée.
 - Comptes et connexion (assumption, en attente) → idée, avant toute mise en ligne.
 - Catégories, étiquettes, recherche (zone catalogue), mode cuisine, nutrition : zones suivantes.
-- PWA / hors-ligne, i18n, hébergement, base de données de production.
+- PWA / hors-ligne, une deuxième langue, hébergement, base de données de production.
 - Brouillon local du formulaire (ne rien perdre si le téléphone ferme l'onglet) → idée.
 - BO : sans objet, ni argent, ni export, ni opérations.
 
@@ -43,9 +43,10 @@ Référence produit : `docs/vision.md` § 3 « Mes recettes : créer, modifier e
 - 2026-12-01 · **Pas de connexion** : une seule personne, toutes les recettes sont les siennes. Assumption en attente de Pablo. Undo : la tâche de connexion ajoute un propriétaire aux recettes. applies to: T01, T02
 - 2026-12-01 · **Pas de photo** dans cette version. Assumption en attente de Pablo. applies to: T01, T02
 - 2026-12-01 · **On ne perd jamais une saisie** : modification avec verrou optimiste (`version`, réponse 409), garde « modifications non enregistrées » en quittant le formulaire, le formulaire reste rempli quand l'enregistrement échoue, suppression après confirmation. applies to: T01, T02
-- 2026-12-01 · **Une recette peut être enregistrée avec son seul titre** (ingrédients et étapes peuvent être vides) : on note vite une idée de recette et on la complète plus tard. Undo : rendre obligatoires 1 ingrédient et 1 étape dans la validation des deux côtés. applies to: T01, T02
+- 2026-12-01 · **Une recette a au moins un ingrédient et une étape** (en plus du titre et des portions). Pablo, 2026-12-01 : « Seul un titre n'est pas suffisant pour enregistrer une recette. » Lecture retenue : 1 ingrédient et 1 étape au minimum. applies to: T01, T02
 - 2026-12-01 · **Base H2 en fichier** (`backend/data/`) en dev, H2 en mémoire en test, schéma par migrations Flyway écrites en SQL portable vers PostgreSQL. La base de production reste à décider (vision § 4). applies to: T01
-- 2026-12-01 · **Front sans bibliothèque de composants, sans i18n (libellés français en dur), PWA plus tard, DTO écrits à la main** — les quatre questions du blueprint Angular, tranchées sans demander. Undo : chacune est une tâche à part. applies to: T02
+- 2026-12-01 · **Aucun texte en dur dans l'application.** Pablo, 2026-12-01 : « pas de texte en dur dans l'application ». Front : Transloco (`@jsverse/transloco`), clés dans les gabarits et le code, textes dans `frontend/public/i18n/fr.json` (seule langue pour l'instant, langue par défaut `fr`). Back : messages dans `backend/src/main/resources/messages.properties` lus par `MessageSource` ; le code ne contient que des clés. Undo : `@angular/localize` à la place de Transloco (traduction à la compilation). applies to: T01, T02
+- 2026-12-01 · **Front sans bibliothèque de composants, PWA plus tard, DTO écrits à la main** — trois questions du blueprint Angular, tranchées sans demander. Undo : chacune est une tâche à part. applies to: T02
 - 2026-12-01 · **Zones** : une zone = un dossier front (`frontend/src/app/<zone>/`) et un paquet back (`app.maevidoo.<zone>`). Le code partagé : `frontend/libs/**`, `frontend/src/app/core/**` et les fichiers racine de l'app ; côté Java `app.maevidoo.commun` et la classe d'application. Une zone n'importe jamais une autre zone ; le partagé n'importe aucune zone. Exceptions : registre `exceptions` de `areas.json`, vide au départ et compté. applies to: T01, T02
 - 2026-12-01 · **Fichiers ignorés** : `backend/.gitignore` (T01) et `frontend/.gitignore` (T02) ; personne ne touche le `.gitignore` racine. applies to: T01, T02
 - 2026-12-01 · **Tests Java** : tous en `*Test` lancés par surefire, pas de failsafe, pour que le test par zone les voie. applies to: T01
