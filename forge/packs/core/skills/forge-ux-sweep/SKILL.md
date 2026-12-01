@@ -20,7 +20,7 @@
 
 ## Inputs
 
-- Nothing (the whole app), or screen ids or **area names** to limit the run. A project with areas, nothing said and a human present → main asks which area first (`forge/packs/core/rules/areas.md` § 3b); a scheduled run takes the whole app. A shared component is still verified on every screen in its `uses`, whatever the area. Optional words:
+- Nothing (the whole app), or screen ids or **area names** to limit the run. Nothing said → the whole app, **every area at once** (`forge/packs/core/rules/areas.md` § 3b); it does not ask which. A shared component is still verified on every screen in its `uses`, whatever the area. Optional words:
   - `report-only`: find, do not fix;
   - `light`: only the checks marked **L**, on the screens changed since the last UX sweep, with no spot check;
   - `max-screens <n>`.
@@ -29,17 +29,19 @@
   - `docs/features.md` when present;
   - `docs/ui-canon.md` and `docs/sweep-ledger.md`;
   - the latest `epics/sweeps/ux-*.md`;
-  - `epics/to-sweep.md`, the queue of what shipped since the last sweep;
+  - the queue of what shipped since the last sweep: `node forge/packs/core/tools/sweep-queue.mjs list` (it reads `epics/to-sweep/`);
   - `forge/packs/core/rules/shell-commands.md` — main and every agent it spawns: never wait in a loop, read while a command runs.
 - **The report's language** is the one the human writes in, as in `/forge-sweep`.
 
-**It never waits for a human**, the area question of an interactive run aside. Every decision it cannot take goes under *Needs you*, and it carries on.
+**It never waits for a human**. Every decision it cannot take goes under *Needs you*, and it carries on.
 
 ## Who does what
 
+Main records each agent it starts and gets back for the board (`forge/packs/core/rules/board.md`), with the report's name as the task.
+
 Main orchestrates, applies the ledger and writes the report. It reviews nothing and fixes nothing itself. Every reviewer and every fixer is a fresh agent spawned by main (no nested spawns):
 
-- at most 3 at once, on the parent's model unless `forge/project.md` says otherwise;
+- all the reviewers of the screens swept start together, in one message, 8 at once at most, on the parent's model unless `forge/project.md` says otherwise;
 - each with a scratch folder of its own;
 - reviewers create only records prefixed `ux-<screen>-` and touch nothing else.
 
@@ -73,11 +75,11 @@ The branch is **`forge/ux-sweep-<YYYY-MM-DD>`**. **Never push, never merge.**
   - a block whose route is gone → reported, not silently dropped;
   - a new value in the source of truth → added to the scale;
   - a canon value no longer used → *Needs you*.
-- **An older layout** (a UI canon or a sweep ledger still beside `forge/project.md`): move them first (`forge/packs/core/rules/product-docs.md` § 0.1).
+- **An older layout** (a UI canon or a sweep ledger still beside `forge/project.md`): read them where they are, begin no second copy beside them, and report under *Needs you*: `this project's layout is behind: run /forge-init`. A sweep never migrates on its own (`forge/packs/core/rules/product-docs.md` § 0.1).
 - **Vision, map and off the map**: read `docs/vision.md` § 5 (the UI and UX direction) before the canon's own Direction; when the two disagree, or when the screens have left them both, that is a vision proposal for the end of the run (`forge/packs/core/rules/product-docs.md` § 2). A screen the app shows and no document mentions is reviewed like the others and proposed for the map (§ 3 and § 4).
 - **The canon's matrix is the fixed part of every run.** A state a reviewer adds while exploring is proposed for the matrix, rather than improvised again next time.
 
-**The sweep queue — `epics/to-sweep.md`.** Each line is a task closed since the last sweep, with the screens it touched and who judged it. Order: the **queued screens first**, `judged: no` before the others, then `judged: light` (work from `/forge-light`, `lite` or `/forge-debug` never had a UI reviewer). Then screens of `core` features, then the screens changed since the last UX sweep (through `code` and `uses`), then the rest. `max-screens` never cuts a queued screen. A queued screen's reviewer also gets the matching entry of `epics/decisions.md`, and checks each point of *Check in particular*. A queued screen missing from the canon gets its block now.
+**The sweep queue — `epics/to-sweep/`, read with `sweep-queue.mjs list`.** Each entry is a task closed since the last sweep, with the screens it touched and who judged it. Order: the **queued screens first**, `judged: no` before the others, then `judged: light` (old entries; `lite` and `/forge-debug` work never had a UI reviewer). Then screens of `core` features, then the screens changed since the last UX sweep (through `code` and `uses`), then the rest. `max-screens` never cuts a queued screen. A queued screen's reviewer also gets what `node forge/packs/core/tools/backlog.mjs show <feature>/<task-id>` prints for that task (an entry named by a date and a commit comes from before the three folders: `git show <commit>` instead), and checks each point of *Check in particular*. A queued screen missing from the canon gets its block now.
 
 ### 2. Replay the guards
 Before any review, one fresh agent replays every `fixed` UI entry of the screens in scope, in `--stable` mode: its capture command, and its steps when it has steps.
@@ -142,7 +144,7 @@ Main merges; it does not re-judge.
 - **polish**, once the canon's direction is confirmed: **one polish batch per screen per run**, at most 4 screens per run. It covers that screen's agreed polish findings and brings the screen onto the direction and the canon's surfaces, scales and icons. It never touches what the screen does or its layout of features. Screens with the lowest **Looks** sub-grade go first.
 
 **Never fixed automatically — it goes under *Needs you*, as a proposal with its acceptance line:**
-- any other judgement finding (hierarchy, grouping, wording and density are product calls);
+- any other judgement finding (hierarchy, grouping, wording and density are product calls).;
 - any change to the canon itself;
 - a preference;
 - a usability fix that needs a new flow or a new layout;
@@ -155,7 +157,7 @@ Main merges; it does not re-judge.
 - product copy beyond the canon's Words: renaming a verb, rewriting help text, legal links;
 - any change on a screen the canon names as the reference, unless the finding is a measured defect.
 
-Batches, fixers, commits, the probe gate, regression tests and the **never-undo check** follow `forge/packs/core/skills/forge-sweep/SKILL.md` § 5. One difference: a batch is one screen or one shared component. A shared-component fix is verified on every screen in its `uses`. Commits are `fix(ux-sweep): <what> [U-<n>, …]`.
+What is left is built through `/forge`, which plans the findings as tasks by area and builds them with a team. Batches, fixers, commits, the probe gate, regression tests and the **never-undo check** follow `forge/packs/core/skills/forge-sweep/SKILL.md` § 5, batches of different areas built at once included. One difference: a batch is one screen or one shared component. A shared-component fix is verified on every screen in its `uses`. Commits are `fix(ux-sweep): <what> [U-<n>, …]`.
 
 ### 6. Verify
 Main restarts the app on the fixed code. A fresh reviewer re-runs **only** the cells of the fixed findings: the same capture command into `img/U-<n>-after.jpg`, the acceptance line checked, and the element's neighbours looked at.
@@ -168,7 +170,7 @@ Main restarts the app on the fixed code. A fresh reviewer re-runs **only** the c
 - A new defect met while re-checking → `open`, `why: found while checking the fixes`, for the next run.
 
 ### 7. Close
-1. **Sweep queue**: for each queued commit whose screens this run reviewed, `node forge/packs/core/tools/sweep-queue.mjs swept --commit <sha> --by ux --result "ok"` (or `"n findings"`); add `--done` once `/forge-sweep` has covered it too.
+1. **Sweep queue**: for each queued task whose screens this run reviewed, `node forge/packs/core/tools/sweep-queue.mjs swept --task <feature>/<task-id> --by ux --result "ok"` (or `"n findings"`); add `--done` once `/forge-sweep` has covered it too.
 2. **Ledger** (rule § 4):
    - `fixed` for every verified fix, with its `capture`, `acceptance` and `measured`: these are its guards. For a usability fix, the task's new step count is the guard;
    - `polished` for every screen whose polish batch the A/B judge preferred;
@@ -177,7 +179,7 @@ Main restarts the app on the fixed code. A fresh reviewer re-runs **only** the c
    - `decided` for the human answers;
    - `declined` for the suggestions not taken up.
    **Canon**: add the non-controversial drift and `last reviewed`. Anything else goes under *Needs you*.
-3. Complete the report data, render it again (no warning left), and add one dated line to `epics/decisions.md`. Commit on the UX branch: `epics/sweeps/ux-<date>.md`, the sweep queue, the ledger, the canon and the journal.
+3. Complete the report data, render it again (no warning left). Commit on the UX branch: `epics/sweeps/ux-<date>.md`, the sweep queue (`epics/to-sweep/`), the ledger and the canon.
 4. Go back to the starting branch and **commit the same files there, as one commit with no code**. Leave the tree clean. If nothing was fixed, delete the UX branch.
 5. **Final message**, 15 lines or fewer:
    - screens reviewed;

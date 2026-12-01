@@ -39,7 +39,7 @@ The suite includes the **brief-fidelity contracts** (feature/task templates + `b
 If **Task / agent** tool exists:
 
 1. Announce `Spawning agent: Orient (dogfood)…`
-2. Spawn a short Orient-style Task: “Write ≤10 lines to `RUN/epics/.../handoffs/orient-live.md` confirming you are a fresh worker; no product code.”
+2. Spawn a short Orient-style Task: “Write ≤10 lines to `RUN/scratch/orient-live.md` confirming you are a fresh worker; no product code.”
 3. Verify the file exists and is non-empty → PASS `live-orient-spawn`
 4. Optional: spawn a tiny read-only “Review” Task that writes `RUN/reviews/review-dogfood.md` with verdict PASS and one finding line → PASS `live-review-spawn`
 

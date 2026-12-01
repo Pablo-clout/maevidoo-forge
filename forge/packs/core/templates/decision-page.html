@@ -1,0 +1,271 @@
+<title>Decisions to take</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<!--
+  Forge decision page (forge/packs/core/rules/asking.md). One file, no dependency: open it, or publish it as an Artifact.
+  To fill it, change two things and nothing else: the <title> above, and the JSON block below.
+    title, lang      the heading; the language of the page ("en", "fr", …)
+    intro            optional: replaces the line that says how to answer
+    status           where things stand: 1 to 4 short lines
+    questions[]      id: the short name the copied text uses — a few words, no colon, no number in front · section: optional heading above a group of questions
+                     question: one decision · context: two short lines (what it is about, why it is asked now)
+                     choices[]: 2 to 4 — label · means: one sentence · recommended: true on one at most
+                                implies: what this choice really brings — what the human will see, what it costs, what cannot be undone
+                                         (shown by "More details", above the choices; a question where no choice has it gets no such control)
+                                answer: optional, the words the copied text uses instead of the label
+                     details: optional, a line shown first under "More details"
+    labels           optional: the words of the page itself, to put them in the human's language (the keys are in the script, var L)
+  The page adds the last choice itself — "Other, or not sure", with its text field — on every question: never write one.
+  Inside the JSON block, write the character < as \u003c in every text, always (a JSON string reads it back as <): a raw "</script>"
+  or "<!--" would end the block, and the page would then run whatever follows as its own markup.
+-->
+<p id="unread" style="margin:16px;font:16px/1.5 system-ui,sans-serif">This page could not be read. Tell your agent: "the decision page could not be read".</p>
+<script type="application/json" id="decisions">
+{
+  "title": "Three choices before the export ships",
+  "lang": "en",
+  "status": [
+    "The export works and its tests pass. Nothing is merged yet.",
+    "These three choices change what members and the treasurer will see.",
+    "None of them blocks the work in progress: answer when you can."
+  ],
+  "questions": [
+    {
+      "id": "Export format",
+      "section": "The export",
+      "question": "Which file does the treasurer get?",
+      "context": ["The loans of a season are exported once a year.", "The treasurer opens the file in a spreadsheet."],
+      "choices": [
+        { "label": "One CSV file", "recommended": true, "means": "Opens in any spreadsheet, with one line per loan.",
+          "implies": ["You will see a Download button on the Loans page.", "It costs nothing more: it is what is built.", "Can be changed later without losing anything."] },
+        { "label": "A spreadsheet with one sheet per month", "means": "Easier to read, longer to build.",
+          "implies": ["You will see the same button; the file has twelve sheets.", "It costs about one more day, and one more library to keep up to date.", "Can be changed later."] }
+      ]
+    },
+    {
+      "id": "Late fees in the export",
+      "question": "Does the export show the late fees?",
+      "context": ["Late fees are not decided yet for the club.", "The column can be added now and stay empty."],
+      "choices": [
+        { "label": "Not for now", "recommended": true, "means": "The file has no fee column until fees exist.",
+          "implies": ["You will see no fee anywhere.", "It costs nothing.", "Files exported this season will never have the column."] },
+        { "label": "Add the column now", "means": "An empty column today, filled when fees exist.",
+          "implies": ["You will see a column \"Late fee\" with nothing in it.", "It costs an hour.", "Nothing here is permanent."] }
+      ]
+    },
+    {
+      "id": "Who can export",
+      "section": "Access",
+      "question": "Who can download the export?",
+      "context": ["The file holds the name of every member who borrowed.", "Today every volunteer can open the Loans page."],
+      "choices": [
+        { "label": "The treasurer only", "recommended": true, "means": "Other volunteers do not see the button.",
+          "implies": ["You will see the button only when signed in as treasurer.", "It costs a new role to keep up to date when the treasurer changes.", "A file already downloaded cannot be taken back."] },
+        { "label": "Every volunteer", "means": "Simpler; more people hold the list of names.",
+          "implies": ["Every volunteer sees the button.", "It costs nothing to build.", "A file already downloaded cannot be taken back."] }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+/* One column, 680px at most: a short heading, where things stand, one card per question, the copy bar fixed at the bottom. */
+:root{--bg:#f6f5f1;--card:#fff;--fg:#1c1f24;--mute:#5f6670;--line:#dcd9d0;--edge:#8a8f98;--accent:#a8501c;--soft:#f0ede4;--ok:#1d7a4c;--on:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161a;--card:#1c1f24;--fg:#e8e6e0;--mute:#a0a6b0;--line:#30343b;--edge:#7d838c;--accent:#e07a3c;--soft:#22262c;--ok:#6fcf97;--on:#14161a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14161a;--card:#1c1f24;--fg:#e8e6e0;--mute:#a0a6b0;--line:#30343b;--edge:#7d838c;--accent:#e07a3c;--soft:#22262c;--ok:#6fcf97;--on:#14161a;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+/* nothing that is scrolled to, or focused, sits under the bar fixed at the bottom */
+html{scroll-padding:16px 0 132px}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding-block:20px 132px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-wrap:anywhere}
+main{max-width:680px;margin:0 auto}
+h1{font-size:1.5rem;line-height:1.2;margin:0 0 6px;text-wrap:balance}
+.lede{color:var(--mute);margin:0 0 20px}
+h2{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:28px 0 8px}
+.q,.info{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.q h3{font-size:1.08rem;line-height:1.3;margin:0 0 6px;text-wrap:balance}
+.q p{margin:0 0 10px;color:var(--mute);font-size:.95rem}.q p.ctx{margin-bottom:2px}.q p.ctx:last-of-type{margin-bottom:10px}
+.opts{display:grid;gap:8px}
+.opt{display:block;width:100%;text-align:start;font:inherit;color:var(--fg);background:var(--soft);border:2px solid transparent;border-radius:12px;padding:12px 14px;cursor:pointer;min-height:48px}
+.opt .head{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}.opt .means{display:block;color:var(--mute);font-size:.9rem;margin-top:2px}
+.opt[aria-pressed="true"]{border-color:var(--accent);background:var(--card)}
+.opt[aria-pressed="true"] b::after{content:" ✓";color:var(--accent)}
+.opt:focus-visible,.bar button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rec{font-size:.75rem;line-height:1.3;font-weight:600;color:var(--accent);border:1px solid var(--accent);border-radius:99px;padding:2px 8px;white-space:nowrap}
+.own{display:block;margin:2px 0 0}.own label{display:block;font-size:.9rem;color:var(--mute);margin:6px 2px 4px}
+textarea{display:block;font:inherit;width:100%;min-height:72px;border:1px solid var(--edge);border-radius:10px;padding:10px;background:var(--card);color:var(--fg);resize:vertical}
+details{margin:0 0 10px;border:1px solid var(--line);border-radius:12px}
+summary{cursor:pointer;min-height:48px;padding:12px 14px;font-weight:600;color:var(--accent);border-radius:12px;display:flex;align-items:center;gap:8px;list-style:none}
+summary::-webkit-details-marker{display:none}summary::before{content:"+";flex:none;width:1em;text-align:center;font-weight:700}details[open]>summary::before{content:"−"}
+.more{padding:0 14px 6px}.more p{color:var(--fg);margin:0 0 4px}.more h4{font-size:.95rem;margin:10px 0 2px}.more ul{margin:0 0 10px;padding-inline-start:20px}.more li{margin-bottom:4px;font-size:.95rem}
+.info h3{font-size:1rem;margin:0 0 6px}.info ul{margin:0;padding-inline-start:20px}.info li{margin-bottom:4px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar div{max-width:680px;margin:0 auto;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.bar button{font:inherit;font-weight:600;background:var(--accent);color:var(--on);border:0;border-radius:12px;padding:12px 16px;min-height:48px;cursor:pointer;flex:none}
+.bar span{color:var(--mute);font-size:.9rem;min-width:0;flex:1 1 11em}
+.say{border:1px dashed var(--edge);border-radius:12px;padding:10px 14px;margin:0 0 14px}
+.again{margin:0;text-align:center}#again{font:inherit;color:var(--mute);background:none;border:1px solid var(--edge);border-radius:12px;padding:10px 16px;min-height:48px;cursor:pointer}#again:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#text{min-height:160px;font:.9rem/1.5 ui-monospace,Menlo,monospace;background:var(--soft)}
+</style>
+<main id="page"></main>
+<div class="bar" id="bar" hidden><div><button type="button" id="copy"></button><span id="state" role="status"></span></div></div>
+<script>
+// The words of the page. "labels" in the JSON block replaces any of them (the human's language).
+var L = {
+  intro: 'Tap one choice per question. If none fits, or you are not sure what a choice implies, tap "Other, or not sure" and write it. Then tap "Copy my answers" at the bottom and paste the text in our conversation. Nothing is decided for a question you leave empty.',
+  status: 'Where things stand', recommended: 'recommended', more: 'More details: what each choice brings, what it costs, what cannot be undone',
+  other: 'Other, or not sure', otherMeans: 'None of these fits, or it is not clear what they imply. Say it in your words.',
+  otherField: 'What you want instead, or what is not clear', noteTitle: 'Anything else', noteField: 'A remark, a question (optional)',
+  copy: 'Copy my answers', count: '{n} of {total} answered', copied: 'Copied. Paste it in the conversation.', stillEmpty: '{n} still with no answer.',
+  notCopied: 'The copy did not work. The text is selected above: copy it by hand.', yours: 'Your answers', yoursHint: 'This is the text to paste in the conversation. It follows what you change above.',
+  noAnswer: 'no answer yet (nothing decided)', otherEmpty: 'nothing written yet', alsoWrote: 'also wrote', note: 'Note',
+  unreadable: 'The questions of this page could not be read. Tell your agent: "the decision page could not be read", with the line below.',
+  changed: 'This page changed since you answered: your earlier answers were not kept.',
+  noStorage: 'This browser could not keep your answers: if the page reloads, they are lost. Copy them before you leave.',
+  restart: 'Start again', restartSure: 'Clear all my answers? Tap "Start again" once more to clear.'
+};
+var D = { title: '', status: [], questions: [] }, RAW = '', broken = '', changed = false, stored = true;
+// what the human chose: per question, the rank of the choice (-1: none; the number of choices: "Other, or not sure") and the text written
+var S = { pick: [], text: [], note: '' };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function list(v) { return v == null || v === '' ? [] : [].concat(v); }
+function empty() { return { pick: D.questions.map(function () { return -1; }), text: D.questions.map(function () { return ''; }), note: '' }; }
+function load(raw) {
+  broken = ''; changed = false; RAW = String(raw);
+  try {
+    var d = JSON.parse(RAW); if (!d || !Array.isArray(d.questions) || !d.questions.length) throw new Error('no "questions" list');
+    d.questions.forEach(function (q, i) { if (!q || typeof q !== 'object' || list(q.choices).some(function (c) { return !c || typeof c !== 'object'; })) throw new Error('question ' + (i + 1) + ' is not a question with choices'); });
+    D = d;
+  } catch (e) {
+    broken = String(e && e.message || e); D = { title: '', status: [], questions: [] };
+    // the block is not JSON, but the words the agent gave for this case may still be read in it: the human's language
+    var m = /"unreadable"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(RAW); try { if (m) D.labels = { unreadable: JSON.parse(m[1]) }; } catch (x) { /* the built-in words */ }
+  }
+  for (var k in (D.labels || {})) if (typeof D.labels[k] === 'string') L[k] = D.labels[k];
+  S = empty();
+}
+// the short name of a question in the copied text: no "3. " of its own in front, no colon — a line reads "<n>. <name>: <answer>"
+function nameOf(q, i) { return String(q.id || q.question || i + 1).replace(/^\s*\d+[.)]\s+/, '').replace(/\s*[:：]\s*/g, ' ').trim() || String(i + 1); }
+function isOther(i) { return S.pick[i] === list(D.questions[i].choices).length; }
+function written(i) { return oneLine(S.text[i]); }
+function answered() { return D.questions.filter(function (q, i) { return S.pick[i] >= 0 && (!isOther(i) || written(i)); }).length; }
+function countText() { return L.count.replace('{n}', answered()).replace('{total}', D.questions.length); }
+// what the human typed goes on one line of the copied text: a line break in it — any of them — could pass for another answer
+function oneLine(s) { return String(s == null ? '' : s).trim().replace(/\s*[\r\n\v\f\u0085\u2028\u2029]+\s*/g, ' / '); }
+// The text the human pastes back: each question's short name, the choice, what they wrote. A question left empty says so.
+function answersText() {
+  var lines = [oneLine(D.title)];
+  D.questions.forEach(function (q, i) {
+    var c = list(q.choices)[S.pick[i]], t = written(i);
+    lines.push((i + 1) + '. ' + nameOf(q, i) + ': ' + (c ? oneLine(c.answer || c.label) + (t ? ' — ' + L.alsoWrote + ': ' + t : '') : isOther(i) ? L.other + ': ' + (t || L.otherEmpty) : t ? L.noAnswer + ' — ' + L.alsoWrote + ': ' + t : L.noAnswer));
+  });
+  if (oneLine(S.note)) lines.push(L.note + ': ' + oneLine(S.note));
+  return lines.join('\n');
+}
+// a tap on the choice already chosen keeps it: an answer is taken back with "Start again", never by a second tap
+function choose(i, c) { S.pick[i] = c; }
+// the field of "Other, or not sure" shows while that choice is the answer, and for as long as it holds text: nothing written is hidden
+function ownShown(i) { return isOther(i) || !!S.text[i]; }
+function questionHtml(q, i) {
+  var choices = list(q.choices), n = choices.length, section = q.section && (i === 0 || D.questions[i - 1].section !== q.section) ? '<h2 dir="auto">' + esc(q.section) + '</h2>' : '';
+  var h = section + '<section class="q" data-q="' + i + '"><h3 id="q' + i + '" dir="auto">' + (i + 1) + '. ' + esc(q.question) + '</h3>' + list(q.context).map(function (x) { return '<p class="ctx" dir="auto">' + esc(x) + '</p>'; }).join('');
+  // More details sits under the context, before the choices: what each choice implies is read before choosing. No control when there is nothing more to say.
+  var told = choices.filter(function (c) { return list(c.implies).length; });
+  if (told.length || list(q.details).length) h += '<details><summary dir="auto">' + esc(L.more) + '</summary><div class="more">' + list(q.details).map(function (x) { return '<p dir="auto">' + esc(x) + '</p>'; }).join('') + told.map(function (c) {
+    return '<h4 dir="auto">' + esc(c.label) + '</h4><ul>' + list(c.implies).map(function (x) { return '<li dir="auto">' + esc(x) + '</li>'; }).join('') + '</ul>';
+  }).join('') + '</div></details>';
+  h += '<div class="opts" role="group" aria-labelledby="q' + i + '">' + choices.map(function (c, k) {
+    return '<button type="button" class="opt" dir="auto" data-c="' + k + '" aria-pressed="' + (S.pick[i] === k) + '"><span class="head"><b>' + esc(c.label) + '</b>' + (c.recommended ? '<span class="rec">' + esc(L.recommended) + '</span>' : '') + '</span>' + (c.means ? '<span class="means">' + esc(c.means) + '</span>' : '') + '</button>';
+  }).join('');
+  // always the last choice, on every question: the human is never left with choices that do not fit or that they do not understand
+  h += '<button type="button" class="opt" dir="auto" data-c="' + n + '" aria-pressed="' + isOther(i) + '" aria-expanded="' + ownShown(i) + '" aria-controls="own' + i + '"><span class="head"><b>' + esc(L.other) + '</b></span><span class="means">' + esc(L.otherMeans) + '</span></button>';
+  h += '<div class="own" id="own' + i + '"' + (ownShown(i) ? '' : ' hidden') + '><label for="t' + i + '" dir="auto">' + esc(L.otherField) + '</label><textarea id="t' + i + '" data-t="' + i + '" dir="auto">' + esc(S.text[i]) + '</textarea></div></div>';
+  return h + '</section>';
+}
+function pageHtml() {
+  if (broken) return '<h1 dir="auto">' + esc(L.unreadable) + '</h1><p class="lede">' + esc(broken) + '</p>';
+  var h = '<h1 dir="auto" tabindex="-1" id="top">' + esc(D.title) + '</h1><p class="lede" dir="auto">' + esc(D.intro || L.intro) + '</p>';
+  if (changed) h += '<p class="say" role="status" dir="auto">' + esc(L.changed) + '</p>';
+  h += '<p class="say" id="nostore" role="status" dir="auto"' + (stored ? ' hidden' : '') + '>' + esc(L.noStorage) + '</p>';
+  if (list(D.status).length) h += '<div class="info"><h3 dir="auto">' + esc(L.status) + '</h3><ul>' + list(D.status).map(function (x) { return '<li dir="auto">' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+  h += D.questions.map(questionHtml).join('');
+  h += '<h2 dir="auto">' + esc(L.noteTitle) + '</h2><section class="q"><label for="note" class="lede" dir="auto">' + esc(L.noteField) + '</label><textarea id="note" dir="auto">' + esc(S.note) + '</textarea></section>';
+  h += '<section class="q" id="out" hidden><h3 dir="auto">' + esc(L.yours) + '</h3><p dir="auto">' + esc(L.yoursHint) + '</p><textarea id="text" readonly dir="auto" aria-label="' + esc(L.yours) + '"></textarea></section>';
+  return h + '<p class="again"><button type="button" id="again">' + esc(L.restart) + '</button></p>';
+}
+
+// ---- What the browser keeps, so that a page a phone reloads has lost nothing: one entry for this page's address, holding the JSON
+// block itself beside the answers. The answers are taken back only when the block kept is the block of the page, character for
+// character; when it differs they are removed, and the page says once that it changed. Nothing is compared by a digest.
+function storeKey() { return 'forge-decision-page:' + (typeof location !== 'undefined' && location.pathname ? location.pathname : D.title); }
+function keep() {
+  try { localStorage.setItem(storeKey(), JSON.stringify({ raw: RAW, pick: S.pick, text: S.text, note: S.note })); stored = true; } catch (e) { stored = false; /* said on the page: a reload would lose the answers */ }
+}
+function restore() {
+  var s = null; S = empty(); changed = false;
+  try { s = JSON.parse(localStorage.getItem(storeKey())); } catch (e) { s = null; /* nothing readable was kept: start empty */ }
+  if (!s || typeof s !== 'object') return false;
+  if (s.raw !== RAW) { changed = typeof s.raw === 'string'; try { localStorage.removeItem(storeKey()); } catch (e) { /* said once all the same */ } return false; }
+  var ok = Array.isArray(s.pick) && Array.isArray(s.text) && s.pick.length === D.questions.length && s.text.length === D.questions.length
+    && s.pick.every(function (p, i) { return p === Math.floor(p) && p >= -1 && p <= list(D.questions[i].choices).length; }) && s.text.every(function (t) { return typeof t === 'string'; });
+  if (ok) S = { pick: s.pick, text: s.text, note: typeof s.note === 'string' ? s.note : '' };
+  return ok;
+}
+function forget() { S = empty(); changed = false; try { localStorage.removeItem(storeKey()); } catch (e) { /* nothing was kept */ } }
+
+// ---- in a browser
+function byId(id) { return document.getElementById(id); }
+// the bar is fixed at the bottom and may take two lines: the page ends, and scrolls to a focused field, above its measured height
+function count(text) { byId('state').textContent = text || countText(); var h = byId('bar').offsetHeight + 24; document.body.style.paddingBottom = h + 'px'; document.documentElement.style.scrollPaddingBottom = h + 'px'; }
+function fit(box) { box.style.height = 'auto'; box.style.height = (box.scrollHeight + 4) + 'px'; }
+// once the text to paste is on the page, it follows every change: what is read there is what the answers are now
+function follow() { var box = byId('text'); if (box && !byId('out').hidden) { box.value = answersText(); fit(box); } }
+function first() { var m = byId('page'); if (broken && m.parentNode.firstChild !== m) { m.parentNode.insertBefore(m, m.parentNode.firstChild); window.scrollTo(0, 0); } }
+function draw(keepOut) { var shown = keepOut && byId('out') && !byId('out').hidden; byId('page').innerHTML = pageHtml(); byId('bar').hidden = !!broken; first(); if (shown && !broken) { byId('out').hidden = false; follow(); } if (!broken) count(); }
+function start() {
+  load(byId('decisions').textContent); if (!broken) restore();
+  if (D.lang) document.documentElement.lang = D.lang;
+  var b = byId('copy'), armed = 0, timer = 0, held = false; b.textContent = L.copy;
+  draw();
+  var saved = function () { keep(); byId('nostore').hidden = stored; count(); follow(); };
+  // "Start again" clears on a second, separate activation: not on a double tap, not on a key held down; armed for 5 seconds, or until the focus leaves
+  var disarm = function () { if (!armed) return; armed = 0; clearTimeout(timer); if (byId('again')) byId('again').textContent = L.restart; if (!broken) count(); };
+  document.addEventListener('keydown', function (e) { if (e.target.id === 'again') held = e.repeat; });
+  document.addEventListener('keyup', function () { held = false; });
+  document.addEventListener('focusout', function (e) { if (e.target.id === 'again') disarm(); });
+  window.addEventListener('resize', function () { if (!broken) count(byId('state').textContent); });
+  // whatever takes the focus is brought above the bar: the browser's own scrolling does not always count a fixed bar
+  document.addEventListener('focusin', function (e) { var bar = byId('bar'), over = e.target.getBoundingClientRect().bottom - bar.getBoundingClientRect().top; if (over > -8 && !bar.contains(e.target)) window.scrollBy(0, over + 16); });
+  document.addEventListener('click', function (e) {
+    var again = e.target.closest && e.target.closest('#again');
+    if (again) {
+      if (held || (armed && Date.now() - armed < 600)) return;
+      if (!armed) { armed = Date.now(); again.textContent = L.restartSure; count(L.restartSure); timer = setTimeout(disarm, 5000); return; }
+      armed = 0; clearTimeout(timer); forget(); draw(false); byId('top').focus(); window.scrollTo(0, 0); return;
+    }
+    disarm();
+    var o = e.target.closest && e.target.closest('.opt'); if (!o) return;
+    var card = o.closest('.q'), i = Number(card.dataset.q); choose(i, Number(o.dataset.c));
+    [].forEach.call(card.querySelectorAll('.opt'), function (x) { x.setAttribute('aria-pressed', String(S.pick[i] === Number(x.dataset.c))); if (x.hasAttribute('aria-expanded')) x.setAttribute('aria-expanded', String(ownShown(i))); });
+    byId('own' + i).hidden = !ownShown(i); if (isOther(i)) byId('t' + i).focus();
+    saved();
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (t.id === 'note') S.note = t.value; else if (t.dataset && t.dataset.t !== undefined) S.text[Number(t.dataset.t)] = t.value; else return;
+    saved();
+  });
+  b.addEventListener('click', function () {
+    var text = answersText(), box = byId('text'), left = D.questions.length - answered();
+    var done = L.copied + (left ? ' ' + L.stillEmpty.replace('{n}', left) : '');
+    box.value = text; byId('out').hidden = false; fit(box);
+    // the fallback is on the page before the copy is tried: the text, selected, where a hand can copy it
+    var byHand = function () { box.focus(); box.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } count(ok ? done : L.notCopied); if (box.scrollIntoView) box.scrollIntoView({ block: 'center' }); };
+    try { navigator.clipboard.writeText(text).then(function () { count(done); if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest' }); }, byHand); } catch (e) { byHand(); }
+  });
+}
+if (typeof document !== 'undefined' && document.getElementById('decisions')) {
+  // whatever the block holds — a question that is null, a choice that is a number — the page says it could not be read: never a blank page
+  try { start(); } catch (e) { broken = String(e && e.message || e); try { byId('page').innerHTML = pageHtml(); byId('bar').hidden = true; first(); } catch (x) { /* the line written before the block stays */ } }
+  if (byId('page').innerHTML && byId('unread')) byId('unread').remove();
+}
+</script>

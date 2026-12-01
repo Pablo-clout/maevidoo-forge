@@ -1,7 +1,7 @@
 # Pack: memory-bridge (opt-in, yellow)
 
 Optional adapters that **export/import** Forge Markdown continuity into third-party memory tools.  
-**Not the core.** Daily path stays `epics/memory.md` + `_next-task-prompt.md` (`artefacts.md`).
+**Not the core.** Daily path stays the three folders under `epics/` (read with `backlog.mjs`) + `epics/_next-task-prompt.md` (`artefacts.md`).
 
 ## When to enable
 

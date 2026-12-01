@@ -16,7 +16,7 @@
  *         "before": "the text today, quoted (change, remove)",
  *         "after": "the text proposed, in full (change, add)",
  *         "why": "what was seen",
- *         "evidence": ["src/app/payments/… (new module since 2026-10-02)", "epics/decisions.md 2026-10-02: …"],
+ *         "evidence": ["src/app/payments/… (new module since 2026-10-02)", "payments/T01, closed 2026-10-02: …"],
  *         "ifAccepted": "what follows: the map gains a workflow, …",
  *         "ifRefused": "what follows: the payments module is the thing to remove or hide" } ],
  *     "unchanged": ["1. The product", "2. The vision", "4. Architecture and technologies"] }

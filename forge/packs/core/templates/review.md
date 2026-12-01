@@ -1,66 +1,29 @@
 # Review: {{task_id}}
 
-> **Judges only** — the Code agent never edits this file (author ≠ judge).
-> One section per round, appended in order. The number of sections is the round count.
-> Only the sections of the judges that ran: a screen task has *Flow test* + *UI review*; a task without a screen has *Review*; `governed` adds the others.
-> Testers and lenses return their findings to the main orchestrator, which writes their sections (the UI reviewer saves only its own screenshots under `evidence/qa/`).
+> **Written by main only** — the author never edits this file (author ≠ reviewer); it writes `### Mend` in `notes.md`.
+> Reviewers return their findings to main, which appends them under `## End review`: one sub-section per reviewer, only the findings addressed to this task's part (a finding on a seam goes to both tasks). The UI reviewer saves its own screenshots under `evidence/qa/`. No round is numbered anywhere.
 
-## Review round 1 — PASS | FAIL — {{date}}
+## End review — {{date}}
 
-**Scope:** <!-- diff range / paths -->
+**Scope:** <!-- the run's diff range; for a run of several tasks the package is shared -->
 
-**Gates run by the judge:** <!-- command → result; `not defined` when project.md has no such command -->
+### <Reviewer: request | real life | seams | flow | UI | a lens> — PASS | FAIL
 
-**Behaviour exercised in the running app:** <!-- yes | no — read only: why -->
+**Checked and found correct:** <!-- what was verified and holds -->
 
 | # | Severity | Blocks merge? | For | Finding | Evidence |
 |---|----------|---------------|-----|---------|----------|
-| 1 | | yes \| no | code \| tester \| human | | |
+| 1 | | yes \| no | code \| human | | |
 
-<!-- ≤7 findings. -->
+<!-- ≤7 findings per reviewer (flow tester ≤10). Flow tester: add its flow table (Flow | Variation | ok \| defect #n \| not walked: why). UI reviewer: Where = viewport · state · element; Evidence: tester | author-only (why). -->
 
-**Checked and found correct:** <!-- what was verified and holds — so the next round does not redo it -->
+## Mend
 
-**Visual:** <!-- UI tasks: refs confronted yes|no; evidence present for each viewport/state yes|no -->
+| Finding | Became |
+|---------|--------|
+| 1 | fixed \| decided for you: … (undo: …) \| for the owner \| disputed: both sides \| left as follow-up |
 
-**To pass the next round:** <!-- only on FAIL -->
+<!-- Written by main from the authors' `### Mend`. Full checks run once after the mends: command → result. -->
 
-## Flow test round 1 — PASS | FAIL — {{date}}
-<!-- Written by main from the flow tester's reply, whenever a screen was created or changed. -->
-
-**Tests run by the tester:** <!-- command → result -->
-
-| Flow | Variation | Result |
-|------|-----------|--------|
-| | happy path \| twice \| abandoned \| stale data \| server fails \| keyboard only | ok \| defect #n \| not walked: why |
-
-| # | Severity | Blocks merge? | For | Flow and step | What happened / what should happen | Evidence |
-|---|----------|---------------|-----|---------------|-------------------------------------|----------|
-| 1 | | yes \| no | code \| human | | | |
-
-## UI review round 1 — PASS | FAIL — {{date}}
-<!-- Written by main from the UI reviewer's reply, whenever a screen was created or changed. Evidence: tester | author-only (why). -->
-
-| # | Severity | Blocks merge? | For | Where (viewport · state · element) | Finding | Evidence |
-|---|----------|---------------|-----|------------------------------------|---------|----------|
-| 1 | | yes \| no | code \| human | | | |
-
-## Quality round 1 — PASS | FAIL — {{date}}
-<!-- `governed` only, or when the run was raised. -->
-
-| Lens | Verdict | Why spawned / skipped |
-|------|---------|-----------------------|
-| qa-ux | | <!-- evidence: tester | author-only (why) --> |
-| correctness | | |
-
-| # | Lens | Severity | Blocks merge? | For | Finding | Evidence |
-|---|------|----------|---------------|-----|---------|----------|
-| 1 | | | yes \| no | code \| human | | |
-
-<!-- Next round: append "## <Judge> round 2 — …" below. Do not rewrite earlier rounds.
-     Round 2+ opens with the status of earlier findings, then the table of new findings:
-
-| Earlier finding | Status |
-|-----------------|--------|
-| R1-1 | fixed \| open \| handed to tester |
--->
+## Re-check
+<!-- `governed` only: one fresh reviewer, the High and Critical findings and their fix. -->

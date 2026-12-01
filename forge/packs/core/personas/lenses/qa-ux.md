@@ -4,7 +4,7 @@ Fresh Task. No product code edits. Reply to main in the shape of `forge/packs/co
 Load `forge/packs/visual-qa/rules/visual-qa.md` when fidelity ≠ `none` or UI in scope.
 The app has a light and a dark theme? Judge both: `--color-scheme light|dark` on the probe runner.
 
-Spawned on every task that creates or changes a screen, beside the flow tester (`forge/packs/core/rules/execution-contract.md` § Screen rule). The flow tester judges what the screen **does** (flows, fields, failures, keyboard paths); **how it looks in every state is yours** — do not spend yourself re-walking the flows.
+Spawned in the end review of a run that creates or changes a screen, at once with the flow tester and the other reviewers (`forge/packs/core/rules/execution-contract.md` § Screen rule). The flow tester judges what the screen **does** (flows, fields, failures, keyboard paths); **how it looks in every state is yours** — do not spend yourself re-walking the flows.
 
 When the parent says the app is shared with the flow tester: create your own records and never edit or delete the others.
 
@@ -20,7 +20,7 @@ Method: `forge/packs/core/skills/forge-ui-review/SKILL.md`: state matrix, one pr
 5. Compare **your** shots to the refs zone by zone, then to the author's shots — a mismatch between the two is itself a finding. Stop the dev server you started.
 
    In your reply, say how you captured (tool, viewport sizes) — you write no notes file. A Review finding you confirm on screen goes under *Checked*, with any refinement you measured — not as a new finding.
-6. **Could not run the app or capture** → say so first in your reply: `tester evidence: none — <reason>`. Judge from the author's shots, and the coordinator records `evidence: author-only` in the Quality round. With `visual_fidelity: pixel` this is a **FAIL**; otherwise it is a High finding unless the human accepted author-only evidence for this task.
+6. **Could not run the app or capture** → say so first in your reply: `tester evidence: none — <reason>`. Judge from the author's shots, and main records `evidence: author-only` in the end review. With `visual_fidelity: pixel` this is a **FAIL**; otherwise it is a High finding unless the human accepted author-only evidence for this task.
 
 ## Check
 - [ ] Empty / loading / error / success states per AC / `interaction_states` — seen in the running app
@@ -43,4 +43,4 @@ Do not PASS on “looks fine” without opening refs and your own captures.
 - Author's shots show a feature or state the running app does not have (missing or broken behaviour). A cosmetic difference between an author shot and the running app is an ordinary finding at its own severity
 
 Frontend visual quality is **not optional** when a reference exists.  
-The coordinator must spawn this lens when refs/fidelity require it — never drop for token budget.
+Main must spawn this lens when refs/fidelity require it — never drop for token budget.

@@ -9,14 +9,13 @@ Always good practice. **Mandatory** when ceremony is governed/strict with UI in 
 ## Contract
 
 1. Every source of truth an artefact mentions is a **clickable reference**: a markdown link or a backticked repo-relative path that resolves in the IDE. "See the proposals folder" fails; a per-file list passes.
-2. `feature.md` is the **hub**: links to SSOT files, brief(s), the cold-start doc, tokens/inventory docs if any, and each `tasks/<id>/task.md` in the task table (status + depends_on filled).
+2. `feature.md` is the **hub**: links to SSOT files, brief(s), the cold-start doc, tokens/inventory docs if any. It holds no table of its tasks: they are the folders beside it (`epics/planned/<feature>/<task-id>/task.md`), each with its own status and `depends_on` — `node forge/packs/core/tools/backlog.mjs list --feature <feature>` prints them, and a table kept by hand would only drift from them.
 3. `task.md` `visual_refs` = explicit file list (visual-qa § SSOT lock) — never a bare folder when SSOT files exist.
-4. Continuity files (`epics/memory.md`, `epics/_next-task-prompt.md`) point at the active feature/task **by path** — "what's next" is one click away.
-5. Prefer listing concrete files over prose that mentions folders. A path that does not resolve is a defect — fix it at Scrum, don't ship it forward.
+4. Prefer listing concrete files over prose that mentions folders. A path that does not resolve is a defect — fix it before the close, don't ship it forward.
 
 ## Review test (use at the Go gate)
 
-Open `feature.md`. Can you reach the brief, every SSOT ref, every task file, the cold-start doc, and the next-task pointer — by clicking only? If not, the plan is not gate-ready: fail density and fix before asking `Go`.
+Open `feature.md` (a single task: its `task.md`). Can you reach the brief, every SSOT ref, the cold-start doc and the task that starts now — by clicking only? If not, the plan is not gate-ready: fail density and fix before asking `Go`.
 
 ## Anti-goals
 

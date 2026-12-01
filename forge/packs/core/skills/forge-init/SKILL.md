@@ -13,6 +13,34 @@ Create or refresh `forge/project.md` so packs and visual QA can be routed, bring
 
 ## Procedure
 
+### 0. Migrations — first, every time (`forge/migrations/README.md`)
+
+An update of Forge can change where a project's files live. Each such change is a numbered migration; the project's level is `layout:` in `forge/project.md`. Run, from the project's root:
+
+`node forge/packs/core/tools/migrate.mjs status`
+
+- **No `forge/project.md` yet**: nothing to ask now. Go on; once step 3 has written the file, run `node forge/packs/core/tools/migrate.mjs init`.
+  - Exit 0: a new project — the latest level is written, nothing else to do.
+  - Exit 3: not a new project after all — it holds something of an older layout. Nothing was written. Have `forge/project.md` committed first (`apply` needs a clean tree: ask the human, or commit that one file when they say so), then follow **Something pending** below.
+- **Nothing pending** (exit 0): go on.
+- **Something pending** (exit 3): run `… migrate.mjs plan` and show its output as it is. Ask **once**, for all of them together, through the question tool: `Apply` · `Not now`. The plan's `delete forge/…` lines are files Forge itself dropped: say that a file the human changed at one of those paths goes too. On `Apply`, run `… migrate.mjs apply` and report what it printed: what moved, the new level, and the command that undoes it (`git reset --hard <commit>`). It rewrites none of the project's own files: correct what its `cites` lines name (a link, a comment or a test that still points at an old path; a link written relative to a moved file or folder is not listed), then run the project's own tests and link check. It commits nothing: the human reads the diff and commits. Never run `apply` before the human answered `Apply`.
+  - It refuses a git tree that is not clean: say so, let the human commit or stash, and run it again. Never work around it.
+  - `plan` or `apply` **refuses** (exit 2: the git tree is not clean, no commit yet, a file git was told not to look at), or says a migration **cannot be applied**: it names the files git could not give back (ignored or never added, a symbolic link, outside the project) and what to do. Nothing was changed — `apply` checks the whole run before its first change. Show the message as it is; the human commits, moves or deletes those files, or stops ignoring them, then step 0 again. Never do it yourself to get past it.
+  - **A folder git ignores whole**, such as `epics/`: `plan` printed every change all the same, then named the folder once. Those are made by hand. Ask `Make these moves` · `Not now`; on the first, make each one exactly as printed, in order (`mkdir -p` the destination's parent, `mv` from → to, never over a file that exists; `rmdir` the emptied folders; `rewrite …/feature.md — epic: X`: add the line `- epic: X` under its `## Meta`; `create …/feature.md`: that file, three lines — `# Feature: <name>`, `## Meta`, `- epic: X`), then `apply`: it records the level. Then each `create epics/to-sweep/…` line: one `node forge/packs/core/tools/sweep-queue.mjs add --task … --what … --mode … --judged … --check … --date …` per row of the old table that names a task (after the moves it is `epics/archive/to-sweep-before-layout-3.md`); a row that names only a commit takes `--task <date>/<commit>`. Never put the folder in git to get past it.
+  - It stops at a migration that fails: it has already undone that migration itself. Report the message, and stop there; do not finish it by hand.
+  - `Not now`: go on, and say in step 6 that migrations are pending.
+
+Apart from that case, never move by hand what a migration moves; never write `layout:` yourself — when step 3 rewrites `forge/project.md`, the line stays as it is.
+
+**After migrations 002 and 003 (the three folders, the sweep queue as one file per task — `forge/migrations/002-three-folders.md`, `forge/migrations/003-sweep-queue-files.md`), what a script cannot decide.** Once `apply` has brought the project to the current layout and the human has committed, offer these, each through the question tool (`forge/packs/core/rules/asking.md`), each skipped when there is nothing to offer:
+
+- **A plan written by hand** — a list of lots or tasks in a file no tool reads (`epics/lots.md`, a roadmap, a `TODO`, the tables a project migrated from an older layout still has in `epics/memory.md` and under `## Tasks` of a moved `feature.md` (their links are dead: the tasks are the folders; rows with no folder are work nobody planned yet); look first at the *left where it is* lines of the plan): name each such file, show what it lists, and ask `Turn into ideas` · `Leave`. On the first, one `node forge/packs/core/tools/backlog.mjs idea "<title>" [--text "…"] [--feature <its lot or feature>] [--depends <the items it comes after>] [--areas …]` per line, so that the plan keeps its grouping and its order; the file itself is left as it is.
+- **The old `epic.md` texts**, now in `epics/archive/epics-before-layout-2/`: what they say of a theme belongs in `docs/vision.md`. Propose the paragraphs (`forge/packs/core/rules/product-docs.md` § 2) and ask `Accept` · `Not now`; never edit the vision without the answer.
+- **The moved journal**, `epics/archive/journal-before-layout-2.md`: a large file that every search of the project meets. Ask `Remove it (git keeps it)` · `Keep it`. On the first: `git rm epics/archive/journal-before-layout-2.md`, left for the human to commit.
+- **The queue kept from before migration 003**, `epics/archive/to-sweep-before-layout-3.md`: its rows are now the files of `epics/to-sweep/` (`node forge/packs/core/tools/sweep-queue.mjs list` shows as many). Ask `Remove it (git keeps it)` · `Keep it`. On the first: `git rm epics/archive/to-sweep-before-layout-3.md`, left for the human to commit.
+- **What `epics/memory.md` still holds from before migration 002** — a table of features, a list of tasks: nothing reads it any more, and nothing keeps it true. Show it and ask `Keep the conventions only` · `Leave`. On the first, rewrite the file from `forge/packs/core/templates/memory-epics.md` with the project's conventions kept; never drop a line that is not a list of work without showing it.
+- **The optional git hooks**: they print what was forgotten in `epics/` after a merge and before a push, and never block. Ask `Install` · `No`. On the first: `node forge/packs/core/tools/backlog.mjs hooks install` — where the project already has hooks or a hooks manager it installs nothing and prints the one line to add: pass that line on.
+
 ### 1. Scan (**on main** — no subagent)
 
 `/forge-init` is a **short one-shot bootstrap**. Run the whole skill on the **main agent**. Do **not** spawn a Task/subagent for init (unlike `/forge` orient/ground).
@@ -80,6 +108,7 @@ commands:            # only keys the scan found — never guess a command
   dev: <start script, e.g. npm start>
   url: <local URL, e.g. http://localhost:4200>
   test: <unit test command>
+  test_one: <how to run ONE test file, per kind of test when they differ — e.g. unit: npx vitest related {files} --run · sql: SQL_TESTS={file} bash run-sql-tests.sh>
   lint: <lint / type-check command>
   build: <build command>
   e2e: <e2e/visual test command>
@@ -94,6 +123,7 @@ notes: <one line from user free text if any>
 Rules:
 
 - Always include `core`.
+- `layout`: never written here. `migrate.mjs` owns it (step 0); an existing line is kept as it is.
 - `worker_tier`: ask nothing — write `fast` unless the user's hints say the coding model is a top-tier one; tell the user in the confirmation that this key drives how much review Forge runs and to change it when they change model.
 - `safety` enabled on **Claude Code** ⇒ tell the user the pack is only a written policy until the deny hook is installed, and point at `forge/packs/safety/install.md` (the hook is the part that actually blocks a command).
 - `commands`: fill from the scan (package scripts, build files, README run section) — **no extra question**. Omit a key you could not confirm; omit the block if none. In the confirmation, tell the user which commands were detected and that the qa-ux tester needs `dev` + `url` to test the UI itself.
@@ -110,7 +140,7 @@ What describes the product belongs to the project and lives outside `forge/`: th
 
 Run this step on a first install **and after every upgrade of Forge**: it is what brings an older project to the current layout.
 
-1. **Move what an older Forge left in `forge/`** (rule § 0.1): `git mv` the feature map, the UI canon and the sweep ledger to `docs/`, fix the paths written inside them, and tell the human what moved. No question: nothing is lost and history follows.
+1. **What an older Forge left in `forge/`** (rule § 0.1) — the feature map, the UI canon and the sweep ledger — is moved by migration 001, in step 0. Still there? Go back to step 0; do not move them by hand.
 2. **Take stock of the project's own documentation, wherever it is** (rule § 0.2): the README, `docs/`, `doc/`, a wiki folder, ADRs, a design document, a tokens file, the harness instruction files. A short table: document, what it covers, and whether it is current, stale or contradicted by the code. Other projects document themselves differently: find what is there before deciding where anything goes.
 3. **Propose the consolidation** (rule § 0.3 and § 0.4), through the host's question tool: for each document `cite` (it stays, the vision points to it — the default), `absorb` (its content moves into the vision or the map) or `leave`. One question per document that would be absorbed, moved or removed, and one per contradiction between two documents or between a document and the code. Never move, merge, rewrite or delete a document of the project without that answer.
    A project that already keeps its vision, its feature list or its design rules in its own place keeps them there: record the path under `docs` in `forge/project.md` instead of creating a second file.
@@ -134,28 +164,31 @@ The features section of the vision holds **broad lines only**. The workflows as 
 
 Never start a cut here.
 
-### 5. Optional epics bootstrap (ask once)
+### 5. The work folders of a new project (ask once)
 
-If `epics/memory.md` is missing, ask the one conditional question:
+If the project has no `epics/` folder, ask the one conditional question:
 
-7. Create empty epics handoff stubs?  
-   A) Yes — `epics/memory.md` + `epics/_next-task-prompt.md` from templates  
-   B) No — I will create later via `/forge`
+7. Create the work folders now?  
+   A) Yes — the three folders `epics/ideas/`, `epics/planned/`, `epics/archive/`, with `epics/memory.md` and `epics/_next-task-prompt.md` from templates  
+   B) No — the first `/forge` creates what it needs
 
-On **7A**, copy:
-- `forge/packs/core/templates/memory-epics.md` → `epics/memory.md`
-- `forge/packs/core/templates/next-task-prompt.md` → `epics/_next-task-prompt.md` (fill pointer with “none yet — run /forge”)
+On **7A**:
+- create the three folders, empty: `epics/ideas/` (what is not yet a task), `epics/planned/` (the backlog: `<feature>/<task-id>/`), `epics/archive/` (one small file per closed task). Git keeps no empty folder: they are there for the human to see where things will go, and no tool needs them to exist — `node forge/packs/core/tools/backlog.mjs list` on them answers `0 tasks`;
+- copy `forge/packs/core/templates/memory-epics.md` → `epics/memory.md` (the project's conventions — never a list of features or tasks);
+- copy `forge/packs/core/templates/next-task-prompt.md` → `epics/_next-task-prompt.md`.
 
-Do **not** invent features/tasks here.
+A project that already has `epics/` is not touched here: step 0 brought it to this layout, and `node forge/packs/core/tools/backlog.mjs check` says what is left to put right.
+
+Do **not** invent features, tasks or ideas here.
 
 ### 6. Confirm and stop
 
-Show the written paths (`forge/project.md`, `docs/vision.md`, and what was moved or cited) + YAML summary. Tell the user next command is usually `/forge` for a first task. Stop.
+Show the written paths (`forge/project.md`, `docs/vision.md`, and what was moved or cited) + YAML summary, and the migrations applied or still pending (step 0). Tell the user next command is usually `/forge` for a first task. Stop.
 
 ## Anti-goals
 
 - Do not start coding.
-- Do not create feature/task trees unless the user chose epics stubs (Q7 A) or explicitly asked.
+- Do not create a feature, a task or an idea: Q7 A creates the three folders empty, and nothing in them.
 - Do not push.
 - Do not load stack pack bodies beyond confirming folder existence.
 - Do not spawn subagents for init — keep it on main.

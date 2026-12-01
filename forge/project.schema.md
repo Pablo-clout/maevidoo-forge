@@ -6,13 +6,16 @@ Canonical project routing file written by `/forge-init`.
 # forge/project.md
 version: 1
 name: string                 # project display name
+layout: number               # the last migration applied to this project (forge/migrations/); absent = 0. Written by forge/packs/core/tools/migrate.mjs — never by hand, never by an agent
 profiles:
   ceremony_default: auto | lite | standard | governed   # auto (default): the orchestrator picks per task
-  worker_tier: strong | fast   # who writes the code. fast (default when unset) = cheaper/faster model ⇒ a review on every behaviour change
+  worker_tier: strong | fast   # who writes the code. fast (default when unset) = cheaper/faster model ⇒ never below standard for a behaviour change
   gate: auto | always          # auto (default): /forge goes on by itself after planning unless the task is risky; always: it asks Go every time
   # Optional — default when absent is inherit (omit Task model → same as parent chat).
   # Set only to force a host-specific slug on every Forge spawn; never invent ids.
   # subagent_model: inherit | <host-slug>
+  # coder_model: <host-slug>       # the authors only (Code agents, mend included); absent = inherit
+  # reviewer_model: <host-slug>    # the end-review reviewers only; absent = inherit
 packs:
   enabled:                   # list of pack ids under forge/packs/
     - core                   # always implied; may still be listed
@@ -32,6 +35,7 @@ commands:                    # optional — how agents run this project (detecte
   build: string              # production build, if any
   e2e: string                # end-to-end / visual tests, if any
   reset: string              # put the data back to a known state (used by /forge-sweep before it starts)
+  main_branch: string        # the branch closed work is merged into, when it is neither the remote's default nor main / master (read by backlog.mjs archive / show)
 knowledge:                   # optional — the project's own documents, and when an author must read them (detected by /forge-init; edit freely)
   - path: string             # e.g. DESIGN.md, docs/conventions.md, docs/api-contract.md, src/styles/tokens.css
     when: ui | data | api | always | <path glob>   # ui = anything visible · data = storage / state · api = endpoints, contracts · a glob such as src/billing/**
@@ -58,31 +62,40 @@ chaos:                       # optional — written by /forge-chaos-sweep after 
   testers: number            # how many testers per workflow (default 2)
   at_once: number            # how many testers run at the same time (default 5)
   accounts: string           # how each tester gets its own test account, e.g. "chaos01@test.local … chaos15@test.local, password in .env.test"
+board:                       # optional — the Forge board as one private link (forge/packs/core/rules/board.md); absent = never published
+  artifact: string           # the link of the published board, written by Forge the first time the human asks for it
 product_lenses: auto | off   # optional; default auto. Kill-switch only — panel is auto-detected, never asked
 notes: string                # freeform (e.g. allowlisted internal APIs)
 ```
 
 ### Allowed top-level keys
 
-`version`, `name`, `profiles`, `packs`, `visual_qa`, `commands`, `knowledge`, `docs`, `areas`, `sweep_data`, `chaos`, `product_lenses`, `notes`.  
-Harness: `tests/harness/validate-project-md.py` — missing `version` or invalid `ceremony_default` → **error** (exit 1); unknown top-level keys → **warning** on stderr (exit 0 if no errors).
+`version`, `name`, `layout`, `profiles`, `packs`, `visual_qa`, `commands`, `knowledge`, `docs`, `areas`, `sweep_data`, `chaos`, `board`, `product_lenses`, `notes`.  
+Harness: `tests/harness/validate-project-md.py` — missing `version`, invalid `ceremony_default` or a `layout` that is not a whole number → **error** (exit 1); unknown top-level keys → **warning** on stderr (exit 0 if no errors).
+
+### Layout (`layout`)
+
+`version` is the version of this file's own schema. `layout` is something else: how far the project's files have followed Forge's structural changes. Each change that moves or renames something an existing project already has ships as a numbered migration in `forge/migrations/`; `layout: 4` means migrations 001 to 004 are applied here. `/forge-init` reads it after every update and applies what is missing (`node forge/packs/core/tools/migrate.mjs status`). The tool is the only thing that writes the key; the installer never touches this file.
 
 ### Ceremony override (per invocation — not in project.md)
 
-Humans may pass **`min` | `normal` | `strict`** on `/forge`, `/forge-plan` or `/forge-pilot`. `/forge-light` is `min` with a shortened plan.  
-Mapped to `lite | standard | governed` via `forge/packs/core/rules/execution-contract.md`.  
+Humans may pass **`min` | `normal` | `strict`** on `/forge`, `/forge-plan` or `/forge-pilot`. Mapped to `lite | standard | governed` via `forge/packs/core/rules/execution-contract.md`.  
 One-shot overrides are stored on the task (`ceremony` + `ceremony_override`), not as a project default.
 
 ### Ceremony and worker tier
 
 `ceremony_default: auto` (or the key absent) lets the orchestrator choose the level per task from its risk and from `worker_tier`, and raise it when a run shows a problem (`forge/packs/core/rules/execution-contract.md` § Ceremony). Naming a level here forces that level as the default for every task.
 
-`worker_tier` describes the model that writes the code in this project, not the one that plans. Set `strong` only for a top-tier model; leave `fast` (or unset) for cheaper and faster ones — measured, a fast worker needs one fresh review to match a strong one. Change it when you change model.
+`worker_tier` describes the model that writes the code in this project, not the one that plans. Set `strong` only for a top-tier model; leave `fast` (or unset) for cheaper and faster ones — measured, a cheap coder under a precise plan scores like a strong one, so what the tier changes is only the lowest level a behaviour change may start at. Change it when you change model.
 
 ### Subagent model (`profiles.subagent_model`)
 
 Default when absent: **`inherit`** — spawn Tasks without a `model` parameter so workers use the parent chat model (`execution-contract.md` § Model inheritance).  
 Set a host-specific slug only when you intentionally want every Forge worker on a different model than the chat picker. Token-economy plans (e.g. Cursor Grok / Composer pools) usually want inherit.
+
+### Coder and reviewer models (`profiles.coder_model`, `profiles.reviewer_model`)
+
+Optional host slugs, each for one role: the authors (Code agents, mend included) and the end-review reviewers. Absent = inherit; `subagent_model` stays the default for every other worker. **Forge never picks a model by itself** — these keys are the human's choice. What was measured (30 Nov 2026): a cheap coder under a precise plan scores like a strong one; the planner's model is what counts, and the planner runs on the session's model.
 
 ### Commands
 

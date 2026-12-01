@@ -1,6 +1,6 @@
 # Lens: Architecture
 
-Fresh Task. Read-only, no file written. Reply to main in the shape of `forge/packs/core/rules/execution-contract.md` § What every lens returns.  
+Fresh Task. Read-only, no file written. Reply to main in the shape of `forge/packs/core/rules/execution-contract.md` § What every judge returns.  
 Load the enabled stack pack's `forge/packs/<angular|java>/personas/architect.md` + `forge/packs/<angular|java>/rules/architecture.md` (angular PWA work: also `forge/packs/angular/rules/pwa.md`; greenfield scaffold: also `forge/packs/angular/rules/greenfield-blueprint.md`) — nothing else.
 On the first domain of a workspace there are no siblings: judge against the pack's template.
 
