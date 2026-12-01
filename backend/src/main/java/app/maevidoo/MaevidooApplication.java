@@ -3,7 +3,7 @@ package app.maevidoo;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-/** Point d'entrée de l'API Maevidoo : démarre Spring Boot. */
+/** Entry point of the Maevidoo API: starts Spring Boot. */
 @SpringBootApplication
 public class MaevidooApplication {
 

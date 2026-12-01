@@ -6,36 +6,36 @@
 }
 
 html {
-  font-family: var(--police);
+  font-family: var(--font);
   font-size: 100%;
-  line-height: var(--interligne);
-  color: var(--couleur-texte);
-  background: var(--couleur-fond);
+  line-height: var(--line-height);
+  color: var(--colour-text);
+  background: var(--colour-background);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   /* The bottom action bar never hides the field that receives focus. */
-  scroll-padding-bottom: calc(var(--hauteur-barre, 5rem) + var(--espace-4));
+  scroll-padding-bottom: calc(var(--height-bar, 5rem) + var(--space-4));
 }
 
 body {
   margin: 0;
-  font-size: var(--texte-corps);
+  font-size: var(--text-body);
   overflow-wrap: anywhere;
 }
 
 h1,
 h2,
 h3 {
-  line-height: var(--interligne-titre);
+  line-height: var(--line-height-title);
   margin: 0;
 }
 
 h1 {
-  font-size: var(--texte-titre);
+  font-size: var(--text-title);
 }
 
 h2 {
-  font-size: var(--texte-sous-titre);
+  font-size: var(--text-sous-title);
 }
 
 h1:focus {
@@ -43,8 +43,8 @@ h1:focus {
 }
 
 h1:focus-visible {
-  outline: var(--anneau-focus) solid var(--couleur-focus);
-  outline-offset: var(--espace-1);
+  outline: var(--ring-focus) solid var(--colour-focus);
+  outline-offset: var(--space-1);
 }
 
 p {
@@ -58,7 +58,7 @@ ol {
 }
 
 :focus-visible {
-  outline: var(--anneau-focus) solid var(--couleur-focus);
+  outline: var(--ring-focus) solid var(--colour-focus);
   outline-offset: 2px;
 }
 

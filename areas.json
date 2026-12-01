@@ -1,10 +1,10 @@
 {
   "zones": {
-    "recettes":  { "statut": "active",  "chemins": ["frontend/src/app/recettes/", "frontend/e2e/recettes/", "backend/src/main/java/app/maevidoo/recettes/", "backend/src/test/java/app/maevidoo/recettes/"] },
-    "catalogue": { "statut": "prevue", "chemins": [] },
-    "cuisine":   { "statut": "prevue", "chemins": [] },
-    "nutrition": { "statut": "prevue", "chemins": [] }
+    "recipes":  { "status": "active",  "paths": ["frontend/src/app/recipes/", "frontend/e2e/recipes/", "backend/src/main/java/app/maevidoo/recipes/", "backend/src/test/java/app/maevidoo/recipes/"] },
+    "catalog": { "status": "planned", "paths": [] },
+    "kitchen":   { "status": "planned", "paths": [] },
+    "nutrition": { "status": "planned", "paths": [] }
   },
-  "partage": ["frontend/libs/", "frontend/src/app/core/", "frontend/src/app/app*", "frontend/src/*.*", "frontend/src/environments/", "backend/src/main/java/app/maevidoo/commun/", "backend/src/main/java/app/maevidoo/MaevidooApplication.java", "backend/src/test/java/app/maevidoo/commun/", "backend/src/test/java/app/maevidoo/*.java", "backend/src/main/resources/", "backend/src/test/resources/"],
+  "shared": ["frontend/libs/", "frontend/src/app/core/", "frontend/src/app/app*", "frontend/src/*.*", "frontend/src/environments/", "backend/src/main/java/app/maevidoo/common/", "backend/src/main/java/app/maevidoo/MaevidooApplication.java", "backend/src/test/java/app/maevidoo/common/", "backend/src/test/java/app/maevidoo/*.java", "backend/src/main/resources/", "backend/src/test/resources/"],
   "exceptions": []
 }

@@ -15,7 +15,7 @@
     <artifactId>maevidoo-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>maevidoo-backend</name>
-    <description>API de Maevidoo (recettes)</description>
+    <description>Maevidoo API (recipes)</description>
 
     <properties>
         <java.version>21</java.version>

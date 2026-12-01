@@ -1,0 +1,100 @@
+{
+  "app": {
+    "name": "Maevidoo",
+    "goToContent": "Skip to content"
+  },
+  "titles": {
+    "list": "My recipes",
+    "new": "New recipe",
+    "recipe": "Recipe",
+    "edit": "Edit — {{title}}",
+    "editLoading": "Edit recipe"
+  },
+  "common": {
+    "myRecipes": "My recipes",
+    "retry": "Retry",
+    "servings": {
+      "one": "{{number}} serving",
+      "other": "{{number}} servings"
+    }
+  },
+  "list": {
+    "title": "My recipes",
+    "new": "New recipe",
+    "loading": "Loading your recipes…",
+    "error": "Could not load your recipes. Check your connection.",
+    "empty": "No recipe yet.",
+    "addFirst": "Add my first recipe",
+    "deleted": "Recipe deleted"
+  },
+  "detail": {
+    "loading": "Loading the recipe…",
+    "error": "Could not open the recipe.",
+    "missing": "This recipe no longer exists",
+    "backToList": "Back to my recipes",
+    "ingredients": "Ingredients",
+    "steps": "Steps",
+    "edit": "Edit",
+    "deleteButton": "Delete",
+    "delete": {
+      "title": "Delete « {{title}} »?",
+      "text": "It will be deleted permanently.",
+      "cancel": "Cancel",
+      "confirm": "Delete",
+      "failure": "The recipe could not be deleted. Try again."
+    }
+  },
+  "form": {
+    "titleNew": "New recipe",
+    "titleEdit": "Edit recipe",
+    "title": "Title",
+    "servings": "Servings",
+    "ingredients": "Ingredients",
+    "ingredient": "Ingredient {{number}}",
+    "quantity": "Quantity",
+    "unit": "Unit",
+    "name": "Name",
+    "addIngredient": "Add an ingredient",
+    "removeIngredient": "Remove ingredient {{number}}",
+    "steps": "Steps",
+    "step": "Step {{number}}",
+    "addStep": "Add a step",
+    "removeStep": "Remove step {{number}}",
+    "remove": "Remove",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "reloadButton": "Reload the recipe",
+    "reload": {
+      "title": "Reload the recipe?",
+      "text": "Your input will be replaced by the saved version.",
+      "cancel": "Cancel",
+      "confirm": "Reload"
+    },
+    "exit": {
+      "title": "Leave without saving?",
+      "text": "Your changes will be lost.",
+      "stay": "Stay",
+      "leave": "Leave"
+    },
+    "atLeast": {
+      "ingredient": "an ingredient",
+      "step": "a step"
+    }
+  },
+  "errors": {
+    "required": "This field is required.",
+    "too_long": "{{max}} characters at most.",
+    "out_of_range": "Enter a number between {{min}} and {{max}}.",
+    "too_many_decimals": "{{max}} decimal digits at most.",
+    "format": "Enter a number, for example {{example}}.",
+    "list_empty": "Add at least {{quoi}}.",
+    "list_too_long": "{{max}} items at most.",
+    "conflict": "This recipe was changed elsewhere.",
+    "invalid_input": "Some fields need correcting.",
+    "unreadable_request": "Saving failed. Your input is kept. Try again.",
+    "internal_error": "Saving failed. Your input is kept. Try again.",
+    "stale_version": "This recipe was changed elsewhere. Your input is kept.",
+    "recipe_not_found": "This recipe was deleted in the meantime."
+  }
+}

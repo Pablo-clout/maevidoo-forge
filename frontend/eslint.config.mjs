@@ -3,13 +3,13 @@ import eslint from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 import angular from 'angular-eslint';
-import { maevidoo } from './eslint/regles-maevidoo.mjs';
+import { maevidoo } from './eslint/rules-maevidoo.mjs';
 
 /*
- * Maevidoo frontend — copied from the Forge angular pack template (2026-12-01, recettes/T02).
+ * Maevidoo frontend — copied from the Forge angular pack template (2026-12-01, recipes/T02).
  * Adapted: no component framework chosen (ui-wrapper wraps native elements; the door stays closed);
  * the wrappers' test harness has its own entry point `@app/ui-wrapper/testing` (specs only);
- * plus two local rules (eslint/regles-maevidoo.mjs): area borders read from ../areas.json, and no
+ * plus two local rules (eslint/rules-maevidoo.mjs): area borders read from ../areas.json, and no
  * literal text in templates (Transloco keys only).
  *
  * Architecture rules — template from the Forge angular pack
@@ -18,7 +18,7 @@ import { maevidoo } from './eslint/regles-maevidoo.mjs';
  * Needs: eslint, @eslint/js, typescript-eslint, angular-eslint.
  *
  * How this file is built: every rule below is a named "restriction" (import patterns + the message
- * that states the fix). Each ZONE of the workspace then lists the restrictions that apply to it.
+ * that states the fix). Each Zone of the workspace then lists the restrictions that apply to it.
  * Why not one config block per rule: in flat config a later block REPLACES the options of
  * `no-restricted-imports` instead of merging them, so each zone must carry its complete list.
  * Zones are therefore disjoint: a file belongs to exactly one (where two blocks match the same file,
@@ -421,14 +421,14 @@ export default defineConfig([
     name: 'maevidoo/zones',
     files: ['src/**/*.ts', 'libs/**/*.ts', 'e2e/**/*.ts'],
     plugins: { maevidoo },
-    rules: { 'maevidoo/frontieres-zones': 'error' },
+    rules: { 'maevidoo/borders-zones': 'error' },
   },
   {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     plugins: { maevidoo },
-    rules: { 'maevidoo/texte-en-dur': 'error' },
+    rules: { 'maevidoo/no-hardcoded-text': 'error' },
   },
   // Inline templates of specs are test fixtures, not screens.
-  { files: ['**/*.spec.ts/**/*.html'], rules: { 'maevidoo/texte-en-dur': 'off' } },
+  { files: ['**/*.spec.ts/**/*.html'], rules: { 'maevidoo/no-hardcoded-text': 'off' } },
 ]);

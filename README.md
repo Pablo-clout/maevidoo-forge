@@ -1,2 +1,3 @@
 # maevidoo-forge
-Livre de recette developer avec le framework agentic forge
+
+A developer recipe book, built with the forge agentic framework.

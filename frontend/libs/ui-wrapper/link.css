@@ -1,0 +1,83 @@
+:host {
+  display: inline-flex;
+}
+
+:host(.full-width) {
+  display: flex;
+  /* side by side while both fit; each on its own row when the text is large */
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  color: var(--colour-main);
+  font-size: var(--text-body);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.link--back {
+  white-space: nowrap;
+  font-weight: var(--graisse-forte);
+  text-decoration: none;
+  padding-right: var(--space-2);
+}
+
+.link--back::before {
+  /* decorative arrow, silent for screen readers (empty alternative text) */
+  content: '←' / '';
+}
+
+.link--back:hover {
+  text-decoration: underline;
+}
+
+.link--main,
+.link--secondary {
+  /* a label breaks between words only: at 200 % text, side-by-side buttons stack instead */
+  overflow-wrap: break-word;
+  hyphens: auto;
+  justify-content: center;
+  width: 100%;
+  min-width: var(--target);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-forte) solid var(--colour-main);
+  border-radius: var(--radius);
+  font-weight: var(--graisse-forte);
+  line-height: var(--line-height-title);
+  text-align: center;
+  text-decoration: none;
+}
+
+.link--main {
+  background: var(--colour-main);
+  color: var(--colour-on-main);
+}
+
+.link--main:hover {
+  background: var(--colour-main-hover);
+}
+
+.link--secondary {
+  background: var(--colour-surface);
+}
+
+.link--card {
+  /* a card is a block of text, not a button: its lines may wrap */
+  display: block;
+  width: 100%;
+  padding: var(--space-4);
+  border: var(--border) solid var(--colour-separator);
+  border-radius: var(--radius);
+  background: var(--colour-surface);
+  color: var(--colour-text);
+  text-decoration: none;
+}
+
+.link--card:hover {
+  border-color: var(--colour-main);
+}

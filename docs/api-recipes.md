@@ -1,0 +1,51 @@
+# Recipes API: HTTP contract
+
+> Contract between the Spring API (`backend/`) and the Angular app (`frontend/`). Written with the recipes feature plan (2026-12-01); it changes with the code, in a task that touches both sides.
+
+**HTTP contract of the recipes API.** The front end consumes it. No field is renamed or added without going through this document.
+
+Base path: `/api/recipes`, JSON in UTF-8, field names in English camelCase. Dates are ISO-8601 strings in UTC (`2026-12-01T09:38:47Z`), with an optional fraction of a second, truncated to the millisecond. No CORS: the front end goes through the dev proxy (`/api` → `http://localhost:8080`).
+
+- `quantity`: a plain JSON number, never in scientific notation nor with trailing zeros (`0.5`, not `5E-1` or `0.500`). The front end sends a number rounded to 3 decimals.
+- `servings`, `version`: strict JSON integers, no conversion (`2.5` and `"4"` → 400).
+- Lengths are counted in UTF-16 code units (`String.length()` in Java, `.length` in JS), after stripping the spaces around.
+- Unknown fields in a request (`id`, `createdAt`, `version` in a POST…) are ignored, never a 400.
+- `Location` is relative (`/api/recipes/42`). The front end opens the created recipe by the `id` in the body; it does not read `Location`.
+- A non-numeric id in the path → 404, like an unknown id.
+- Errors: `type` is `about:blank`. The front end relies only on `status` (the dev proxy may answer 502/504 with plain text).
+- `errors[].field`: `title`, `servings`, `version`, `ingredients`, `steps` (list empty or too long), `ingredients[i].name|quantity|unit`, `steps[i].text`. `i` is the index in the array **sent**.
+
+```ts
+// Responses
+type RecipeSummary = { id: number; title: string; servings: number; editedAt: string };
+type Ingredient    = { quantity: number | null; unit: string | null; name: string };
+type Step          = { text: string };
+type Recipe = {
+  id: number; title: string; servings: number;
+  ingredients: Ingredient[];   // in the order sent
+  steps: Step[];               // in the order sent
+  version: number;             // optimistic lock, 0 at creation
+  createdAt: string; editedAt: string;
+};
+// Request bodies
+type RecipeInput = { title: string; servings: number; ingredients: Ingredient[]; steps: Step[] };
+type RecipeEdit  = RecipeInput & { version: number };
+// ErrorBody (RFC 9457, Content-Type application/problem+json)
+type ErrorBody = { type: string; title: string; status: number; detail?: string;
+                code: string;   // recipe_not_found (404), stale_version (409), invalid_input (400), unreadable_request (400), internal_error (500)
+                errors?: { field: string; code: string; message: string }[] };   // 400 only; field = "title", "servings", "ingredients[2].name", "steps[0].text"
+```
+
+| Method | Path | Body | Success | Failures |
+|--------|------|------|---------|----------|
+| GET | `/api/recipes` | none | 200 `RecipeSummary[]` (sorted by title, case and accents ignored) | none |
+| GET | `/api/recipes/{id}` | none | 200 `Recipe` | 404 `ErrorBody` |
+| POST | `/api/recipes` | `RecipeInput` | 201 `Recipe`, `Location` | 400 `ErrorBody` |
+| PUT | `/api/recipes/{id}` | `RecipeEdit` | 200 `Recipe` | 400, 404, 409 `ErrorBody` |
+| DELETE | `/api/recipes/{id}` | none | 204 | 404 `ErrorBody` |
+
+**Limits** (the same on both sides): title 1..120 characters; servings integer 1..100; 1..100 ingredients; name 1..120; quantity > 0, ≤ 1 000 000, at most 3 decimals, or null; unit 0..20 (empty → null); 1..100 steps; step text 1..2 000.
+
+Each field error carries a stable `code`: `required`, `too_long`, `out_of_range`, `too_many_decimals`, `list_empty`, `list_too_long`, `format`, `conflict`. `message`, `title` and `detail` come from `messages.properties` (English, readable by the person: "The title is required."); no human-readable text is hardcoded in the Java code. The front end shows its own texts, chosen from `code` (of the error and of each field), and never shows `message`, `title` or `detail`: those serve the logs and other clients.
+
+**Java packages:** the application class is `app.maevidoo.MaevidooApplication`; every other class is in `app.maevidoo.common` (shared: error format, clock, configuration) or `app.maevidoo.recipes` (zone). `ZoneBordersTest` lives in `backend/src/test/java/app/maevidoo/`. No other package. Migrations: `backend/src/main/resources/db/migration/V<n>__<zone>_<what>.sql`.

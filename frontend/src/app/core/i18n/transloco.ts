@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { EnvironmentProviders, Injectable, inject, isDevMode } from '@angular/core';
 import { Translation, TranslocoLoader, provideTransloco } from '@jsverse/transloco';
 
-/** Loads public/i18n/<lang>.json — the only place the app's texts are written. */
+/** Loads public/i18n/<lang>.json, the only place the app's texts are written. */
 @Injectable({ providedIn: 'root' })
 export class ChargeurTraductions implements TranslocoLoader {
   private readonly http = inject(HttpClient);
@@ -16,9 +16,9 @@ export class ChargeurTraductions implements TranslocoLoader {
 export function provideTraductions(): EnvironmentProviders[] {
   return provideTransloco({
     config: {
-      availableLangs: ['fr'],
-      defaultLang: 'fr',
-      fallbackLang: 'fr',
+      availableLangs: ['en'],
+      defaultLang: 'en',
+      fallbackLang: 'en',
       reRenderOnLangChange: false,
       prodMode: !isDevMode(),
       missingHandler: { logMissingKey: true },

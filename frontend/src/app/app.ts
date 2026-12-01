@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { UiMessage } from '@app/ui-wrapper';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { Annonceur } from './core/annonces/annonceur';
-import { FocusArrivee } from './core/navigation/focus-arrivee';
+import { Announcer } from './core/announcements/announcer';
+import { FocusArrival } from './core/navigation/focus-arrival';
 
 /** App shell: the main region, the app-wide confirmation (announced), the router outlet. */
 @Component({
@@ -14,9 +14,9 @@ import { FocusArrivee } from './core/navigation/focus-arrivee';
   styleUrl: './app.css',
 })
 export class App {
-  protected readonly annonceur = inject(Annonceur);
+  protected readonly announcer = inject(Announcer);
 
   constructor() {
-    inject(FocusArrivee).demarrer();
+    inject(FocusArrival).start();
   }
 }

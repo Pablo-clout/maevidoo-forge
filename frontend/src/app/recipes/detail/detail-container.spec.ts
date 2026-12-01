@@ -1,0 +1,136 @@
+import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
+import { appError } from '@app/shared-state/core';
+import { button, dialog, dialogOpen, link, textsMessages } from '@app/ui-wrapper/testing';
+import { Announcer } from '../../core/announcements/announcer';
+import { text } from '../../core/i18n/transloco-test';
+import { open, recipe } from '../screens.testing';
+import { DetailContainer } from './detail-container';
+
+describe('Recipe detail', () => {
+  const loaded = { statusRecipe: 'success' as const, recipe: recipe() };
+
+  it('opens the recipe of the address and shows it', async () => {
+    const { facade, root } = await open('/recipes/7', DetailContainer, loaded);
+    expect(facade.appelsDe('select')).toEqual([[7]]);
+    expect(root.querySelector('h1')?.textContent).toContain('Crêpes');
+    expect(root.textContent).toContain('4 servings');
+    expect([...root.querySelectorAll('ul li')].map((li) => li.textContent?.trim())).toEqual(['200 g farine', '0,5 citron', 'sel']);
+    const steps = [...root.querySelectorAll('ol li')].map((li) => li.textContent?.trim());
+    expect(steps).toEqual(['Mélanger.\nLet it rest.', 'Cuire.']);
+    expect(link(root, text('detail.edit')).href()).toBe('/recipes/7/edit');
+    expect(link(root, text('common.myRecipes')).href()).toBe('/recipes');
+    expect(button(root, text('detail.deleteButton'))).toBeTruthy();
+    expect(TestBed.inject(Title).getTitle()).toBe('Crêpes');
+  });
+
+  it('404, or an id that is not a number: "Cette recipe n\'existe plus" and a link to the list', async () => {
+    const { facade, root } = await open('/recipes/abc', DetailContainer, {
+      statusRecipe: 'error',
+      errorRecipe: appError(404, 'recipe_not_found'),
+    });
+    expect(facade.appelsDe('select')).toEqual([[Number.NaN]]);
+    expect(root.querySelector('h1')?.textContent).toContain(text('detail.missing'));
+    expect(link(root, text('detail.backToList')).href()).toBe('/recipes');
+  });
+
+  it('unreachable or 500: "Could not open the recipe." and "Retry"', async () => {
+    const { facade, root } = await open('/recipes/7', DetailContainer, { statusRecipe: 'error', errorRecipe: appError(500) });
+    expect(root.querySelector('h1')?.textContent).toContain(text('detail.error'));
+    button(root, text('common.retry')).press();
+    expect(facade.appelsDe('select')).toEqual([[7], [7]]);
+  });
+
+  it('delete: asks first, focus on "Cancel"; cancelling changes nothing and gives the focus back', async () => {
+    const { facade, root, stable } = await open('/recipes/7', DetailContainer, loaded);
+    const deleting = button(root, text('detail.deleteButton'));
+    deleting.element.focus();
+    deleting.press();
+    await stable();
+    const d = dialog(root);
+    expect(d.isOpen()).toBe(true);
+    expect(d.title()).toBe('Delete « Crêpes »?');
+    expect(d.text()).toBe(text('detail.delete.text'));
+    expect(d.button(text('detail.delete.cancel')).hasFocus()).toBe(true);
+    d.button(text('detail.delete.cancel')).press();
+    await stable();
+    expect(dialogOpen(root)).toBeNull();
+    expect(deleting.hasFocus()).toBe(true);
+    expect(facade.appelsDe('remove')).toEqual([]);
+  });
+
+  it('delete: Escape closes without acting', async () => {
+    const { facade, root, stable } = await open('/recipes/7', DetailContainer, loaded);
+    button(root, text('detail.deleteButton')).press();
+    await stable();
+    dialog(root).echap();
+    await stable();
+    expect(dialogOpen(root)).toBeNull();
+    expect(facade.appelsDe('remove')).toEqual([]);
+  });
+
+  it('delete confirmed: removes, back to the list, "Recipe deleted" announced', async () => {
+    const { facade, root, router, stable } = await open('/recipes/7', DetailContainer, loaded);
+    const announcement = vi.spyOn(TestBed.inject(Announcer), 'announce');
+    button(root, text('detail.deleteButton')).press();
+    await stable();
+    dialog(root).button(text('detail.delete.confirm')).press();
+    await vi.waitFor(() => expect(router.url).toBe('/recipes'));
+    expect(facade.appelsDe('remove')).toEqual([[7]]);
+    expect(announcement).toHaveBeenCalledWith('list.deleted');
+  });
+
+  it('delete: a double press sends one request', async () => {
+    const { facade, root, stable } = await open('/recipes/7', DetailContainer, loaded);
+    let end!: (ok: boolean) => void;
+    facade.responseRemove = () => {
+      facade.statusDelete.set('loading');
+      return new Promise((ok) => (end = ok));
+    };
+    button(root, text('detail.deleteButton')).press();
+    await stable();
+    const confirm = dialog(root).button(text('detail.delete.confirm'));
+    confirm.press();
+    await stable();
+    confirm.press();
+    expect(facade.appelsDe('remove')).toHaveLength(1);
+    expect(confirm.isBusy()).toBe(true);
+    end(true);
+  });
+
+  it('delete failed: the dialog closes, the card stays, the message says so', async () => {
+    const { facade, root, router, stable } = await open('/recipes/7', DetailContainer, loaded);
+    facade.responseRemove = async () => {
+      facade.statusDelete.set('error');
+      facade.errorDelete.set(appError(500, 'internal_error'));
+      return false;
+    };
+    const deleting = button(root, text('detail.deleteButton'));
+    deleting.press();
+    await stable();
+    dialog(root).button(text('detail.delete.confirm')).press();
+    await vi.waitFor(() => expect(dialogOpen(root)).toBeNull());
+    await stable();
+    expect(router.url).toBe('/recipes/7');
+    expect(textsMessages(root)).toContain(text('detail.delete.failure'));
+    expect(root.querySelector('h1')?.textContent).toContain('Crêpes');
+    expect(deleting.hasFocus()).toBe(true);
+  });
+
+  it('a removal finishing after the person left neither navigates nor announces', async () => {
+    const { facade, root, router, stable } = await open('/recipes/7', DetailContainer, loaded);
+    const announcement = vi.spyOn(TestBed.inject(Announcer), 'announce');
+    let end!: (ok: boolean) => void;
+    facade.responseRemove = () => new Promise((ok) => (end = ok));
+    button(root, text('detail.deleteButton')).press();
+    await stable();
+    dialog(root).button(text('detail.delete.confirm')).press();
+    expect(await router.navigateByUrl('/elsewhere')).toBe(true);
+    const navigation = vi.spyOn(router, 'navigate');
+    end(true);
+    await stable();
+    expect(router.url).toBe('/elsewhere');
+    expect(navigation).not.toHaveBeenCalled();
+    expect(announcement).not.toHaveBeenCalled();
+  });
+});

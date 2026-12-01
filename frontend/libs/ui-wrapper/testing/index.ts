@@ -2,199 +2,199 @@
 // functions and never query a wrapper's inner DOM, so changing the wrappers' markup (or adopting a
 // component framework) touches this file only. Specs only.
 
-const texte = (e: Element | null | undefined): string => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const text = (e: Element | null | undefined): string => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-/** A text field (`ui-champ-texte`). */
-export interface HarnaisChamp {
-  readonly libelle: string;
+/** A text field (`ui-field-text`). */
+export interface FieldHarness {
+  readonly label: string;
   /** The native control, to compare with `document.activeElement`. */
-  readonly controle: HTMLInputElement | HTMLTextAreaElement;
-  saisir(valeur: string): void;
-  valeur(): string;
+  readonly control: HTMLInputElement | HTMLTextAreaElement;
+  type(value: string): void;
+  value(): string;
   /** The message under the field, or null. */
-  erreur(): string | null;
-  estInvalide(): boolean;
+  error(): string | null;
+  isInvalid(): boolean;
   /** Whether the error is tied to the control (`aria-describedby` points at it). */
-  erreurLiee(): boolean;
-  aLeFocus(): boolean;
-  modeSaisie(): string | null;
-  estMultiligne(): boolean;
+  linkedError(): boolean;
+  hasFocus(): boolean;
+  inputMode(): string | null;
+  isMultiline(): boolean;
   /** Presses a key in the field (keydown, then keyup). */
-  touche(cle: string): void;
+  key(key: string): void;
 }
 
-function harnaisChamp(hote: Element): HarnaisChamp {
-  const controle = hote.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
-  if (!controle) throw new Error('ui-champ-texte sans contrôle');
-  const elementErreur = () => {
-    const id = controle.getAttribute('aria-describedby');
-    return id ? hote.querySelector(`[id="${id}"]`) : null;
+function fieldHarness(host: Element): FieldHarness {
+  const control = host.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
+  if (!control) throw new Error('ui-field-text without a control');
+  const elementError = () => {
+    const id = control.getAttribute('aria-describedby');
+    return id ? host.querySelector(`[id="${id}"]`) : null;
   };
   return {
-    libelle: texte(hote.querySelector('label')),
-    controle,
-    saisir(valeur) {
-      controle.value = valeur;
-      controle.dispatchEvent(new Event('input', { bubbles: true }));
+    label: text(host.querySelector('label')),
+    control,
+    type(value) {
+      control.value = value;
+      control.dispatchEvent(new Event('input', { bubbles: true }));
     },
-    valeur: () => controle.value,
-    erreur: () => (hote.querySelector('.erreur') ? texte(hote.querySelector('.erreur')) : null),
-    estInvalide: () => controle.getAttribute('aria-invalid') === 'true',
-    erreurLiee: () => !!elementErreur() && texte(elementErreur()) !== '',
-    aLeFocus: () => controle.ownerDocument.activeElement === controle,
-    modeSaisie: () => controle.getAttribute('inputmode'),
-    estMultiligne: () => controle instanceof HTMLTextAreaElement,
-    touche(cle) {
-      controle.dispatchEvent(new KeyboardEvent('keydown', { key: cle, bubbles: true, cancelable: true }));
-      controle.dispatchEvent(new KeyboardEvent('keyup', { key: cle, bubbles: true }));
+    value: () => control.value,
+    error: () => (host.querySelector('.error') ? text(host.querySelector('.error')) : null),
+    isInvalid: () => control.getAttribute('aria-invalid') === 'true',
+    linkedError: () => !!elementError() && text(elementError()) !== '',
+    hasFocus: () => control.ownerDocument.activeElement === control,
+    inputMode: () => control.getAttribute('inputmode'),
+    isMultiline: () => control instanceof HTMLTextAreaElement,
+    key(key) {
+      control.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true }));
+      control.dispatchEvent(new KeyboardEvent('keyup', { key: key, bubbles: true }));
     },
   };
 }
 
-/** Every text field under `racine`, in page order; only those labelled `libelle` when given. */
-export function champs(racine: Element, libelle?: string): HarnaisChamp[] {
-  return [...racine.querySelectorAll('ui-champ-texte')]
-    .map(harnaisChamp)
-    .filter((c) => libelle === undefined || c.libelle === libelle);
+/** Every text field under `root`, in page order; only those labelled `label` when given. */
+export function fields(root: Element, label?: string): FieldHarness[] {
+  return [...root.querySelectorAll('ui-field-text')]
+    .map(fieldHarness)
+    .filter((c) => label === undefined || c.label === label);
 }
 
-/** The text field labelled `libelle` (the `rang`-th one when several share the label). */
-export function champ(racine: Element, libelle: string, rang = 0): HarnaisChamp {
-  const trouve = champs(racine, libelle)[rang];
-  if (!trouve) throw new Error(`Aucun champ « ${libelle} » (rang ${rang})`);
-  return trouve;
+/** The text field labelled `label` (the `rank`-th one when several share the label). */
+export function field(root: Element, label: string, rank = 0): FieldHarness {
+  const found = fields(root, label)[rank];
+  if (!found) throw new Error(`No field « ${label} » (rank ${rank})`);
+  return found;
 }
 
-/** A button (`ui-bouton`). */
-export interface HarnaisBouton {
+/** A button (`ui-button`). */
+export interface ButtonHarness {
   /** Accessible name: `aria-label`, else the visible text. */
-  readonly nom: string;
+  readonly name: string;
   readonly element: HTMLButtonElement;
-  appuyer(): void;
-  texte(): string;
-  estDesactive(): boolean;
-  estOccupe(): boolean;
-  aLeFocus(): boolean;
+  press(): void;
+  text(): string;
+  estDisabled(): boolean;
+  isBusy(): boolean;
+  hasFocus(): boolean;
 }
 
-function harnaisBouton(hote: Element): HarnaisBouton {
-  const element = hote.querySelector('button');
-  if (!element) throw new Error('ui-bouton sans bouton');
+function buttonHarness(host: Element): ButtonHarness {
+  const element = host.querySelector('button');
+  if (!element) throw new Error('ui-button without a button');
   return {
-    nom: element.getAttribute('aria-label') ?? texte(element),
+    name: element.getAttribute('aria-label') ?? text(element),
     element,
-    appuyer: () => element.click(),
-    texte: () => texte(element),
-    estDesactive: () => element.getAttribute('aria-disabled') === 'true',
-    estOccupe: () => element.getAttribute('aria-busy') === 'true',
-    aLeFocus: () => element.ownerDocument.activeElement === element,
+    press: () => element.click(),
+    text: () => text(element),
+    estDisabled: () => element.getAttribute('aria-disabled') === 'true',
+    isBusy: () => element.getAttribute('aria-busy') === 'true',
+    hasFocus: () => element.ownerDocument.activeElement === element,
   };
 }
 
-/** Every button under `racine` (dialogs included), in page order. */
-export function boutons(racine: Element): HarnaisBouton[] {
-  return [...racine.querySelectorAll('ui-bouton')].map(harnaisBouton);
+/** Every button under `root` (dialogs included), in page order. */
+export function buttons(root: Element): ButtonHarness[] {
+  return [...root.querySelectorAll('ui-button')].map(buttonHarness);
 }
 
-/** The button whose accessible name is `nom`, outside open or closed dialogs unless `racine` is one. */
-export function bouton(racine: Element, nom: string): HarnaisBouton {
-  const trouve = [...racine.querySelectorAll('ui-bouton')]
-    .filter((b) => racine.tagName === 'DIALOG' || !b.closest('dialog'))
-    .map(harnaisBouton)
-    .find((b) => b.nom === nom);
-  if (!trouve) throw new Error(`Aucun bouton « ${nom} »`);
-  return trouve;
+/** The button whose accessible name is `name`, outside open or closed dialogs unless `root` is one. */
+export function button(root: Element, name: string): ButtonHarness {
+  const found = [...root.querySelectorAll('ui-button')]
+    .filter((b) => root.tagName === 'DIALOG' || !b.closest('dialog'))
+    .map(buttonHarness)
+    .find((b) => b.name === name);
+  if (!found) throw new Error(`No button « ${name} »`);
+  return found;
 }
 
-/** Whether a button named `nom` is shown (outside dialogs). */
-export function aBouton(racine: Element, nom: string): boolean {
+/** Whether a button named `name` is shown (outside dialogs). */
+export function aButton(root: Element, name: string): boolean {
   try {
-    bouton(racine, nom);
+    button(root, name);
     return true;
   } catch {
     return false;
   }
 }
 
-/** A link (`ui-lien`). */
-export interface HarnaisLien {
-  readonly nom: string;
+/** A link (`ui-link`). */
+export interface HarnaisLink {
+  readonly name: string;
   readonly element: HTMLAnchorElement;
   href(): string | null;
   cliquer(): void;
-  aLeFocus(): boolean;
+  hasFocus(): boolean;
 }
 
-/** The link whose visible text is `nom`. */
-export function lien(racine: Element, nom: string): HarnaisLien {
-  const element = [...racine.querySelectorAll<HTMLAnchorElement>('ui-lien a')].find((a) => texte(a) === nom);
-  if (!element) throw new Error(`Aucun lien « ${nom} »`);
+/** The link whose visible text is `name`. */
+export function link(root: Element, name: string): HarnaisLink {
+  const element = [...root.querySelectorAll<HTMLAnchorElement>('ui-link a')].find((a) => text(a) === name);
+  if (!element) throw new Error(`No link « ${name} »`);
   return {
-    nom,
+    name,
     element,
     href: () => element.getAttribute('href'),
     cliquer: () => element.click(),
-    aLeFocus: () => element.ownerDocument.activeElement === element,
+    hasFocus: () => element.ownerDocument.activeElement === element,
   };
 }
 
-/** The confirmation dialog (`ui-dialogue-confirmation`) under `racine`. */
-export interface HarnaisDialogue {
-  estOuvert(): boolean;
-  titre(): string;
-  texte(): string;
-  bouton(nom: string): HarnaisBouton;
+/** The confirmation dialog (`ui-dialog-confirmation`) under `root`. */
+export interface DialogHarness {
+  isOpen(): boolean;
+  title(): string;
+  text(): string;
+  button(name: string): ButtonHarness;
   /** Presses Escape (the dialog's `cancel` event). */
   echap(): void;
 }
 
-export function dialogue(racine: Element, rang = 0): HarnaisDialogue {
-  const element = racine.querySelectorAll('ui-dialogue-confirmation dialog')[rang] as HTMLDialogElement | undefined;
-  if (!element) throw new Error('Aucun dialogue');
+export function dialog(root: Element, rank = 0): DialogHarness {
+  const element = root.querySelectorAll('ui-dialog-confirmation dialog')[rank] as HTMLDialogElement | undefined;
+  if (!element) throw new Error('No dialog');
   return {
-    estOuvert: () => element.hasAttribute('open'),
-    titre: () => texte(element.querySelector('h2')),
-    texte: () => texte(element.querySelector('p')),
-    bouton: (nom) => bouton(element, nom),
+    isOpen: () => element.hasAttribute('open'),
+    title: () => text(element.querySelector('h2')),
+    text: () => text(element.querySelector('p')),
+    button: (name) => button(element, name),
     echap: () => element.dispatchEvent(new Event('cancel', { cancelable: true })),
   };
 }
 
 /** The open confirmation dialog, or null. */
-export function dialogueOuvert(racine: Element): HarnaisDialogue | null {
-  const tous = racine.querySelectorAll('ui-dialogue-confirmation dialog');
-  for (let i = 0; i < tous.length; i++) {
-    if (tous[i].hasAttribute('open')) return dialogue(racine, i);
+export function dialogOpen(root: Element): DialogHarness | null {
+  const all = root.querySelectorAll('ui-dialog-confirmation dialog');
+  for (let i = 0; i < all.length; i++) {
+    if (all[i].hasAttribute('open')) return dialog(root, i);
   }
   return null;
 }
 
 /** A feedback message (`ui-message`). */
 export interface HarnaisMessage {
-  texte(): string;
+  text(): string;
   /** `alert`, `status` or null. */
   role(): string | null;
-  variante(): string;
+  variant(): string;
 }
 
-/** Every feedback message under `racine`, in page order. */
-export function messages(racine: Element): HarnaisMessage[] {
-  return [...racine.querySelectorAll('ui-message')].map((hote) => {
-    const boite = hote.firstElementChild as HTMLElement;
+/** Every feedback message under `root`, in page order. */
+export function messages(root: Element): HarnaisMessage[] {
+  return [...root.querySelectorAll('ui-message')].map((host) => {
+    const box = host.firstElementChild as HTMLElement;
     return {
-      texte: () => texte(boite.querySelector('.contenu')),
-      role: () => boite.getAttribute('role'),
-      variante: () => (boite.className.match(/message--(\w+)/)?.[1] ?? ''),
+      text: () => text(box.querySelector('.content')),
+      role: () => box.getAttribute('role'),
+      variant: () => (box.className.match(/message--(\w+)/)?.[1] ?? ''),
     };
   });
 }
 
-/** The texts of every feedback message under `racine`. */
-export function textesMessages(racine: Element): string[] {
-  return messages(racine).map((m) => m.texte());
+/** The texts of every feedback message under `root`. */
+export function textsMessages(root: Element): string[] {
+  return messages(root).map((m) => m.text());
 }
 
 /** Whether a loading indicator is visible (it shows only after its delay). */
-export function chargementVisible(racine: Element): boolean {
-  return [...racine.querySelectorAll('ui-chargement')].some((c) => texte(c) !== '');
+export function loadingVisible(root: Element): boolean {
+  return [...root.querySelectorAll('ui-loading')].some((c) => text(c) !== '');
 }

@@ -6,17 +6,17 @@
   display: flex;
   /* large text: the text goes under the icon rather than one word per line beside it */
   flex-wrap: wrap;
-  gap: var(--espace-3);
+  gap: var(--space-3);
   align-items: flex-start;
-  padding: var(--espace-3) var(--espace-4);
-  border-radius: var(--rayon);
-  border-left: 4px solid var(--couleur-principale);
-  background: var(--couleur-info-fond);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  border-left: 4px solid var(--colour-main);
+  background: var(--colour-info-background);
 }
 
-.message--erreur {
-  border-left-color: var(--couleur-danger);
-  background: var(--couleur-danger-fond);
+.message--error {
+  border-left-color: var(--colour-danger);
+  background: var(--colour-danger-background);
 }
 
 .icone {
@@ -28,23 +28,23 @@
   height: 1.5em;
   margin-top: 0;
   border-radius: 50%;
-  background: var(--couleur-principale);
-  color: var(--couleur-surface);
+  background: var(--colour-main);
+  color: var(--colour-surface);
   font-weight: var(--graisse-forte);
-  font-size: var(--texte-petit);
+  font-size: var(--text-small);
 }
 
-.message--erreur .icone {
-  background: var(--couleur-danger);
+.message--error .icone {
+  background: var(--colour-danger);
 }
 
-.contenu {
+.content {
   flex: 1 1 12rem;
   overflow-wrap: break-word;
   hyphens: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--espace-3);
+  gap: var(--space-3);
   align-items: flex-start;
   min-width: 0;
 }

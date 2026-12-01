@@ -1,0 +1,79 @@
+import { ChangeDetectionStrategy, Component, computed, input, output, viewChild } from '@angular/core';
+import { UiBarActions, UiButton, UiDialogConfirmation, UiLink, UiMessage } from '@app/ui-wrapper';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { HeaderScreen } from '../header/header-screen';
+import { Recipe, formaterIngredient } from '../state/recipes';
+
+/** A recipe's card (presentational): ingredients, numbered steps, "Edit" and "Delete". */
+@Component({
+  selector: 'app-detail-view',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [HeaderScreen, UiBarActions, UiButton, UiDialogConfirmation, UiLink, UiMessage, TranslocoPipe],
+  template: `
+    <app-header-screen [title]="recipe().title">
+      <p class="servings">
+        {{ (recipe().servings < 2 ? 'common.servings.one' : 'common.servings.other') | transloco: { number: recipe().servings } }}
+      </p>
+    </app-header-screen>
+    <div class="content">
+      <section class="section" aria-labelledby="detail-ingredients">
+        <h2 id="detail-ingredients">{{ 'detail.ingredients' | transloco }}</h2>
+        <ul class="ingredients">
+          @for (line of ingredients(); track $index) {
+            <li>{{ line }}</li>
+          }
+        </ul>
+      </section>
+      <section class="section" aria-labelledby="detail-steps">
+        <h2 id="detail-steps">{{ 'detail.steps' | transloco }}</h2>
+        <ol class="steps">
+          @for (step of recipe().steps; track $index) {
+            <li class="step">{{ step.text }}</li>
+          }
+        </ol>
+      </section>
+    </div>
+    <ui-bar-actions>
+      @if (failureDelete()) {
+        <ui-message bar-message variant="error" announcement="alert">
+          <p>{{ 'detail.delete.failure' | transloco }}</p>
+        </ui-message>
+      }
+      <ui-button #delete [fullWidth]="true" variant="danger" (press)="requestDelete.emit()">{{
+        'detail.deleteButton' | transloco
+      }}</ui-button>
+      <ui-link [to]="['/recipes', recipe().id, 'edit']" variant="main" [fullWidth]="true">{{
+        'detail.edit' | transloco
+      }}</ui-link>
+    </ui-bar-actions>
+    <ui-dialog-confirmation
+      [open]="confirmation()"
+      [title]="'detail.delete.title' | transloco: { title: recipe().title }"
+      [text]="'detail.delete.text' | transloco"
+      [labelCancel]="'detail.delete.cancel' | transloco"
+      [labelConfirm]="'detail.delete.confirm' | transloco"
+      variant="danger"
+      [busy]="deleteInProgress()"
+      (dismiss)="cancelDelete.emit()"
+      (confirm)="confirmDelete.emit()"
+    />
+  `,
+  styleUrl: '../screen.css',
+})
+export class DetailView {
+  readonly recipe = input.required<Recipe>();
+  readonly confirmation = input(false);
+  readonly deleteInProgress = input(false);
+  readonly failureDelete = input(false);
+  readonly requestDelete = output<void>();
+  readonly cancelDelete = output<void>();
+  readonly confirmDelete = output<void>();
+
+  protected readonly ingredients = computed(() => this.recipe().ingredients.map(formaterIngredient));
+  private readonly buttonDelete = viewChild.required<UiButton>('delete');
+
+  /** Puts the focus back on "Delete". */
+  focusDelete(): void {
+    this.buttonDelete().focus();
+  }
+}
