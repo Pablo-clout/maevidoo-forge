@@ -1,0 +1,3 @@
+/* Global entry: the tokens and base styles of libs/styles. */
+@import '../libs/styles/tokens.css';
+@import '../libs/styles/base.css';

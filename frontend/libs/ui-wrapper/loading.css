@@ -1,0 +1,29 @@
+.loading {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--target);
+  color: var(--colour-text-doux);
+}
+
+.round {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 3px solid var(--colour-separator);
+  border-top-color: var(--colour-main);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .round {
+    animation: none;
+  }
+}

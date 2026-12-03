@@ -1,0 +1,131 @@
+<form class="form" novalidate (submit)="$event.preventDefault()">
+  <div class="group">
+    <ui-field-text
+      #fieldTitle
+      [label]="'form.title' | transloco"
+      [(value)]="title"
+      [error]="textError('title')"
+      [attr.data-error]="textError('title') ? 'true' : null"
+    />
+    <ui-field-text
+      class="servings"
+      [label]="'form.servings' | transloco"
+      inputMode="numeric"
+      [(value)]="servings"
+      [error]="textError('servings')"
+      [attr.data-error]="textError('servings') ? 'true' : null"
+    />
+  </div>
+
+  <section class="section" aria-labelledby="form-ingredients">
+    <h2 id="form-ingredients">{{ 'form.ingredients' | transloco }}</h2>
+    @for (line of ingredients(); track line.key; let i = $index) {
+      <fieldset class="line" [attr.data-line]="'i' + line.key">
+        <legend class="line__title">{{ 'form.ingredient' | transloco: { number: i + 1 } }}</legend>
+        <div class="line__measure">
+          <ui-field-text
+            [compact]="true"
+            [label]="'form.quantity' | transloco"
+            inputMode="decimal"
+            [(value)]="line.quantity"
+            [error]="textError('i' + line.key + '.quantity')"
+            [attr.data-error]="textError('i' + line.key + '.quantity') ? 'true' : null"
+          />
+          <ui-field-text
+            [compact]="true"
+            [label]="'form.unit' | transloco"
+            [(value)]="line.unit"
+            [error]="textError('i' + line.key + '.unit')"
+            [attr.data-error]="textError('i' + line.key + '.unit') ? 'true' : null"
+          />
+        </div>
+        <ui-field-text
+          [label]="'form.name' | transloco"
+          [(value)]="line.name"
+          [error]="textError('i' + line.key + '.name')"
+          [attr.data-error]="textError('i' + line.key + '.name') ? 'true' : null"
+        />
+        <div class="line__remove">
+          <ui-button
+            variant="subtle"
+            [accessibleName]="'form.removeIngredient' | transloco: { number: i + 1 }"
+            (press)="removeIngredient(i)"
+            >{{ 'form.remove' | transloco }}</ui-button
+          >
+        </div>
+      </fieldset>
+    }
+    @if (textError('ingredients'); as text) {
+      <p class="error-list" tabindex="-1" role="alert" data-error="true">{{ text }}</p>
+    }
+    <ui-button #addIngredientButton (press)="addIngredient()">{{
+      'form.addIngredient' | transloco
+    }}</ui-button>
+  </section>
+
+  <section class="section" aria-labelledby="form-steps">
+    <h2 id="form-steps">{{ 'form.steps' | transloco }}</h2>
+    <ol class="steps">
+      @for (line of steps(); track line.key; let i = $index) {
+        <li class="line" [attr.data-line]="'e' + line.key">
+          <ui-field-text
+            [label]="'form.step' | transloco: { number: i + 1 }"
+            [multiline]="true"
+            [lines]="3"
+            [(value)]="line.text"
+            [error]="textError('e' + line.key + '.text')"
+            [attr.data-error]="textError('e' + line.key + '.text') ? 'true' : null"
+          />
+          <div class="line__remove">
+            <ui-button
+              variant="subtle"
+              [accessibleName]="'form.removeStep' | transloco: { number: i + 1 }"
+              (press)="removeStep(i)"
+              >{{ 'form.remove' | transloco }}</ui-button
+            >
+          </div>
+        </li>
+      }
+    </ol>
+    @if (textError('steps'); as text) {
+      <p class="error-list" tabindex="-1" role="alert" data-error="true">{{ text }}</p>
+    }
+    <ui-button #addStepButton (press)="addStep()">{{ 'form.addStep' | transloco }}</ui-button>
+  </section>
+</form>
+
+<ui-bar-actions>
+  @if (message(); as m) {
+    <ui-message bar-message variant="error" announcement="alert">
+      <p>{{ m.key | transloco: m.params }}</p>
+      @if (reloadPossible()) {
+        <ui-button (press)="dialogReload.set(true)">{{ 'form.reloadButton' | transloco }}</ui-button>
+      }
+    </ui-message>
+  }
+  <ui-button [fullWidth]="true" (press)="abandon.emit()">{{ 'form.cancel' | transloco }}</ui-button>
+  <ui-button [fullWidth]="true" variant="main" [busy]="sendInProgress()" (press)="submit()">{{
+    (sendInProgress() ? 'form.saving' : 'form.save') | transloco
+  }}</ui-button>
+</ui-bar-actions>
+
+<ui-dialog-confirmation
+  [open]="dialogExit()"
+  [title]="'form.exit.title' | transloco"
+  [text]="'form.exit.text' | transloco"
+  [labelCancel]="'form.exit.stay' | transloco"
+  [labelConfirm]="'form.exit.leave' | transloco"
+  variant="danger"
+  (dismiss)="answerExit(false)"
+  (confirm)="answerExit(true)"
+/>
+
+<ui-dialog-confirmation
+  [open]="dialogReload()"
+  [title]="'form.reload.title' | transloco"
+  [text]="'form.reload.text' | transloco"
+  [labelCancel]="'form.reload.cancel' | transloco"
+  [labelConfirm]="'form.reload.confirm' | transloco"
+  (dismiss)="dialogReload.set(false)"
+  (confirm)="confirmReload()"
+/>

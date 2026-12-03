@@ -1,0 +1,9 @@
+// @app/ui-wrapper — the project's UI vocabulary over native elements (no component framework yet).
+// Feature templates use these for every control that has one.
+export { UiBarActions } from './action-bar';
+export { UiButton, type ButtonVariant } from './button';
+export { UiFieldText, type ModeInput } from './text-field';
+export { UiLoading } from './loading';
+export { UiDialogConfirmation } from './confirm-dialog';
+export { UiLink, type LinkVariant } from './link';
+export { UiMessage, type MessageVariant } from './message';

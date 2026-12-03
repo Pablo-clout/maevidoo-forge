@@ -1,0 +1,69 @@
+package app.maevidoo.recipes.service;
+
+import app.maevidoo.recipes.api.Recipe;
+import app.maevidoo.recipes.api.RecipeEdit;
+import app.maevidoo.recipes.api.RecipeInput;
+import app.maevidoo.recipes.api.RecipeSummary;
+import app.maevidoo.recipes.business.RecipeNotFoundException;
+import app.maevidoo.recipes.business.RecipeService;
+import java.net.URI;
+import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** REST API of the recipes ({@code /api/recipes}); contract: {@code docs/api-recipes.md}. */
+@RestController
+@RequestMapping(RecipeController.PATH)
+class RecipeController {
+
+    static final String PATH = "/api/recipes";
+    private static final int ID_MAX_DIGITS = 18; // always fits in a long
+
+    private final RecipeService service;
+
+    RecipeController(RecipeService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    List<RecipeSummary> list() {
+        return service.list();
+    }
+
+    @GetMapping("/{id}")
+    Recipe read(@PathVariable("id") String id) {
+        return service.read(parseId(id));
+    }
+
+    @PostMapping
+    ResponseEntity<Recipe> create(@RequestBody RecipeInput input) {
+        Recipe recipe = service.create(input);
+        return ResponseEntity.created(URI.create(PATH + "/" + recipe.id())).body(recipe);
+    }
+
+    @PutMapping("/{id}")
+    Recipe edit(@PathVariable("id") String id, @RequestBody RecipeEdit edit) {
+        return service.edit(parseId(id), edit);
+    }
+
+    @DeleteMapping("/{id}")
+    ResponseEntity<Void> delete(@PathVariable("id") String id) {
+        service.delete(parseId(id));
+        return ResponseEntity.noContent().build();
+    }
+
+    /** A non-numeric id (or one too large) designates no recipe: 404, like an unknown id. */
+    private static long parseId(String raw) {
+        if (raw.isEmpty() || raw.length() > ID_MAX_DIGITS || !raw.chars().allMatch(c -> c >= '0' && c <= '9')) {
+            throw new RecipeNotFoundException();
+        }
+        return Long.parseLong(raw);
+    }
+}

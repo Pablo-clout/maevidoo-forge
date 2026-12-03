@@ -1,0 +1,8 @@
+<main class="main">
+  <div class="announcement" role="status">
+    @if (announcer.key(); as key) {
+      <ui-message variant="success" announcement="none">{{ key | transloco }}</ui-message>
+    }
+  </div>
+  <router-outlet />
+</main>

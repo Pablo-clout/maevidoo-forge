@@ -1,0 +1,75 @@
+/* Base styles: element defaults on top of the tokens. Imported once by src/styles.css. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font);
+  font-size: 100%;
+  line-height: var(--line-height);
+  color: var(--colour-text);
+  background: var(--colour-background);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* The bottom action bar never hides the field that receives focus. */
+  scroll-padding-bottom: calc(var(--height-bar, 5rem) + var(--space-4));
+}
+
+body {
+  margin: 0;
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  line-height: var(--line-height-title);
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--text-title);
+}
+
+h2 {
+  font-size: var(--text-sous-title);
+}
+
+h1:focus {
+  outline: none;
+}
+
+h1:focus-visible {
+  outline: var(--ring-focus) solid var(--colour-focus);
+  outline-offset: var(--space-1);
+}
+
+p {
+  margin: 0;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+:focus-visible {
+  outline: var(--ring-focus) solid var(--colour-focus);
+  outline-offset: 2px;
+}
+
+.visuellement-cache {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

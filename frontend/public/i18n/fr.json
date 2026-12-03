@@ -1,0 +1,100 @@
+{
+  "app": {
+    "name": "Maevidoo",
+    "goToContent": "Aller au contenu"
+  },
+  "titles": {
+    "list": "Mes recettes",
+    "new": "Nouvelle recette",
+    "recipe": "Recette",
+    "edit": "Modifier — {{title}}",
+    "editLoading": "Modifier la recette"
+  },
+  "common": {
+    "myRecipes": "Mes recettes",
+    "retry": "Réessayer",
+    "servings": {
+      "one": "{{number}} portion",
+      "other": "{{number}} portions"
+    }
+  },
+  "list": {
+    "title": "Mes recettes",
+    "new": "Nouvelle recette",
+    "loading": "Chargement de vos recettes…",
+    "error": "Impossible de charger vos recettes. Vérifiez la connexion.",
+    "empty": "Aucune recette pour l'instant.",
+    "addFirst": "Ajouter ma première recette",
+    "deleted": "Recette supprimée"
+  },
+  "detail": {
+    "loading": "Chargement de la recette…",
+    "error": "Impossible d'ouvrir la recette.",
+    "missing": "Cette recette n'existe plus",
+    "backToList": "Revenir à mes recettes",
+    "ingredients": "Ingrédients",
+    "steps": "Étapes",
+    "edit": "Modifier",
+    "deleteButton": "Supprimer",
+    "delete": {
+      "title": "Supprimer « {{title}} » ?",
+      "text": "Elle sera supprimée définitivement.",
+      "cancel": "Annuler",
+      "confirm": "Supprimer",
+      "failure": "La recette n'a pas pu être supprimée. Réessayez."
+    }
+  },
+  "form": {
+    "titleNew": "Nouvelle recette",
+    "titleEdit": "Modifier la recette",
+    "title": "Titre",
+    "servings": "Portions",
+    "ingredients": "Ingrédients",
+    "ingredient": "Ingrédient {{number}}",
+    "quantity": "Quantité",
+    "unit": "Unité",
+    "name": "Nom",
+    "addIngredient": "Ajouter un ingrédient",
+    "removeIngredient": "Retirer l'ingrédient {{number}}",
+    "steps": "Étapes",
+    "step": "Étape {{number}}",
+    "addStep": "Ajouter une étape",
+    "removeStep": "Retirer l'étape {{number}}",
+    "remove": "Retirer",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "cancel": "Annuler",
+    "reloadButton": "Recharger la recette",
+    "reload": {
+      "title": "Recharger la recette ?",
+      "text": "Votre saisie sera remplacée par la version enregistrée.",
+      "cancel": "Annuler",
+      "confirm": "Recharger"
+    },
+    "exit": {
+      "title": "Quitter sans enregistrer ?",
+      "text": "Vos modifications seront perdues.",
+      "stay": "Rester",
+      "leave": "Quitter"
+    },
+    "atLeast": {
+      "ingredient": "un ingrédient",
+      "step": "une étape"
+    }
+  },
+  "errors": {
+    "required": "Ce champ est obligatoire.",
+    "too_long": "{{max}} caractères au plus.",
+    "out_of_range": "Indiquez un nombre entre {{min}} et {{max}}.",
+    "too_many_decimals": "{{max}} chiffres après la virgule au plus.",
+    "format": "Indiquez un nombre, par exemple {{example}}.",
+    "list_empty": "Ajoutez au moins {{what}}.",
+    "list_too_long": "{{max}} lignes au plus.",
+    "conflict": "Cette recette a été modifiée ailleurs.",
+    "invalid_input": "Certains champs sont à corriger.",
+    "unreadable_request": "L'enregistrement a échoué. Votre saisie est conservée. Réessayez.",
+    "internal_error": "L'enregistrement a échoué. Votre saisie est conservée. Réessayez.",
+    "stale_version": "Cette recette a été modifiée ailleurs. Votre saisie est conservée.",
+    "recipe_not_found": "Cette recette a été supprimée entre-temps."
+  }
+}
