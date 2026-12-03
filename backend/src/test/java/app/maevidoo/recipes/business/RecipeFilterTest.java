@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import app.maevidoo.common.business.FieldError;
 import app.maevidoo.common.business.InvalidInputException;
 import app.maevidoo.recipes.api.RecipeCategory;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class RecipeFilterTest {
@@ -13,15 +14,23 @@ class RecipeFilterTest {
     @Test
     void nothingSentFiltersNothing() {
         assertThat(RecipeFilter.of(null, null, null)).isEqualTo(RecipeFilter.NONE);
-        assertThat(RecipeFilter.of("   ", "", " ")).isEqualTo(RecipeFilter.NONE);
+        assertThat(RecipeFilter.of("   ", "", List.of(" "))).isEqualTo(RecipeFilter.NONE);
     }
 
     @Test
     void wordsAreFoldedAndSplitOnSpaces() {
-        RecipeFilter filter = RecipeFilter.of("  Tarte   AUX Pommes tarte ", "dessert", "  Été ");
+        RecipeFilter filter = RecipeFilter.of("  Tarte   AUX Pommes tarte ", "dessert", List.of("  Été ", "rapide", "été"));
         assertThat(filter.words()).containsExactly("tarte", "aux", "pommes");
         assertThat(filter.category()).isEqualTo(RecipeCategory.DESSERT);
-        assertThat(filter.tag()).isEqualTo("été");
+        assertThat(filter.tags()).containsExactly("été", "rapide");
+    }
+
+    @Test
+    void moreTagsThanARecipeCanCarryAreRefused() {
+        List<String> eleven = java.util.stream.IntStream.range(0, 11).mapToObj(i -> "t" + i).toList();
+        assertThatThrownBy(() -> RecipeFilter.of(null, null, eleven))
+                .isInstanceOfSatisfying(InvalidInputException.class, ex -> assertThat(ex.errors())
+                        .extracting(FieldError::field).containsExactly("tag"));
     }
 
     @Test

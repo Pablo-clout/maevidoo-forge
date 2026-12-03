@@ -29,8 +29,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
   readonly hasMore = this.store.hasMore;
   readonly statusMore = computed(() => this.store.more().status);
   readonly filter = this.store.filter;
-  readonly tags = this.store.tagItems;
-  readonly statusTags = computed(() => this.store.tags().status);
+  readonly tagSuggestions = this.store.tagItems;
   readonly recipe = this.store.openRecipe;
   readonly statusRecipe = computed(() => this.store.recipe().status);
   readonly errorRecipe = computed(() => this.store.recipe().error);
@@ -66,12 +65,12 @@ export class RecipesFacadeImpl extends RecipesFacade {
     );
   }
 
-  loadTags(): void {
+  suggestTags(text: string): void {
     const signal = this.requestTags.next();
     this.store.start('tags');
-    this.repository.tags(signal).then(
+    this.repository.tags(text, signal).then(
       (tags) => !signal.aborted && this.store.succeed('tags', tags),
-      (error: AppError) => !signal.aborted && this.store.fail('tags', error),
+      () => !signal.aborted && this.store.succeed('tags', []),
     );
   }
 

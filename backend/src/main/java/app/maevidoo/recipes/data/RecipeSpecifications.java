@@ -24,10 +24,10 @@ public final class RecipeSpecifications {
 
     /**
      * Recipes whose {@link SearchText} holds every one of {@code words} (already folded by {@link TextFold})
-     * and, for each of {@code category} and {@code tag} that is not null, of that category and carrying that tag.
+     * and, when {@code category} is not null, of that category, carrying every one of {@code tags}.
      * Nothing asked: every recipe.
      */
-    public static Specification<RecipeEntity> matching(List<String> words, RecipeCategory category, String tag) {
+    public static Specification<RecipeEntity> matching(List<String> words, RecipeCategory category, List<String> tags) {
         return (root, query, builder) -> {
             List<Predicate> all = new ArrayList<>();
             if (category != null) {
@@ -36,15 +36,21 @@ public final class RecipeSpecifications {
             for (String word : words) {
                 all.add(builder.like(root.get(RecipeEntity.SEARCH_TEXT), ANY + escape(word) + ANY, ESCAPE));
             }
-            if (tag != null) {
+            for (String tag : tags) {
                 Subquery<Long> carrying = query.subquery(Long.class);
                 Root<RecipeEntity> recipe = carrying.from(RecipeEntity.class);
-                Join<RecipeEntity, String> tags = recipe.join(RecipeEntity.TAGS);
-                carrying.select(recipe.get(RecipeEntity.ID)).where(builder.equal(recipe, root), builder.equal(tags, tag));
+                Join<RecipeEntity, TagEntity> carried = recipe.join(RecipeEntity.TAGS);
+                carrying.select(recipe.get(RecipeEntity.ID))
+                        .where(builder.equal(recipe, root), builder.equal(carried.get(RecipeEntity.TAG_NAME), tag));
                 all.add(builder.exists(carrying));
             }
             return builder.and(all.toArray(Predicate[]::new));
         };
+    }
+
+    /** The LIKE pattern of the tags holding {@code text} (folded by the caller); empty text: every tag. */
+    public static String containing(String text) {
+        return ANY + escape(text) + ANY;
     }
 
     /** A word is looked for as typed: {@code %} and {@code _} lose their LIKE meaning. */

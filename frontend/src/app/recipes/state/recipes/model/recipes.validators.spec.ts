@@ -6,13 +6,14 @@ import {
   toDraft,
   toDisplayedLines,
   readTags,
+  cleanTag,
 } from './recipes.validators';
 
 const draft = (partial: Partial<DraftRecipe> = {}): DraftRecipe => ({
   title: 'Crêpes',
   servings: '4',
   category: 'dessert',
-  tags: '',
+  tags: [],
   ingredients: [{ quantity: '200', unit: 'g', name: 'farine' }],
   steps: ['Mélanger.'],
   ...partial,
@@ -39,19 +40,20 @@ describe('validateInput', () => {
   });
 
   // AC-1
-  it('tags: split on commas, trimmed, spaces reduced, lower case, duplicates merged', () => {
-    const r = validateInput(draft({ tags: ' Été ,rapide,, fait   maison , ÉTÉ, ' }));
+  it('tags: trimmed, spaces reduced, lower case, empty dropped, duplicates merged', () => {
+    const r = validateInput(draft({ tags: [' Été ', 'rapide', '', 'fait   maison', 'ÉTÉ'] }));
     expect(r.valid && r.input.tags).toEqual(['été', 'rapide', 'fait maison']);
-    expect(readTags('')).toEqual({ value: [] });
+    expect(readTags([])).toEqual({ value: [] });
+    expect(cleanTag('  Fait   MAISON ')).toBe('fait maison');
   });
 
   // AC-2
   it('tags: 10 accepted, 11 refused; 30 characters accepted, 31 refused', () => {
-    const many = (n: number) => Array.from({ length: n }, (_, i) => `t${i}`).join(',');
+    const many = (n: number) => Array.from({ length: n }, (_, i) => `t${i}`);
     expect(errors(draft({ tags: many(10) }))).toEqual([]);
     expect(errors(draft({ tags: many(11) }))).toEqual([{ field: 'tags', code: 'list_too_long' }]);
-    expect(errors(draft({ tags: x(30) }))).toEqual([]);
-    expect(errors(draft({ tags: `ok, ${x(31)}` }))).toEqual([{ field: 'tags', code: 'too_long' }]);
+    expect(errors(draft({ tags: [x(30)] }))).toEqual([]);
+    expect(errors(draft({ tags: ['ok', x(31)] }))).toEqual([{ field: 'tags', code: 'too_long' }]);
   });
 
   it('a server error on one tag shows under the tags field', () => {
@@ -114,7 +116,7 @@ describe('validateInput', () => {
   });
 
   it('lists errors in display order', () => {
-    const r = errors({ title: '', servings: 'x', category: 'main', tags: '', ingredients: [{ quantity: 'abc', unit: x(21), name: '' }], steps: [x(2001)] });
+    const r = errors({ title: '', servings: 'x', category: 'main', tags: [], ingredients: [{ quantity: 'abc', unit: x(21), name: '' }], steps: [x(2001)] });
     expect(r.map((e) => e.field)).toEqual([
       'title',
       'servings',
@@ -193,7 +195,7 @@ describe('formatting', () => {
     });
     expect(b).toEqual({
       title: 'T', servings: '2', category: 'drink', ingredients: [{ quantity: '0,5', unit: '', name: 'lait' }], steps: ['a'],
-      tags: 'été, rapide',
+      tags: ['été', 'rapide'],
     });
   });
 });

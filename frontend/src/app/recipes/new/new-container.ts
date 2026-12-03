@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { HeaderScreen } from '../header/header-screen';
@@ -25,6 +25,8 @@ const EMPTY_DRAFT: DraftRecipe = newDraft(DEFAULT_SERVINGS);
       [serverErrors]="serverErrors()"
       [message]="message()"
       (save)="save($event)"
+      [tagSuggestions]="tagSuggestions()"
+      (tagTyped)="facade.suggestTags($event)"
       (abandon)="cancel()"
     />
   `,
@@ -32,6 +34,7 @@ const EMPTY_DRAFT: DraftRecipe = newDraft(DEFAULT_SERVINGS);
 })
 export class NewContainer implements ScreenWithInput {
   protected readonly facade = inject(RecipesFacade);
+  protected readonly tagSuggestions = computed(() => this.facade.tagSuggestions().map((t) => t.name));
   private readonly router = inject(Router);
   private readonly form = viewChild.required(FormRecipe);
   protected readonly start = EMPTY_DRAFT;

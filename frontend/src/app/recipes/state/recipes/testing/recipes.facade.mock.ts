@@ -10,8 +10,7 @@ export interface RecipesMockState {
   hasMore: boolean;
   statusMore: Status;
   filter: RecipeFilter;
-  tags: readonly TagSummary[];
-  statusTags: Status;
+  tagSuggestions: readonly TagSummary[];
   recipe: Recipe | null;
   statusRecipe: Status;
   errorRecipe: AppError | null;
@@ -32,8 +31,7 @@ export class RecipesFacadeMock extends RecipesFacade {
   readonly hasMore;
   readonly statusMore;
   readonly filter;
-  readonly tags;
-  readonly statusTags;
+  readonly tagSuggestions;
   readonly recipe;
   readonly statusRecipe;
   readonly errorRecipe;
@@ -53,8 +51,7 @@ export class RecipesFacadeMock extends RecipesFacade {
     this.hasMore = signal<boolean>(state.hasMore ?? false);
     this.statusMore = signal<Status>(state.statusMore ?? 'idle');
     this.filter = signal<RecipeFilter>(state.filter ?? NO_FILTER);
-    this.tags = signal<readonly TagSummary[]>(state.tags ?? []);
-    this.statusTags = signal<Status>(state.statusTags ?? 'idle');
+    this.tagSuggestions = signal<readonly TagSummary[]>(state.tagSuggestions ?? []);
     this.recipe = signal<Recipe | null>(state.recipe ?? null);
     this.statusRecipe = signal<Status>(state.statusRecipe ?? 'idle');
     this.errorRecipe = signal<AppError | null>(state.errorRecipe ?? null);
@@ -73,8 +70,8 @@ export class RecipesFacadeMock extends RecipesFacade {
     this.calls.push({ intent: 'load', args: filter ? [page, filter] : page ? [page] : [] });
   }
 
-  loadTags(): void {
-    this.calls.push({ intent: 'loadTags', args: [] });
+  suggestTags(text: string): void {
+    this.calls.push({ intent: 'suggestTags', args: [text] });
   }
 
   select(id: number): void {

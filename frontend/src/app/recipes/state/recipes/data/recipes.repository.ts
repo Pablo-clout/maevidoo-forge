@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, firstValueFrom, fromEvent, takeUntil } from 'rxjs';
-import { LIST_PAGE_SIZE, NO_FILTER, Recipe, RecipeFilter, RecipePage, RecipeInput, TAGS_PAGE_SIZE, TagSummary } from '../model/recipes.model';
+import { LIST_PAGE_SIZE, NO_FILTER, Recipe, RecipeFilter, RecipePage, RecipeInput, TAG_SUGGESTIONS, TagSummary } from '../model/recipes.model';
 import { RecipeDto, RecipeEditDto, RecipePageDto, TagPageDto } from './recipes.dto';
 import { toAppError, toInputDto, toPage, toRecipe, toTags } from './recipes.mapper';
 
@@ -16,21 +16,22 @@ export class RecipesRepository {
   private readonly http = inject(HttpClient);
 
   /**
-   * GET /api/recipes?page=…&size=…[&q=…][&category=…][&tag=…]: one page of the list, in the API's
-   * order (by title); a filter left empty is not sent.
+   * GET /api/recipes?page=…&size=…[&q=…][&category=…][&tag=…]…: one page of the list, in the API's
+   * order (by title); a filter left empty is not sent, `tag` is repeated for each tag.
    */
   async list(page: number, filter: RecipeFilter = NO_FILTER, signal?: AbortSignal): Promise<RecipePage> {
     let params = new HttpParams().set('page', page).set('size', LIST_PAGE_SIZE);
     const query = filter.query.trim();
     if (query) params = params.set('q', query);
     if (filter.category) params = params.set('category', filter.category);
-    if (filter.tag) params = params.set('tag', filter.tag);
+    for (const tag of filter.tags) params = params.append('tag', tag);
     return toPage(await this.wait(this.http.get<RecipePageDto>(BASE, { params }), signal));
   }
 
-  /** GET /api/recipes/tags: the tags in use (first page, up to 100), by name. */
-  async tags(signal?: AbortSignal): Promise<TagSummary[]> {
-    const params = new HttpParams().set('page', 0).set('size', TAGS_PAGE_SIZE);
+  /** GET /api/recipes/tags?q=…: the tags in use holding `text` (all when empty), the most used first. */
+  async tags(text: string, signal?: AbortSignal): Promise<TagSummary[]> {
+    let params = new HttpParams().set('page', 0).set('size', TAG_SUGGESTIONS);
+    if (text.trim()) params = params.set('q', text.trim());
     return toTags(await this.wait(this.http.get<TagPageDto>(`${BASE}/tags`, { params }), signal));
   }
 

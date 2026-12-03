@@ -41,19 +41,25 @@ export interface RecipeSummary {
 export interface RecipeFilter {
   readonly query: string;
   readonly category: RecipeCategory | null;
-  readonly tag: string | null;
+  /** The list keeps the recipes that carry every one of them. */
+  readonly tags: readonly string[];
 }
 
-export const NO_FILTER: RecipeFilter = { query: '', category: null, tag: null };
+export const NO_FILTER: RecipeFilter = { query: '', category: null, tags: [] };
 
 /** Whether two filters ask for the same list. */
 export function sameFilter(a: RecipeFilter, b: RecipeFilter): boolean {
-  return a.query.trim() === b.query.trim() && a.category === b.category && a.tag === b.tag;
+  return (
+    a.query.trim() === b.query.trim() &&
+    a.category === b.category &&
+    a.tags.length === b.tags.length &&
+    a.tags.every((t, i) => t === b.tags[i])
+  );
 }
 
 /** Whether a filter narrows the list. */
 export function isFiltered(filter: RecipeFilter): boolean {
-  return filter.query.trim() !== '' || filter.category !== null || filter.tag !== null;
+  return filter.query.trim() !== '' || filter.category !== null || filter.tags.length > 0;
 }
 
 /** A tag in use, with the number of recipes that carry it. */
@@ -62,8 +68,8 @@ export interface TagSummary {
   readonly recipes: number;
 }
 
-/** Tags asked for at once (the API accepts up to 100 per page). */
-export const TAGS_PAGE_SIZE = 100;
+/** Tag suggestions shown under a tag field (the most used first). */
+export const TAG_SUGGESTIONS = 8;
 
 /** One page of the recipe list, as the API sends it. */
 export interface RecipePage {

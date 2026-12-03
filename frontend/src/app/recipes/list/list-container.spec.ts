@@ -1,4 +1,4 @@
-import { aButton, button, field, linkTexts, loadingVisible, link, messages } from '@app/ui-wrapper/testing';
+import { aButton, button, chipsField, field, linkTexts, loadingVisible, link, messages } from '@app/ui-wrapper/testing';
 import { text } from '../../core/i18n/transloco-test';
 import { open } from '../screens.testing';
 import { ListContainer } from './list-container';
@@ -133,7 +133,7 @@ describe('My recipes (list)', () => {
     expect(router.url).toBe('/recipes');
     await vi.waitFor(() => expect(router.url).toBe('/recipes?q=tarte%20pommes'));
     await stable();
-    expect(facade.callsOf('load').at(-1)).toEqual(['first', { query: 'tarte pommes', category: null, tag: null }]);
+    expect(facade.callsOf('load').at(-1)).toEqual(['first', { query: 'tarte pommes', category: null, tags: [] }]);
     expect(facade.callsOf('load')).toHaveLength(2);
     expect(field(root, text('list.search')).value()).toBe('tarte pommes');
   });
@@ -147,37 +147,60 @@ describe('My recipes (list)', () => {
   });
 
   // AC-5, AC-6
-  it('the filters of the address load the list; the chips keep the others and the one in force removes itself', async () => {
-    const { facade, root } = await open('/recipes?q=tarte&category=dessert&tag=%C3%89t%C3%A9', ListContainer, {
+  it('the filters of the address load the list; the category chips keep the search and the tags', async () => {
+    const { facade, root } = await open('/recipes?q=tarte&category=dessert&tag=%C3%89t%C3%A9&tag=rapide', ListContainer, {
       statusList: 'success',
-      list: [summary(1, 'Tarte', 6, 'dessert', ['été'])],
-      tags: [{ name: 'rapide', recipes: 2 }, { name: 'été', recipes: 1 }],
+      list: [summary(1, 'Tarte', 6, 'dessert', ['été', 'rapide'])],
     });
-    expect(facade.callsOf('load')).toEqual([['first', { query: 'tarte', category: 'dessert', tag: 'été' }]]);
-    expect(facade.callsOf('loadTags')).toHaveLength(1);
+    expect(facade.callsOf('load')).toEqual([['first', { query: 'tarte', category: 'dessert', tags: ['été', 'rapide'] }]]);
+    expect(facade.callsOf('suggestTags')).toEqual([['']]);
     expect(field(root, text('list.search')).value()).toBe('tarte');
 
     const dessert = link(root, text('categories.dessert'));
     expect(dessert.isCurrent()).toBe(true);
-    expect(dessert.href()).toBe('/recipes?q=tarte&tag=%C3%A9t%C3%A9');
-    expect(link(root, text('categories.main')).href()).toBe('/recipes?q=tarte&category=main&tag=%C3%A9t%C3%A9');
+    expect(dessert.href()).toBe('/recipes?q=tarte&tag=%C3%A9t%C3%A9&tag=rapide');
+    expect(link(root, text('categories.main')).href()).toBe('/recipes?q=tarte&category=main&tag=%C3%A9t%C3%A9&tag=rapide');
     expect(link(root, text('list.allCategories')).isCurrent()).toBe(false);
 
-    expect(linkTexts(root, 'chip').slice(-2)).toEqual(['rapide', 'été']);
-    expect(link(root, 'été').isCurrent()).toBe(true);
-    expect(link(root, 'été').href()).toBe('/recipes?q=tarte&category=dessert');
-    expect(link(root, 'rapide').href()).toBe('/recipes?q=tarte&category=dessert&tag=rapide');
+    const tags = chipsField(root, text('list.tags'));
+    expect(tags.chips()).toEqual(['été', 'rapide']);
+    expect(tags.removeLabel('été')).toBe(text('list.removeTag', { tag: 'été' }));
   });
 
-  it('an unknown category in the address filters nothing; a tag no recipe carries any more still shows, to remove it', async () => {
-    const { facade, root } = await open('/recipes?category=pizza&tag=ancienne', ListContainer, {
+  // AC-5
+  it('the tag filter suggests as the person types; a pick or a removal changes the address', async () => {
+    const { facade, root, router, stable } = await open('/recipes?tag=rapide', ListContainer, {
+      statusList: 'success',
+      list: [summary(1, 'Tarte', 6, 'dessert', ['été', 'rapide'])],
+    });
+    let tags = chipsField(root, text('list.tags'));
+    tags.control.focus();
+    tags.type('ét');
+    expect(facade.callsOf('suggestTags').at(-1)).toEqual(['ét']);
+    facade.tagSuggestions.set([{ name: 'été', recipes: 3 }, { name: 'rapide', recipes: 2 }]);
+    await stable();
+    tags = chipsField(root, text('list.tags'));
+    expect(tags.options()).toEqual(['été']); // a tag already in the filter is not offered again, no "add" option
+    tags.pick('été');
+    await vi.waitFor(() => expect(router.url).toBe('/recipes?tag=rapide&tag=%C3%A9t%C3%A9'));
+    await stable();
+    expect(facade.callsOf('load').at(-1)).toEqual(['first', { query: '', category: null, tags: ['rapide', 'été'] }]);
+
+    chipsField(root, text('list.tags')).remove('rapide');
+    await vi.waitFor(() => expect(router.url).toBe('/recipes?tag=%C3%A9t%C3%A9'));
+    chipsField(root, text('list.tags')).remove('été');
+    await vi.waitFor(() => expect(router.url).toBe('/recipes'));
+  });
+
+  it('an unknown category in the address filters nothing; tags are cleaned', async () => {
+    const { facade, root } = await open('/recipes?category=pizza&tag=%20Ancienne%20', ListContainer, {
       statusList: 'success',
       list: [],
-      filter: { query: '', category: null, tag: 'ancienne' },
+      filter: { query: '', category: null, tags: ['ancienne'] },
     });
-    expect(facade.callsOf('load')).toEqual([['first', { query: '', category: null, tag: 'ancienne' }]]);
+    expect(facade.callsOf('load')).toEqual([['first', { query: '', category: null, tags: ['ancienne'] }]]);
     expect(link(root, text('list.allCategories')).isCurrent()).toBe(true);
-    expect(link(root, 'ancienne').isCurrent()).toBe(true);
+    expect(chipsField(root, text('list.tags')).chips()).toEqual(['ancienne']);
   });
 
   // AC-7
@@ -185,7 +208,7 @@ describe('My recipes (list)', () => {
     const { root } = await open('/recipes?q=zzz', ListContainer, {
       statusList: 'success',
       list: [],
-      filter: { query: 'zzz', category: null, tag: null },
+      filter: { query: 'zzz', category: null, tags: [] },
     });
     expect(messages(root)[0].text()).toContain(text('list.noResult'));
     expect(link(root, text('list.clearFilters')).href()).toBe('/recipes');
@@ -198,5 +221,6 @@ describe('My recipes (list)', () => {
     const { root } = await open('/recipes', ListContainer, { statusList: 'success', list: [] });
     expect(() => field(root, text('list.search'))).toThrow();
     expect(linkTexts(root, 'chip')).toEqual([]);
+    expect(() => chipsField(root, text('list.tags'))).toThrow();
   });
 });

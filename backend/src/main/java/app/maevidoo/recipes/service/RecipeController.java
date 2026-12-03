@@ -11,6 +11,7 @@ import app.maevidoo.recipes.business.RecipeFilter;
 import app.maevidoo.recipes.business.RecipeNotFoundException;
 import app.maevidoo.recipes.business.RecipeService;
 import java.net.URI;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,23 +41,28 @@ class RecipeController {
 
     /**
      * One page of the list: {@code ?page=0&size=20} by default (limits in {@link PageQuery}), filtered by
-     * {@code ?q=} (words of the search), {@code ?category=} and {@code ?tag=} when sent ({@link RecipeFilter}).
+     * {@code ?q=} (words of the search), {@code ?category=} and {@code ?tag=} (repeated: every tag) when sent
+     * ({@link RecipeFilter}).
      */
     @GetMapping
     PageResult<RecipeSummary> list(@RequestParam(name = PageQuery.PAGE, required = false) Integer page,
                                    @RequestParam(name = PageQuery.SIZE, required = false) Integer size,
                                    @RequestParam(name = RecipeFilter.QUERY, required = false) String query,
                                    @RequestParam(name = RecipeFilter.CATEGORY, required = false) String category,
-                                   @RequestParam(name = RecipeFilter.TAG, required = false) String tag) {
+                                   @RequestParam(name = RecipeFilter.TAG, required = false) List<String> tags) {
         PageQuery pageQuery = PageQuery.of(page, size);
-        return service.list(pageQuery, RecipeFilter.of(query, category, tag));
+        return service.list(pageQuery, RecipeFilter.of(query, category, tags));
     }
 
-    /** One page of the tags in use, by name ({@code ?page=&size=} as for the list). */
+    /**
+     * One page of the tags in use, the most used first ({@code ?page=&size=} as for the list), only those
+     * holding {@code ?q=} when sent (the suggestions of a tag field).
+     */
     @GetMapping(TAGS)
     PageResult<TagSummary> tags(@RequestParam(name = PageQuery.PAGE, required = false) Integer page,
-                                @RequestParam(name = PageQuery.SIZE, required = false) Integer size) {
-        return service.tags(PageQuery.of(page, size));
+                                @RequestParam(name = PageQuery.SIZE, required = false) Integer size,
+                                @RequestParam(name = RecipeFilter.QUERY, required = false) String query) {
+        return service.tags(PageQuery.of(page, size), query);
     }
 
     @GetMapping("/{id}")

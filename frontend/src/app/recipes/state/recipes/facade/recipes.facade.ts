@@ -30,9 +30,8 @@ export abstract class RecipesFacade {
   abstract readonly statusMore: Signal<Status>;
   /** What the list shown was asked with (search, category, tag). */
   abstract readonly filter: Signal<RecipeFilter>;
-  /** The tags in use, by name (`loadTags`). */
-  abstract readonly tags: Signal<readonly TagSummary[]>;
-  abstract readonly statusTags: Signal<Status>;
+  /** The tags suggested for the text typed in a tag field (`suggestTags`), the most used first. */
+  abstract readonly tagSuggestions: Signal<readonly TagSummary[]>;
   /** The recipe opened by `select`, or null. */
   abstract readonly recipe: Signal<Recipe | null>;
   abstract readonly statusRecipe: Signal<Status>;
@@ -49,8 +48,11 @@ export abstract class RecipesFacade {
    * first page is loading.
    */
   abstract load(page?: ListPage, filter?: RecipeFilter): void;
-  /** Loads the tags in use (a new call replaces the one in flight). */
-  abstract loadTags(): void;
+  /**
+   * Loads the tags in use that hold `text` (all of them, the most used first, when empty); a new call
+   * replaces the one in flight. A failure leaves no suggestion: typing goes on.
+   */
+  abstract suggestTags(text: string): void;
   /** Opens a recipe by id; an id that is not a whole number is reported as not found (404). */
   abstract select(id: number): void;
   /**

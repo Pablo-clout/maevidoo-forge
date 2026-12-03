@@ -88,6 +88,8 @@ class RecipeSearchApiTest {
                 .andExpect(jsonPath("$.items[*].title").value(contains("Tarte aux pommes")));
         mvc.perform(get("/api/recipes").param("tag", "rapide").param("q", "poulet"))
                 .andExpect(jsonPath("$.items[*].title").value(contains("Poulet rôti")));
+        mvc.perform(get("/api/recipes").param("tag", "rapide").param("tag", "été"))
+                .andExpect(jsonPath("$.items[*].title").value(contains("Tarte aux pommes")));
         mvc.perform(get("/api/recipes").param("tag", "inconnue"))
                 .andExpect(jsonPath("$.items").value(empty()));
     }
@@ -114,14 +116,25 @@ class RecipeSearchApiTest {
 
     // AC-5
     @Test
-    void tagsInUseByNameWithTheirCount() throws Exception {
+    void tagsInUseMostUsedFirstThenByNameWithTheirCount() throws Exception {
         mvc.perform(get("/api/recipes/tags"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[*].name").value(contains("classique", "rapide", "été")))
-                .andExpect(jsonPath("$.items[1].recipes").value(2))
+                .andExpect(jsonPath("$.items[*].name").value(contains("rapide", "classique", "été")))
+                .andExpect(jsonPath("$.items[0].recipes").value(2))
                 .andExpect(jsonPath("$.totalItems").value(3));
         mvc.perform(get("/api/recipes/tags").param("size", "2").param("page", "1"))
                 .andExpect(jsonPath("$.items[*].name").value(contains("été")))
                 .andExpect(jsonPath("$.totalPages").value(2));
+    }
+
+    @Test
+    void tagSuggestionsHoldTheTextTypedIgnoringCaseAndAccents() throws Exception {
+        mvc.perform(get("/api/recipes/tags").param("q", " ETE "))
+                .andExpect(jsonPath("$.items[*].name").value(contains("été")))
+                .andExpect(jsonPath("$.totalItems").value(1));
+        mvc.perform(get("/api/recipes/tags").param("q", "a"))
+                .andExpect(jsonPath("$.items[*].name").value(contains("rapide", "classique")));
+        mvc.perform(get("/api/recipes/tags").param("q", "%"))
+                .andExpect(jsonPath("$.items").value(empty()));
     }
 }

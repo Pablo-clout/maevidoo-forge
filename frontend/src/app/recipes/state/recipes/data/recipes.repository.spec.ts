@@ -58,26 +58,29 @@ describe('RecipesRepository', () => {
   });
 
   it('GET sends only the filters given, the search trimmed', async () => {
-    const list = repository.list(0, { query: '  tarte pommes ', category: 'dessert', tag: 'été' });
+    const list = repository.list(0, { query: '  tarte pommes ', category: 'dessert', tags: ['été', 'rapide'] });
     const req = http.expectOne((r) => r.url === '/api/recipes');
     expect(req.request.params.get('q')).toBe('tarte pommes');
     expect(req.request.params.get('category')).toBe('dessert');
-    expect(req.request.params.get('tag')).toBe('été');
+    expect(req.request.params.getAll('tag')).toEqual(['été', 'rapide']);
     req.flush({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 });
     await list;
 
-    repository.list(0, { query: '   ', category: null, tag: null });
+    repository.list(0, { query: '   ', category: null, tags: [] });
     const bare = http.expectOne((r) => r.url === '/api/recipes');
     expect(bare.request.params.keys()).toEqual(['page', 'size']);
     bare.flush({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 });
   });
 
-  it('GET tags asks for the first 100 and reads names and counts', async () => {
-    const tags = repository.tags();
+  it('GET tags asks for 8 suggestions holding the text typed, and reads names and counts', async () => {
+    const tags = repository.tags('  Ét ');
     http
-      .expectOne('/api/recipes/tags?page=0&size=100')
-      .flush({ items: [{ name: 'rapide', recipes: 2 }], page: 0, size: 100, totalItems: 1, totalPages: 1 });
-    expect(await tags).toEqual([{ name: 'rapide', recipes: 2 }]);
+      .expectOne('/api/recipes/tags?page=0&size=8&q=%C3%89t')
+      .flush({ items: [{ name: 'été', recipes: 2 }], page: 0, size: 8, totalItems: 1, totalPages: 1 });
+    expect(await tags).toEqual([{ name: 'été', recipes: 2 }]);
+    const all = repository.tags('');
+    http.expectOne('/api/recipes/tags?page=0&size=8').flush({ items: [], page: 0, size: 8, totalItems: 0, totalPages: 0 });
+    expect(await all).toEqual([]);
   });
 
   it('an unknown category from a newer API reads as the default one', async () => {

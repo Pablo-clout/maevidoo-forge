@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { LinkQuery, UiBarActions, UiButton, UiFieldText, UiLoading, UiLink, UiMessage } from '@app/ui-wrapper';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { LinkQuery, UiBarActions, UiButton, UiFieldChips, UiFieldText, UiLoading, UiLink, UiMessage } from '@app/ui-wrapper';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { HeaderScreen } from '../header/header-screen';
-import { RECIPE_CATEGORIES, RecipeCategory, RecipeFilter, RecipeSummary, TagSummary } from '../state/recipes';
+import { RECIPE_CATEGORIES, RecipeCategory, RecipeFilter, RecipeSummary } from '../state/recipes';
 
 /** What the list screen shows; `noResult` = nothing matches the filter (but recipes exist). */
 export type StateList = 'loading' | 'error' | 'empty' | 'noResult' | 'list';
@@ -15,15 +15,16 @@ export const ListQuery = {
 } as const;
 
 /**
- * The list of recipes (presentational): a search box, the category and tag filters (links that
- * put the filter in the address; the one in force is marked and removes itself), title, category,
+ * The list of recipes (presentational): a search box, the category filters (links that put the
+ * category in the address; the one in force is marked and removes itself), the tag filter (chips with
+ * suggestions: the list keeps the recipes that carry every chip), title, category,
  * servings and tags of each recipe, its empty, no-result and error states, and "See more recipes"
  * while pages are left.
  */
 @Component({
   selector: 'app-list-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HeaderScreen, UiBarActions, UiButton, UiFieldText, UiLoading, UiLink, UiMessage, TranslocoPipe],
+  imports: [HeaderScreen, UiBarActions, UiButton, UiFieldChips, UiFieldText, UiLoading, UiLink, UiMessage, TranslocoPipe],
   template: `
     <app-header-screen [title]="'list.title' | transloco" [backToList]="false" />
     <div class="content">
@@ -39,7 +40,7 @@ export const ListQuery = {
           <nav class="chips" [attr.aria-label]="'list.categories' | transloco">
             <ul>
               <li>
-                <ui-link to="/recipes" variant="chip" [query]="linkTo(null, filter().tag)" [current]="filter().category === null">{{
+                <ui-link to="/recipes" variant="chip" [query]="linkTo(null)" [current]="filter().category === null">{{
                   'list.allCategories' | transloco
                 }}</ui-link>
               </li>
@@ -48,7 +49,7 @@ export const ListQuery = {
                   <ui-link
                     to="/recipes"
                     variant="chip"
-                    [query]="linkTo(filter().category === category ? null : category, filter().tag)"
+                    [query]="linkTo(filter().category === category ? null : category)"
                     [current]="filter().category === category"
                     >{{ 'categories.' + category | transloco }}</ui-link
                   >
@@ -56,23 +57,15 @@ export const ListQuery = {
               }
             </ul>
           </nav>
-          @if (tagNames().length > 0) {
-            <nav class="chips" [attr.aria-label]="'list.tags' | transloco">
-              <ul>
-                @for (tag of tagNames(); track tag) {
-                  <li>
-                    <ui-link
-                      to="/recipes"
-                      variant="chip"
-                      [query]="linkTo(filter().category, filter().tag === tag ? null : tag)"
-                      [current]="filter().tag === tag"
-                      >{{ tag }}</ui-link
-                    >
-                  </li>
-                }
-              </ul>
-            </nav>
-          }
+          <ui-field-chips
+            [label]="'list.tags' | transloco"
+            [hint]="'list.tagsHint' | transloco"
+            [values]="filter().tags"
+            [suggestions]="tagSuggestions()"
+            [removeLabel]="removeTag"
+            (valuesChange)="tagsChanged.emit($event)"
+            (typed)="tagTyped.emit($event)"
+          />
         </search>
       }
       @switch (state()) {
@@ -146,24 +139,25 @@ export class ListView {
   readonly query = input('');
   /** The filter in force (from the address). */
   readonly filter = input.required<RecipeFilter>();
-  /** The tags offered as filters, by name. */
-  readonly tagNames = input<readonly string[]>([]);
+  /** The tags suggested for the text typed in the tag filter. */
+  readonly tagSuggestions = input<readonly string[]>([]);
   readonly retry = output<void>();
   readonly more = output<void>();
   /** The person typed in the search box. */
   readonly searched = output<string>();
+  /** The person added or removed a tag of the filter. */
+  readonly tagsChanged = output<readonly string[]>();
+  /** The person typed in the tag filter (empty after a pick): suggestions for it are wanted. */
+  readonly tagTyped = output<string>();
 
   protected readonly categories = RECIPE_CATEGORIES;
+  private readonly transloco = inject(TranslocoService);
+  protected readonly removeTag = (tag: string): string => this.transloco.translate('list.removeTag', { tag });
 
-  /** The address of the list with this category and tag, keeping the search in force. */
-  protected linkTo(category: RecipeCategory | null, tag: string | null): LinkQuery {
+  /** The address of the list with this category, keeping the search and the tags in force. */
+  protected linkTo(category: RecipeCategory | null): LinkQuery {
     const query = this.filter().query.trim();
-    return { [ListQuery.Search]: query || null, [ListQuery.Category]: category, [ListQuery.Tag]: tag };
+    const tags = this.filter().tags;
+    return { [ListQuery.Search]: query || null, [ListQuery.Category]: category, [ListQuery.Tag]: tags.length ? tags : null };
   }
-}
-
-/** The tags to offer: those in use, plus the one in force if no recipe carries it any more. */
-export function tagNamesOf(tags: readonly TagSummary[], current: string | null): string[] {
-  const names = tags.map((t) => t.name);
-  return current && !names.includes(current) ? [current, ...names] : names;
 }

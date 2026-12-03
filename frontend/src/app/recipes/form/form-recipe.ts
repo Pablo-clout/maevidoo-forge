@@ -19,6 +19,7 @@ import {
   SelectOption,
   UiBarActions,
   UiButton,
+  UiFieldChips,
   UiFieldSelect,
   UiFieldText,
   UiDialogConfirmation,
@@ -28,6 +29,7 @@ import { TranslocoPipe, TranslocoService, translateObjectSignal } from '@jsverse
 import {
   DEFAULT_CATEGORY,
   DraftRecipe,
+  cleanTag,
   RECIPE_CATEGORIES,
   RecipeCategory,
   isRecipeCategory,
@@ -70,7 +72,7 @@ const step = (text = ''): EditedStepLine => ({ key: ++next, text: signal(text) }
 @Component({
   selector: 'app-form-recipe',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiBarActions, UiButton, UiFieldSelect, UiFieldText, UiDialogConfirmation, UiMessage, TranslocoPipe],
+  imports: [UiBarActions, UiButton, UiFieldChips, UiFieldSelect, UiFieldText, UiDialogConfirmation, UiMessage, TranslocoPipe],
   templateUrl: './form-recipe.html',
   styleUrl: './form-recipe.css',
   host: { '(window:beforeunload)': 'beforeUnload($event)' },
@@ -87,15 +89,19 @@ export class FormRecipe {
   readonly reloadPossible = input(false);
   /** Puts the focus in the title field when the form opens. */
   readonly focusTitle = input(false);
+  /** The existing tags suggested for the text typed in the tag field. */
+  readonly tagSuggestions = input<readonly string[]>([]);
   readonly save = output<RecipeInput>();
   readonly abandon = output<void>();
   /** The person confirmed replacing the draft with the recipe as saved. */
   readonly reload = output<void>();
+  /** The person typed in the tag field (empty after a pick): suggestions for it are wanted. */
+  readonly tagTyped = output<string>();
 
   protected readonly title = signal('');
   protected readonly servings = signal('');
   protected readonly category = signal<string>(DEFAULT_CATEGORY);
-  protected readonly tags = signal('');
+  protected readonly tags = signal<readonly string[]>([]);
   protected readonly ingredients = signal<readonly EditedIngredientLine[]>([]);
   protected readonly steps = signal<readonly EditedStepLine[]>([]);
   protected readonly errors = signal<ReadonlyMap<string, ErrorInput>>(new Map());
@@ -115,6 +121,9 @@ export class FormRecipe {
   });
   /** The category labels (`categories.<code>` of fr.json), once the texts are loaded. */
   private readonly categoryLabels = translateObjectSignal('categories');
+  protected readonly cleanTag = cleanTag;
+  protected readonly removeTag = (tag: string): string => this.transloco.translate('form.removeTag', { tag });
+  protected readonly newTag = (tag: string): string => this.transloco.translate('form.newTag', { tag });
   protected readonly categoryOptions = computed<readonly SelectOption[]>(() => {
     const labels = this.categoryLabels() as Partial<Record<RecipeCategory, string>>;
     return RECIPE_CATEGORIES.map((value) => ({ value, label: labels[value] ?? value }));
@@ -131,6 +140,8 @@ export class FormRecipe {
   private readonly fields = viewChildren(UiFieldText);
   private readonly hostFields = viewChildren(UiFieldText, { read: ElementRef });
   private readonly fieldTitle = viewChild.required<UiFieldText>('fieldTitle');
+  private readonly fieldTags = viewChild.required(UiFieldChips);
+  private readonly hostTags = viewChild.required(UiFieldChips, { read: ElementRef });
   private readonly addIngredientButton = viewChild.required<UiButton>('addIngredientButton');
   private readonly addStepButton = viewChild.required<UiButton>('addStepButton');
   private match: Match | null = null;
@@ -152,6 +163,8 @@ export class FormRecipe {
     });
     afterNextRender(() => {
       if (this.focusTitle()) this.fieldTitle().focus();
+      // the tag field offers the most used tags as soon as it is entered
+      this.tagTyped.emit('');
     });
   }
 
@@ -245,7 +258,7 @@ export class FormRecipe {
     this.title.set(draft.title);
     this.servings.set(draft.servings);
     this.category.set(draft.category);
-    this.tags.set(draft.tags);
+    this.tags.set([...draft.tags]);
     this.ingredients.set(draft.ingredients.map((l) => ingredient(l.quantity, l.unit, l.name)));
     this.steps.set(draft.steps.map((t) => step(t)));
     this.errors.set(new Map());
@@ -278,6 +291,7 @@ export class FormRecipe {
     if (!first) return;
     const index = this.hostFields().findIndex((h) => h.nativeElement === first);
     if (index >= 0) this.fields()[index].focus();
+    else if (first === this.hostTags().nativeElement) this.fieldTags().focus();
     else first.focus();
   }
 

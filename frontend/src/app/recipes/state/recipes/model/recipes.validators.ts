@@ -16,8 +16,8 @@ export interface DraftRecipe {
   readonly category: RecipeCategory;
   readonly ingredients: readonly LineIngredient[];
   readonly steps: readonly string[];
-  /** The tags as typed, separated by commas. */
-  readonly tags: string;
+  /** The tags chosen (chips), already cleaned. */
+  readonly tags: readonly string[];
 }
 
 /**
@@ -66,17 +66,14 @@ export function readServings(text: string): { value: number } | { code: FieldErr
   return { value };
 }
 
-/** Separator of the tags in the form. */
-export const TAG_SEPARATOR = ',';
-
 /** A tag as the API stores it: trimmed, inner spaces reduced to one, in lower case. */
 export function cleanTag(tag: string): string {
   return tag.trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr');
 }
 
-/** Reads the typed tags ("Été, rapide , été" → ["été", "rapide"]): empty entries dropped, duplicates merged. */
-export function readTags(text: string): { value: string[] } | { code: FieldErrorCode } {
-  const tags = [...new Set(text.split(TAG_SEPARATOR).map(cleanTag).filter((t) => t !== ''))];
+/** Checks the tags chosen (cleaned again, empty ones dropped, duplicates merged) against the API's limits. */
+export function readTags(chosen: readonly string[]): { value: string[] } | { code: FieldErrorCode } {
+  const tags = [...new Set(chosen.map(cleanTag).filter((t) => t !== ''))];
   if (tags.length > LIMITS.tagsMax) return { code: FieldErrorCode.ListTooLong };
   if (tags.some((t) => t.length > LIMITS.tag)) return { code: FieldErrorCode.TooLong };
   return { value: tags };
@@ -185,7 +182,7 @@ export function toDraft(recipe: Recipe): DraftRecipe {
       name: i.name,
     })),
     steps: recipe.steps.map((e) => e.text),
-    tags: recipe.tags.join(`${TAG_SEPARATOR} `),
+    tags: [...recipe.tags],
   };
 }
 
@@ -197,6 +194,6 @@ export function newDraft(servings: number): DraftRecipe {
     category: DEFAULT_CATEGORY,
     ingredients: [EMPTY_INGREDIENT_LINE],
     steps: [''],
-    tags: '',
+    tags: [],
   };
 }

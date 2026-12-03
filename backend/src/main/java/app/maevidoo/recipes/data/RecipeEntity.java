@@ -29,6 +29,7 @@ public class RecipeEntity {
 
     /** Attribute names, for the queries built in {@link RecipeSpecifications}. */
     static final String TAGS = "tags";
+    static final String TAG_NAME = "name";
     static final String SEARCH_TEXT = "searchText";
     static final String TITLE_SORT_KEY = "titleSortKey";
     static final String ID = "id";
@@ -88,10 +89,9 @@ public class RecipeEntity {
     /** Batch-loaded: the tags of a whole page of the list come in one query, not one per recipe. */
     @ElementCollection
     @CollectionTable(name = "recipe_tag", joinColumns = @JoinColumn(name = "recipe_id"))
-    @Column(name = "name", length = TAG_LENGTH, nullable = false)
     @OrderColumn(name = "position")
     @BatchSize(size = BATCH_SIZE)
-    private List<String> tags = new ArrayList<>();
+    private List<TagEntity> tags = new ArrayList<>();
 
     protected RecipeEntity() {
         // for JPA
@@ -113,7 +113,7 @@ public class RecipeEntity {
         this.steps.clear();
         input.steps().forEach(s -> steps.add(new StepEntity(s.text())));
         this.tags.clear();
-        this.tags.addAll(input.tags());
+        input.tags().forEach(t -> tags.add(TagEntity.of(t)));
         this.searchText = SearchText.of(input.title(),
                 input.ingredients().stream().map(i -> i.name()).toList(), input.tags());
         this.editedAt = now;
@@ -156,6 +156,6 @@ public class RecipeEntity {
     }
 
     public List<String> tags() {
-        return List.copyOf(tags);
+        return tags.stream().map(TagEntity::name).toList();
     }
 }

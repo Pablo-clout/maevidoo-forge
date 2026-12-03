@@ -54,8 +54,8 @@ describe('RecipesFacadeImpl', () => {
     expect(facade.hasMore()).toBe(false);
   });
 
-  it('load with a filter: kept for the next pages; loadTags reads the tags in use', async () => {
-    const filter = { query: 'tarte', category: 'dessert' as const, tag: 'été' };
+  it('load with a filter: kept for the next pages; suggestTags reads the tags holding the text', async () => {
+    const filter = { query: 'tarte', category: 'dessert' as const, tags: ['été'] };
     repository.list.mockResolvedValue(page(0, true, 1));
     facade.load(ListPage.First, filter);
     expect(facade.filter()).toEqual(filter);
@@ -66,10 +66,13 @@ describe('RecipesFacadeImpl', () => {
     expect(repository.list.mock.calls[1].slice(0, 2)).toEqual([1, filter]);
 
     repository.tags.mockResolvedValue([{ name: 'été', recipes: 1 }]);
-    facade.loadTags();
-    expect(facade.statusTags()).toBe('loading');
-    await vi.waitFor(() => expect(facade.tags()).toEqual([{ name: 'été', recipes: 1 }]));
-    expect(facade.statusTags()).toBe('success');
+    facade.suggestTags('et');
+    expect(repository.tags.mock.calls[0][0]).toBe('et');
+    await vi.waitFor(() => expect(facade.tagSuggestions()).toEqual([{ name: 'été', recipes: 1 }]));
+
+    repository.tags.mockRejectedValue({ status: 0, code: null, fields: [] });
+    facade.suggestTags('x');
+    await vi.waitFor(() => expect(facade.tagSuggestions()).toEqual([]));
   });
 
   it('load: an error, and the latest request wins', async () => {

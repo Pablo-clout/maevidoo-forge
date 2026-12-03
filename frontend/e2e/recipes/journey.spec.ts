@@ -98,25 +98,33 @@ test('a long list comes in pages: "See more recipes" adds the next one', async (
   await expect(page.getByRole('button', { name: fr.list.more })).toHaveCount(0);
 });
 
-test('tidy and find: a category and tags, then search and filter the list', async ({ page }) => {
+test('tidy and find: a category and tags as chips, then search and filter the list', async ({ page }) => {
   const at = new Date().toISOString();
   const base = { servings: 4, steps: [{ text: 'Cuire.' }], version: 0, createdAt: at, editedAt: at };
   const api = await simulateApi(page, [
     { ...base, id: 1, title: 'Poulet rôti', category: 'main', ingredients: [{ quantity: null, unit: null, name: 'poulet' }], tags: ['rapide'] },
-    { ...base, id: 2, title: 'Crème brûlée', category: 'dessert', ingredients: [{ quantity: null, unit: null, name: 'œufs' }], tags: [] },
+    { ...base, id: 2, title: 'Crème brûlée', category: 'dessert', ingredients: [{ quantity: null, unit: null, name: 'œufs' }], tags: ['été'] },
   ]);
 
-  // A new recipe with its category and tags
+  // A new recipe: its category, an existing tag picked from the suggestions, a new one with Enter
   await page.goto('/recipes/new');
   await page.getByLabel(fr.form.title).fill('Tarte aux pommes');
   await page.getByLabel(fr.form.name).fill('pommes');
   await page.getByRole('textbox', { name: fr.form.step.replace('{{number}}', '1'), exact: true }).fill('Cuire.');
   await page.getByLabel(fr.form.category).selectOption({ label: fr.categories.dessert });
-  await page.getByLabel(fr.form.tags).fill('Rapide, été');
+  const tags = page.getByRole('combobox', { name: fr.form.tags });
+  await tags.fill('rap');
+  await page.getByRole('option', { name: 'rapide', exact: true }).click();
+  await tags.fill('Été');
+  await expect(page.getByRole('option', { name: 'été', exact: true })).toBeVisible();
+  await tags.press('ArrowDown');
+  await tags.press('ArrowDown');
+  await tags.press('Enter');
+  await tags.fill('Goûter');
+  await tags.press('Enter');
   await page.getByRole('button', { name: fr.form.save }).click();
   await expect(page).toHaveURL(/\/recipes\/3$/);
-  expect(api.recipes.get(3)).toMatchObject({ category: 'dessert', tags: ['rapide', 'été'] });
-  await expect(page.getByText(fr.categories.dessert, { exact: false }).first()).toBeVisible();
+  expect(api.recipes.get(3)).toMatchObject({ category: 'dessert', tags: ['rapide', 'été', 'goûter'] });
 
   // A tag of the card opens the list filtered on it
   await page.getByRole('link', { name: 'rapide', exact: true }).click();
@@ -124,12 +132,20 @@ test('tidy and find: a category and tags, then search and filter the list', asyn
   const cards = page.locator('.recipes').getByRole('listitem');
   await expect(cards).toHaveText([/Poulet rôti/, /Tarte aux pommes/]);
 
-  // Category on top of the tag, then the search, accents ignored
-  await page.getByRole('link', { name: fr.categories.dessert, exact: true }).click();
+  // A second tag from the suggestions (accents ignored): recipes with both
+  const filter = page.getByRole('combobox', { name: fr.list.tags });
+  await filter.fill('ete');
+  await page.getByRole('option', { name: 'été', exact: true }).click();
+  await expect(page).toHaveURL(/tag=rapide&tag=%C3%A9t%C3%A9$/);
   await expect(cards).toHaveText([/Tarte aux pommes/]);
-  await page.getByRole('link', { name: fr.list.allCategories, exact: true }).click();
-  await page.getByRole('link', { name: 'rapide', exact: true }).click();
+
+  // Remove both chips, then a category and the search
+  await page.getByRole('button', { name: fr.list.removeTag.replace('{{tag}}', 'rapide') }).click();
+  await page.getByRole('button', { name: fr.list.removeTag.replace('{{tag}}', 'été') }).click();
   await expect(page).toHaveURL(/\/recipes$/);
+  await page.getByRole('link', { name: fr.categories.dessert, exact: true }).click();
+  await expect(cards).toHaveText([/Crème brûlée/, /Tarte aux pommes/]);
+  await page.getByRole('link', { name: fr.list.allCategories, exact: true }).click();
   await page.getByRole('searchbox', { name: fr.list.search }).fill('creme');
   await expect(page).toHaveURL(/\?q=creme$/);
   await expect(cards).toHaveText([/Crème brûlée/]);

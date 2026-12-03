@@ -11,6 +11,7 @@ import app.maevidoo.recipes.api.TagSummary;
 import app.maevidoo.recipes.data.RecipeEntity;
 import app.maevidoo.recipes.data.RecipeRepository;
 import app.maevidoo.recipes.data.RecipeSpecifications;
+import app.maevidoo.recipes.data.TextFold;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -38,16 +39,21 @@ public class RecipeService {
     @Transactional(readOnly = true)
     public PageResult<RecipeSummary> list(PageQuery query, RecipeFilter filter) {
         Page<RecipeEntity> page = recipes.findAll(
-                RecipeSpecifications.matching(filter.words(), filter.category(), filter.tag()),
+                RecipeSpecifications.matching(filter.words(), filter.category(), filter.tags()),
                 PageRequest.of(query.page(), query.size(), RecipeSpecifications.LIST_ORDER));
         return new PageResult<>(page.getContent().stream().map(RecipeMapper::toSummary).toList(), query.page(),
                 query.size(), page.getTotalElements(), page.getTotalPages());
     }
 
-    /** One page of the tags in use, by name, with the number of recipes that carry each. */
+    /**
+     * One page of the tags in use that hold {@code text} (case and accents ignored; blank or null: all of them),
+     * the most used first, then by name, with the number of recipes that carry each.
+     */
     @Transactional(readOnly = true)
-    public PageResult<TagSummary> tags(PageQuery query) {
-        Page<TagSummary> page = recipes.findTags(PageRequest.of(query.page(), query.size()));
+    public PageResult<TagSummary> tags(PageQuery query, String text) {
+        String folded = text == null ? "" : TextFold.fold(RecipeValidator.trim(text));
+        Page<TagSummary> page = recipes.findTags(RecipeSpecifications.containing(folded),
+                PageRequest.of(query.page(), query.size()));
         return new PageResult<>(page.getContent(), query.page(), query.size(), page.getTotalElements(),
                 page.getTotalPages());
     }

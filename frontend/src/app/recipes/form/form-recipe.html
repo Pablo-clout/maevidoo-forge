@@ -102,12 +102,18 @@
 
   <section class="section" aria-labelledby="form-tidy">
     <h2 id="form-tidy">{{ 'form.tidy' | transloco }}</h2>
-    <ui-field-text
+    <ui-field-chips
       [label]="'form.tags' | transloco"
       [hint]="'form.tagsHint' | transloco"
-      [(value)]="tags"
+      [(values)]="tags"
+      [suggestions]="tagSuggestions()"
+      [allowNew]="true"
+      [normalize]="cleanTag"
+      [removeLabel]="removeTag"
+      [newLabel]="newTag"
       [error]="textError('tags')"
       [attr.data-error]="textError('tags') ? 'true' : null"
+      (typed)="tagTyped.emit($event)"
     />
   </section>
 </form>

@@ -51,6 +51,8 @@ interface EditStart {
         [reloadPossible]="reloadPossible()"
         (save)="save($event, start.version)"
         (abandon)="cancel()"
+        [tagSuggestions]="tagSuggestions()"
+        (tagTyped)="facade.suggestTags($event)"
         (reload)="reload()"
       />
     } @else if (state(); as state) {
@@ -61,6 +63,7 @@ interface EditStart {
 })
 export class EditContainer implements ScreenWithInput {
   protected readonly facade = inject(RecipesFacade);
+  protected readonly tagSuggestions = computed(() => this.facade.tagSuggestions().map((t) => t.name));
   private readonly router = inject(Router);
   private readonly focus = inject(FocusArrival);
   private readonly injector = inject(Injector);

@@ -4,6 +4,7 @@ export { UiBarActions } from './action-bar';
 export { UiButton, type ButtonVariant } from './button';
 export { UiFieldText, type ModeInput } from './text-field';
 export { UiFieldSelect, type SelectOption } from './select-field';
+export { UiFieldChips } from './chips-field';
 export { UiLoading } from './loading';
 export { UiDialogConfirmation } from './confirm-dialog';
 export { UiLink, type LinkQuery, type LinkVariant } from './link';

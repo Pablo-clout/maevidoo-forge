@@ -26,8 +26,8 @@ function matches(recipe: Recipe, query: URLSearchParams): boolean {
   const words = fold(query.get('q') ?? '').split(/\s+/).filter(Boolean);
   const text = fold([recipe.title, ...recipe.ingredients.map((i) => i.name), ...recipe.tags].join('\n'));
   const category = query.get('category');
-  const tag = query.get('tag')?.trim().toLowerCase();
-  return words.every((w) => text.includes(w)) && (!category || recipe.category === category) && (!tag || recipe.tags.includes(tag));
+  const tags = query.getAll('tag').map((t) => t.trim().toLowerCase());
+  return words.every((w) => text.includes(w)) && (!category || recipe.category === category) && tags.every((t) => recipe.tags.includes(t));
 }
 
 /** The API's cleaning of the tags. */
@@ -51,10 +51,17 @@ export async function simulateApi(page: Page, start: Recipe[] = []) {
     const id = raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : null;
 
     if (path === '/api/recipes/tags' && method === 'GET') {
+      const query = new URL(request.url()).searchParams;
+      const typed = fold((query.get('q') ?? '').trim());
+      const size = Number(query.get('size') ?? 20);
       const counts = new Map<string, number>();
       for (const r of recipes.values()) for (const t of r.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
-      const items = [...counts].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, n]) => ({ name, recipes: n }));
-      return route.fulfill({ json: { items, page: 0, size: 100, totalItems: items.length, totalPages: items.length ? 1 : 0 } });
+      const all = [...counts]
+        .filter(([name]) => fold(name).includes(typed))
+        .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1))
+        .map(([name, n]) => ({ name, recipes: n }));
+      const items = all.slice(0, size);
+      return route.fulfill({ json: { items, page: 0, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) } });
     }
     if (path === '/api/recipes' && method === 'GET') {
       const query = new URL(request.url()).searchParams;

@@ -7,8 +7,8 @@ import { RouterLink } from '@angular/router';
  */
 export type LinkVariant = 'text' | 'back' | 'main' | 'secondary' | 'card' | 'chip';
 
-/** Query parameters of a link; null removes one from the address. */
-export type LinkQuery = Readonly<Record<string, string | null>>;
+/** Query parameters of a link; null removes one from the address, a list repeats it. */
+export type LinkQuery = Readonly<Record<string, string | readonly string[] | null>>;
 
 /** In-app link wrapper (router navigation). The label is projected. */
 @Component({

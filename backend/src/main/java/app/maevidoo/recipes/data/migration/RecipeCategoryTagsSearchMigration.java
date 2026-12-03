@@ -19,7 +19,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Flyway migration 3 (recipes zone): the category of a recipe ({@code recipe.category}, the recipes
- * already stored become {@link RecipeCategory#OTHER}), its tags (table {@code recipe_tag}) and the text
+ * already stored become {@link RecipeCategory#OTHER}), its tags (table {@code recipe_tag}, each with the
+ * folded key its suggestions search on) and the text
  * the search looks into ({@code recipe.search_text}, filled here from the title and the ingredient names).
  * Written in Java because {@link SearchText} folds accents, which SQL could not do the same way.
  */
@@ -62,8 +63,10 @@ class RecipeCategoryTagsSearchMigration implements JavaMigration {
                     + "recipe_id BIGINT NOT NULL REFERENCES recipe (id) ON DELETE CASCADE, "
                     + "position INTEGER NOT NULL, "
                     + "name VARCHAR(" + RecipeEntity.TAG_LENGTH + ") NOT NULL, "
+                    + "fold_key VARCHAR(" + (RecipeEntity.TAG_LENGTH * 2) + ") NOT NULL, "
                     + "PRIMARY KEY (recipe_id, position))");
             ddl.execute("CREATE INDEX recipe_tag_name ON recipe_tag (name)");
+            ddl.execute("CREATE INDEX recipe_tag_fold_key ON recipe_tag (fold_key)");
             ddl.execute("ALTER TABLE recipe ADD COLUMN search_text VARCHAR(" + SearchText.MAX_LENGTH + ")");
         }
         fillSearchText(connection);

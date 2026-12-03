@@ -33,9 +33,11 @@
     "searchHint": "Titre, ingrédient ou étiquette",
     "categories": "Catégories",
     "allCategories": "Toutes",
-    "tags": "Étiquettes",
+    "tags": "Filtrer par étiquette",
     "noResult": "Aucune recette ne correspond.",
-    "clearFilters": "Tout afficher"
+    "clearFilters": "Tout afficher",
+    "tagsHint": "Tapez quelques lettres puis choisissez. Plusieurs étiquettes : les recettes qui les ont toutes.",
+    "removeTag": "Retirer le filtre « {{tag}} »"
   },
   "detail": {
     "loading": "Chargement de la recette…",
@@ -74,7 +76,7 @@
     "removeStep": "Retirer l'étape {{number}}",
     "tidy": "Rangement",
     "tags": "Étiquettes",
-    "tagsHint": "Facultatif. Séparez-les par des virgules, par exemple : rapide, été.",
+    "tagsHint": "Facultatif. Tapez une étiquette puis Entrée ; vos étiquettes existantes sont proposées.",
     "remove": "Retirer",
     "save": "Enregistrer",
     "saving": "Enregistrement…",
@@ -95,7 +97,9 @@
     "atLeast": {
       "ingredient": "un ingrédient",
       "step": "une étape"
-    }
+    },
+    "removeTag": "Retirer l'étiquette « {{tag}} »",
+    "newTag": "Ajouter « {{tag}} »"
   },
   "errors": {
     "required": "Ce champ est obligatoire.",

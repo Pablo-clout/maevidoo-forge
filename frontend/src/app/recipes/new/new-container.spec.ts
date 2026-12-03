@@ -1,5 +1,5 @@
 import { appError } from '@app/shared-state/core';
-import { button, field, fields, dialog, dialogOpen, messages, selectField } from '@app/ui-wrapper/testing';
+import { button, chipsField, field, fields, dialog, dialogOpen, messages, selectField } from '@app/ui-wrapper/testing';
 import { text } from '../../core/i18n/transloco-test';
 import { open, recipe } from '../screens.testing';
 import { NewContainer } from './new-container';
@@ -46,31 +46,50 @@ describe('New recipe (form)', () => {
     expect(category.options()).toEqual(
       ['starter', 'main', 'side', 'dessert', 'breakfast', 'drink', 'other'].map((c) => text(`categories.${c}`)),
     );
-    expect(field(root, text('form.tags')).value()).toBe('');
-    expect(field(root, text('form.tags')).hint()).toBe(text('form.tagsHint'));
+    expect(chipsField(root, text('form.tags')).chips()).toEqual([]);
+    expect(chipsField(root, text('form.tags')).hint()).toBe(text('form.tagsHint'));
   });
 
   // AC-1
-  it('sends the category chosen and the tags cleaned', async () => {
-    const { root, facade, fill, save } = await openNew();
+  it('tags as chips: existing ones suggested, a new one added with Enter or a comma, sent cleaned', async () => {
+    const { root, facade, fill, save, stable } = await openNew();
+    expect(facade.callsOf('suggestTags')).toEqual([['']]);
     await fill();
     selectField(root, text('form.category')).choose('dessert');
-    field(root, text('form.tags')).type(' Été, rapide ,été ');
+    let tags = chipsField(root, text('form.tags'));
+    tags.control.focus();
+    tags.type('ra');
+    expect(facade.callsOf('suggestTags').at(-1)).toEqual(['ra']);
+    facade.tagSuggestions.set([{ name: 'rapide', recipes: 4 }]);
+    await stable();
+    tags = chipsField(root, text('form.tags'));
+    expect(tags.options()).toEqual([text('form.newTag', { tag: 'ra' }), 'rapide']);
+    tags.pick('rapide');
+    await stable();
+    tags.type('  Été ');
+    tags.key('Enter');
+    await stable();
+    tags.type('fait maison,');
+    await stable();
+    tags = chipsField(root, text('form.tags'));
+    expect(tags.chips()).toEqual(['rapide', 'été', 'fait maison']);
+    expect(tags.removeLabel('été')).toBe(text('form.removeTag', { tag: 'été' }));
     await save();
-    expect(facade.callsOf('save')[0][0]).toMatchObject({ category: 'dessert', tags: ['été', 'rapide'] });
+    expect(facade.callsOf('save')[0][0]).toMatchObject({ category: 'dessert', tags: ['rapide', 'été', 'fait maison'] });
   });
 
   // AC-2
-  it('too many tags: the message under the field, nothing sent', async () => {
-    const { root, facade, fill, save } = await openNew();
+  it('too many tags: the message under the field, focus in it, nothing sent', async () => {
+    const { root, facade, fill, save, stable } = await openNew();
     await fill();
-    field(root, text('form.tags')).type(Array.from({ length: 11 }, (_, i) => `t${i}`).join(','));
+    const tags = chipsField(root, text('form.tags'));
+    tags.type(Array.from({ length: 11 }, (_, i) => `t${i}`).join(',') + ',');
+    await stable();
     await save();
     expect(facade.callsOf('save')).toEqual([]);
-    const tags = field(root, text('form.tags'));
-    expect(tags.error()).toContain(text('errors.tags.list_too_long', { max: 10 }));
-    expect(tags.linkedError()).toBe(true);
-    expect(tags.hasFocus()).toBe(true);
+    const after = chipsField(root, text('form.tags'));
+    expect(after.error()).toContain(text('errors.tags.list_too_long', { max: 10 }));
+    expect(after.hasFocus()).toBe(true);
   });
 
   it('adding a row puts the focus in it; "Remove" names its row; removing moves the focus back', async () => {

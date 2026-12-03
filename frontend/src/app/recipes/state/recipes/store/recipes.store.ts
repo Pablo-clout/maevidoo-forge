@@ -51,7 +51,7 @@ export const RecipesStore = signalStore(
     listItems: computed(() => store.list().value.items),
     /** Whether a page of the list is left to load. */
     hasMore: computed(() => store.list().value.nextPage !== null),
-    /** The tags in use, by name. */
+    /** The tags suggested for the text last typed in a tag field. */
     tagItems: computed(() => store.tags().value),
     /** The recipe opened, once loaded. */
     openRecipe: computed(() => store.recipe().value),
