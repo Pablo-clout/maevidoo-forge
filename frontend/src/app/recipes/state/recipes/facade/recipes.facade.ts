@@ -1,6 +1,6 @@
 import { Signal } from '@angular/core';
 import { AppError, Status } from '@app/shared-state/core';
-import { Recipe, RecipeSummary, RecipeInput } from '../model/recipes.model';
+import { Recipe, RecipeFilter, RecipeSummary, RecipeInput, TagSummary } from '../model/recipes.model';
 
 /** What a change needs to name: the recipe and the version that was read (optimistic lock). */
 export interface TargetEdit {
@@ -28,6 +28,11 @@ export abstract class RecipesFacade {
   abstract readonly hasMore: Signal<boolean>;
   /** Status of the last next page asked for (`load(ListPage.Next)`). */
   abstract readonly statusMore: Signal<Status>;
+  /** What the list shown was asked with (search, category, tag). */
+  abstract readonly filter: Signal<RecipeFilter>;
+  /** The tags in use, by name (`loadTags`). */
+  abstract readonly tags: Signal<readonly TagSummary[]>;
+  abstract readonly statusTags: Signal<Status>;
   /** The recipe opened by `select`, or null. */
   abstract readonly recipe: Signal<Recipe | null>;
   abstract readonly statusRecipe: Signal<Status>;
@@ -38,11 +43,14 @@ export abstract class RecipesFacade {
   abstract readonly errorDelete: Signal<AppError | null>;
 
   /**
-   * Loads the first page of the list (a new call replaces the one in flight), or with
-   * `ListPage.Next` adds the next page at the end. A next page is ignored when none is left, or
-   * while one or the first page is loading.
+   * Loads the first page of the list (a new call replaces the one in flight), with `filter` when
+   * given (it is kept for the next pages), else with the filter in force; or with `ListPage.Next`
+   * adds the next page at the end. A next page is ignored when none is left, or while one or the
+   * first page is loading.
    */
-  abstract load(page?: ListPage): void;
+  abstract load(page?: ListPage, filter?: RecipeFilter): void;
+  /** Loads the tags in use (a new call replaces the one in flight). */
+  abstract loadTags(): void;
   /** Opens a recipe by id; an id that is not a whole number is reported as not found (404). */
   abstract select(id: number): void;
   /**

@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
   input,
   model,
   viewChild,
@@ -31,7 +32,7 @@ let next = 0;
         [rows]="lines()"
         [value]="value()"
         [attr.aria-invalid]="error() ? 'true' : null"
-        [attr.aria-describedby]="error() ? idError : null"
+        [attr.aria-describedby]="describedBy()"
         (input)="type($event)"
         (focus)="showWhole($event)"
       ></textarea>
@@ -39,16 +40,19 @@ let next = 0;
       <input
         #control
         class="control"
-        type="text"
+        [type]="search() ? 'search' : 'text'"
         [id]="id"
         [value]="value()"
         [attr.inputmode]="inputMode()"
         [attr.autocomplete]="'off'"
-        [attr.enterkeyhint]="'next'"
+        [attr.enterkeyhint]="search() ? 'search' : 'next'"
         [attr.aria-invalid]="error() ? 'true' : null"
-        [attr.aria-describedby]="error() ? idError : null"
+        [attr.aria-describedby]="describedBy()"
         (input)="type($event)"
       />
+    }
+    @if (hint(); as text) {
+      <p class="hint" [id]="idHint">{{ text }}</p>
     }
     @if (error(); as text) {
       <p class="error" [id]="idError">
@@ -69,9 +73,17 @@ export class UiFieldText {
   readonly inputMode = input<ModeInput>('text');
   /** A narrow field (a quantity, a unit) that sits beside another one. */
   readonly compact = input(false);
+  /** A search box: the phone keyboard shows "Search" and the field can be cleared. */
+  readonly search = input(false);
+  /** A short help under the label (already translated), read with the field. */
+  readonly hint = input<string | null>(null);
 
   protected readonly id = `ui-field-${++next}`;
   protected readonly idError = `${this.id}-error`;
+  protected readonly idHint = `${this.id}-hint`;
+  protected readonly describedBy = computed(
+    () => [this.hint() ? this.idHint : null, this.error() ? this.idError : null].filter(Boolean).join(' ') || null,
+  );
 
   private readonly control = viewChild.required<ElementRef<HTMLInputElement | HTMLTextAreaElement>>('control');
 

@@ -1,5 +1,5 @@
 import { appError } from '@app/shared-state/core';
-import { button, field, fields, dialog, dialogOpen, messages } from '@app/ui-wrapper/testing';
+import { button, field, fields, dialog, dialogOpen, messages, selectField } from '@app/ui-wrapper/testing';
 import { text } from '../../core/i18n/transloco-test';
 import { open, recipe } from '../screens.testing';
 import { NewContainer } from './new-container';
@@ -41,6 +41,36 @@ describe('New recipe (form)', () => {
     expect(field(root, T.quantity).inputMode()).toBe('decimal');
     expect(fields(root, T.name).map((c) => c.value())).toEqual(['']);
     expect(field(root, T.step(1)).isMultiline()).toBe(true);
+    const category = selectField(root, text('form.category'));
+    expect(category.value()).toBe('main');
+    expect(category.options()).toEqual(
+      ['starter', 'main', 'side', 'dessert', 'breakfast', 'drink', 'other'].map((c) => text(`categories.${c}`)),
+    );
+    expect(field(root, text('form.tags')).value()).toBe('');
+    expect(field(root, text('form.tags')).hint()).toBe(text('form.tagsHint'));
+  });
+
+  // AC-1
+  it('sends the category chosen and the tags cleaned', async () => {
+    const { root, facade, fill, save } = await openNew();
+    await fill();
+    selectField(root, text('form.category')).choose('dessert');
+    field(root, text('form.tags')).type(' Été, rapide ,été ');
+    await save();
+    expect(facade.callsOf('save')[0][0]).toMatchObject({ category: 'dessert', tags: ['été', 'rapide'] });
+  });
+
+  // AC-2
+  it('too many tags: the message under the field, nothing sent', async () => {
+    const { root, facade, fill, save } = await openNew();
+    await fill();
+    field(root, text('form.tags')).type(Array.from({ length: 11 }, (_, i) => `t${i}`).join(','));
+    await save();
+    expect(facade.callsOf('save')).toEqual([]);
+    const tags = field(root, text('form.tags'));
+    expect(tags.error()).toContain(text('errors.tags.list_too_long', { max: 10 }));
+    expect(tags.linkedError()).toBe(true);
+    expect(tags.hasFocus()).toBe(true);
   });
 
   it('adding a row puts the focus in it; "Remove" names its row; removing moves the focus back', async () => {
@@ -122,7 +152,16 @@ describe('New recipe (form)', () => {
     await stable();
     await save();
     expect(facade.callsOf('save')).toEqual([
-      [{ title: 'Crêpes', servings: 4, ingredients: [{ quantity: 0.5, unit: 'kg', name: 'farine' }], steps: [{ text: 'Mélanger.' }] }],
+      [
+        {
+          title: 'Crêpes',
+          servings: 4,
+          category: 'main',
+          ingredients: [{ quantity: 0.5, unit: 'kg', name: 'farine' }],
+          steps: [{ text: 'Mélanger.' }],
+          tags: [],
+        },
+      ],
     ]);
     await vi.waitFor(() => expect(router.url).toBe('/recipes/12'));
   });

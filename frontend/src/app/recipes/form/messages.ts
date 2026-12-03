@@ -18,7 +18,11 @@ const MAX_LENGTH: Readonly<Record<string, number>> = {
   name: LIMITS.name,
   unit: LIMITS.unit,
   text: LIMITS.step,
+  tags: LIMITS.tag,
 };
+
+/** Fields whose errors have their own texts (`errors.<field>.<code>` of fr.json). */
+const OWN_MESSAGES: readonly string[] = ['tags', 'category'];
 
 /** Smallest quantity the API accepts: one unit of the last allowed decimal. */
 const QUANTITY_MIN = 10 ** -LIMITS.quantityDecimals;
@@ -40,7 +44,7 @@ function paramsOf(field: string, code: FieldErrorCode): Record<string, string | 
     case FieldErrorCode.ListEmpty:
       return { what: field === 'ingredients' ? 'form.atLeast.ingredient' : 'form.atLeast.step' };
     case FieldErrorCode.ListTooLong:
-      return { max: LIMITS.linesMax };
+      return { max: fieldName === 'tags' ? LIMITS.tagsMax : LIMITS.linesMax };
     case FieldErrorCode.Required:
     case FieldErrorCode.Conflict:
       return {};
@@ -52,6 +56,10 @@ function paramsOf(field: string, code: FieldErrorCode): Record<string, string | 
  * server's text. `params.what`, when present, is itself a key the view translates first.
  */
 export function messageOfField(error: ErrorInput): Text {
+  // the tags are one field holding several entries, the category a choice: their texts are their own
+  if (OWN_MESSAGES.includes(error.field)) {
+    return { key: `errors.${error.field}.${error.code}`, params: paramsOf(error.field, error.code) };
+  }
   return { key: errorKey(error.code), params: paramsOf(error.field, error.code) };
 }
 

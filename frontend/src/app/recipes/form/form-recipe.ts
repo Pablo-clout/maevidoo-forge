@@ -16,15 +16,21 @@ import {
   viewChildren,
 } from '@angular/core';
 import {
+  SelectOption,
   UiBarActions,
   UiButton,
+  UiFieldSelect,
   UiFieldText,
   UiDialogConfirmation,
   UiMessage,
 } from '@app/ui-wrapper';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe, TranslocoService, translateObjectSignal } from '@jsverse/transloco';
 import {
+  DEFAULT_CATEGORY,
   DraftRecipe,
+  RECIPE_CATEGORIES,
+  RecipeCategory,
+  isRecipeCategory,
   Match,
   ErrorInput,
   RecipeInput,
@@ -64,7 +70,7 @@ const step = (text = ''): EditedStepLine => ({ key: ++next, text: signal(text) }
 @Component({
   selector: 'app-form-recipe',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiBarActions, UiButton, UiFieldText, UiDialogConfirmation, UiMessage, TranslocoPipe],
+  imports: [UiBarActions, UiButton, UiFieldSelect, UiFieldText, UiDialogConfirmation, UiMessage, TranslocoPipe],
   templateUrl: './form-recipe.html',
   styleUrl: './form-recipe.css',
   host: { '(window:beforeunload)': 'beforeUnload($event)' },
@@ -88,18 +94,31 @@ export class FormRecipe {
 
   protected readonly title = signal('');
   protected readonly servings = signal('');
+  protected readonly category = signal<string>(DEFAULT_CATEGORY);
+  protected readonly tags = signal('');
   protected readonly ingredients = signal<readonly EditedIngredientLine[]>([]);
   protected readonly steps = signal<readonly EditedStepLine[]>([]);
   protected readonly errors = signal<ReadonlyMap<string, ErrorInput>>(new Map());
   protected readonly dialogExit = signal(false);
   protected readonly dialogReload = signal(false);
 
-  private readonly draft = computed<DraftRecipe>(() => ({
-    title: this.title(),
-    servings: this.servings(),
-    ingredients: this.ingredients().map((l) => ({ quantity: l.quantity(), unit: l.unit(), name: l.name() })),
-    steps: this.steps().map((e) => e.text()),
-  }));
+  private readonly draft = computed<DraftRecipe>(() => {
+    const category = this.category();
+    return {
+      title: this.title(),
+      servings: this.servings(),
+      category: isRecipeCategory(category) ? category : DEFAULT_CATEGORY,
+      ingredients: this.ingredients().map((l) => ({ quantity: l.quantity(), unit: l.unit(), name: l.name() })),
+      steps: this.steps().map((e) => e.text()),
+      tags: this.tags(),
+    };
+  });
+  /** The category labels (`categories.<code>` of fr.json), once the texts are loaded. */
+  private readonly categoryLabels = translateObjectSignal('categories');
+  protected readonly categoryOptions = computed<readonly SelectOption[]>(() => {
+    const labels = this.categoryLabels() as Partial<Record<RecipeCategory, string>>;
+    return RECIPE_CATEGORIES.map((value) => ({ value, label: labels[value] ?? value }));
+  });
   private readonly start = signal('');
   /** Whether what is typed differs from what the form started from. */
   readonly edited = computed(() => JSON.stringify(this.draft()) !== this.start());
@@ -225,6 +244,8 @@ export class FormRecipe {
   private fill(draft: DraftRecipe): void {
     this.title.set(draft.title);
     this.servings.set(draft.servings);
+    this.category.set(draft.category);
+    this.tags.set(draft.tags);
     this.ingredients.set(draft.ingredients.map((l) => ingredient(l.quantity, l.unit, l.name)));
     this.steps.set(draft.steps.map((t) => step(t)));
     this.errors.set(new Map());
@@ -245,7 +266,7 @@ export class FormRecipe {
 
   /** "ingredients[2].name" → "i<row key>.name"; null when no displayed field matches. */
   private fieldKey(field: string): string | null {
-    if (['title', 'servings', 'ingredients', 'steps'].includes(field)) return field;
+    if (['title', 'servings', 'category', 'tags', 'ingredients', 'steps'].includes(field)) return field;
     const m = /^(ingredients|steps)\[(\d+)\]\.(quantity|unit|name|text)$/.exec(field);
     if (!m) return null;
     const line = (m[1] === 'ingredients' ? this.ingredients() : this.steps())[Number(m[2])];

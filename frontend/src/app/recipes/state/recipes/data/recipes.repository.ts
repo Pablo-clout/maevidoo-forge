@@ -1,9 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, firstValueFrom, fromEvent, takeUntil } from 'rxjs';
-import { LIST_PAGE_SIZE, Recipe, RecipePage, RecipeInput } from '../model/recipes.model';
-import { RecipeDto, RecipeEditDto, RecipePageDto } from './recipes.dto';
-import { toAppError, toInputDto, toPage, toRecipe } from './recipes.mapper';
+import { LIST_PAGE_SIZE, NO_FILTER, Recipe, RecipeFilter, RecipePage, RecipeInput, TAGS_PAGE_SIZE, TagSummary } from '../model/recipes.model';
+import { RecipeDto, RecipeEditDto, RecipePageDto, TagPageDto } from './recipes.dto';
+import { toAppError, toInputDto, toPage, toRecipe, toTags } from './recipes.mapper';
 
 const BASE = '/api/recipes';
 
@@ -15,10 +15,23 @@ const BASE = '/api/recipes';
 export class RecipesRepository {
   private readonly http = inject(HttpClient);
 
-  /** GET /api/recipes?page=…&size=…: one page of the list, in the API's order (by title). */
-  async list(page: number, signal?: AbortSignal): Promise<RecipePage> {
-    const params = new HttpParams().set('page', page).set('size', LIST_PAGE_SIZE);
+  /**
+   * GET /api/recipes?page=…&size=…[&q=…][&category=…][&tag=…]: one page of the list, in the API's
+   * order (by title); a filter left empty is not sent.
+   */
+  async list(page: number, filter: RecipeFilter = NO_FILTER, signal?: AbortSignal): Promise<RecipePage> {
+    let params = new HttpParams().set('page', page).set('size', LIST_PAGE_SIZE);
+    const query = filter.query.trim();
+    if (query) params = params.set('q', query);
+    if (filter.category) params = params.set('category', filter.category);
+    if (filter.tag) params = params.set('tag', filter.tag);
     return toPage(await this.wait(this.http.get<RecipePageDto>(BASE, { params }), signal));
+  }
+
+  /** GET /api/recipes/tags: the tags in use (first page, up to 100), by name. */
+  async tags(signal?: AbortSignal): Promise<TagSummary[]> {
+    const params = new HttpParams().set('page', 0).set('size', TAGS_PAGE_SIZE);
+    return toTags(await this.wait(this.http.get<TagPageDto>(`${BASE}/tags`, { params }), signal));
   }
 
   /** GET /api/recipes/{id} */

@@ -13,6 +13,12 @@ export interface FieldHarness {
   value(): string;
   /** The message under the field, or null. */
   error(): string | null;
+  /** The help under the label, or null; read with the field when shown. */
+  hint(): string | null;
+  /** Whether the hint is tied to the control. */
+  linkedHint(): boolean;
+  /** The kind of the native input (`text`, `search`). */
+  kind(): string | null;
   isInvalid(): boolean;
   /** Whether the error is tied to the control (`aria-describedby` points at it). */
   linkedError(): boolean;
@@ -26,10 +32,12 @@ export interface FieldHarness {
 function fieldHarness(host: Element): FieldHarness {
   const control = host.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
   if (!control) throw new Error('ui-field-text without a control');
-  const elementError = () => {
-    const id = control.getAttribute('aria-describedby');
-    return id ? host.querySelector(`[id="${id}"]`) : null;
-  };
+  const described = () =>
+    (control.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .filter(Boolean)
+      .map((id) => host.querySelector(`[id="${id}"]`));
+  const elementError = () => described().find((e) => e?.classList.contains('error')) ?? null;
   return {
     label: text(host.querySelector('label')),
     control,
@@ -39,6 +47,9 @@ function fieldHarness(host: Element): FieldHarness {
     },
     value: () => control.value,
     error: () => (host.querySelector('.error') ? text(host.querySelector('.error')) : null),
+    hint: () => (host.querySelector('.hint') ? text(host.querySelector('.hint')) : null),
+    linkedHint: () => described().some((e) => e?.classList.contains('hint')),
+    kind: () => control.getAttribute('type'),
     isInvalid: () => control.getAttribute('aria-invalid') === 'true',
     linkedError: () => !!elementError() && text(elementError()) !== '',
     hasFocus: () => control.ownerDocument.activeElement === control,
@@ -123,6 +134,8 @@ export interface LinkHarness {
   href(): string | null;
   click(): void;
   hasFocus(): boolean;
+  /** Whether the link is marked as the one in force (`aria-current`). */
+  isCurrent(): boolean;
 }
 
 /** The link whose visible text is `name`. */
@@ -135,6 +148,41 @@ export function link(root: Element, name: string): LinkHarness {
     href: () => element.getAttribute('href'),
     click: () => element.click(),
     hasFocus: () => element.ownerDocument.activeElement === element,
+    isCurrent: () => element.getAttribute('aria-current') === 'true',
+  };
+}
+
+/** The visible texts of every link under `root` with this look (`chip`, `card`…), in page order. */
+export function linkTexts(root: Element, variant: string): string[] {
+  return [...root.querySelectorAll<HTMLAnchorElement>(`ui-link a.link--${variant}`)].map((a) => text(a));
+}
+
+/** A select field (`ui-field-select`). */
+export interface SelectHarness {
+  readonly label: string;
+  readonly control: HTMLSelectElement;
+  choose(value: string): void;
+  value(): string;
+  /** The labels of the choices, in order. */
+  options(): string[];
+  error(): string | null;
+}
+
+/** The select field labelled `label`. */
+export function selectField(root: Element, label: string): SelectHarness {
+  const host = [...root.querySelectorAll('ui-field-select')].find((h) => text(h.querySelector('label')) === label);
+  const control = host?.querySelector('select');
+  if (!host || !control) throw new Error(`No select field « ${label} »`);
+  return {
+    label,
+    control,
+    choose(value) {
+      control.value = value;
+      control.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    value: () => control.value,
+    options: () => [...control.options].map((o) => text(o)),
+    error: () => (host.querySelector('.error') ? text(host.querySelector('.error')) : null),
   };
 }
 

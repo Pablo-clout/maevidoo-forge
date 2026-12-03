@@ -1,7 +1,7 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { AppError, HttpStatus, LastWins, appError } from '@app/shared-state/core';
 import { RecipesRepository } from '../data/recipes.repository';
-import { ApiErrorCode, Recipe, RecipeInput } from '../model/recipes.model';
+import { ApiErrorCode, Recipe, RecipeFilter, RecipeInput } from '../model/recipes.model';
 import { RecipesStore } from '../store/recipes.store';
 import { ListPage, TargetEdit, RecipesFacade } from './recipes.facade';
 
@@ -14,6 +14,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
   private readonly repository = inject(RecipesRepository);
   private readonly requestList = new LastWins();
   private readonly requestMore = new LastWins();
+  private readonly requestTags = new LastWins();
   private readonly requestRecipe = new LastWins();
   /**
    * Bumped by `select` and `reset` (a screen opening): a save or removal started before it is
@@ -27,6 +28,9 @@ export class RecipesFacadeImpl extends RecipesFacade {
   readonly statusList = computed(() => this.store.list().status);
   readonly hasMore = this.store.hasMore;
   readonly statusMore = computed(() => this.store.more().status);
+  readonly filter = this.store.filter;
+  readonly tags = this.store.tagItems;
+  readonly statusTags = computed(() => this.store.tags().status);
   readonly recipe = this.store.openRecipe;
   readonly statusRecipe = computed(() => this.store.recipe().status);
   readonly errorRecipe = computed(() => this.store.recipe().error);
@@ -35,15 +39,16 @@ export class RecipesFacadeImpl extends RecipesFacade {
   readonly statusDelete = computed(() => this.store.delete().status);
   readonly errorDelete = computed(() => this.store.delete().error);
 
-  load(page: ListPage = ListPage.First): void {
+  load(page: ListPage = ListPage.First, filter?: RecipeFilter): void {
     if (page === ListPage.Next) {
       this.loadNext();
       return;
     }
     this.requestMore.cancel();
     const signal = this.requestList.next();
+    if (filter) this.store.setFilter(filter);
     this.store.start('list');
-    this.repository.list(FIRST_PAGE, signal).then(
+    this.repository.list(FIRST_PAGE, this.store.filter(), signal).then(
       (first) => !signal.aborted && this.store.firstPage(first),
       (error: AppError) => !signal.aborted && this.store.fail('list', error),
     );
@@ -55,9 +60,18 @@ export class RecipesFacadeImpl extends RecipesFacade {
     if (next === null || busy) return;
     const signal = this.requestMore.next();
     this.store.start('more');
-    this.repository.list(next, signal).then(
+    this.repository.list(next, this.store.filter(), signal).then(
       (page) => !signal.aborted && this.store.nextPage(page),
       (error: AppError) => !signal.aborted && this.store.fail('more', error),
+    );
+  }
+
+  loadTags(): void {
+    const signal = this.requestTags.next();
+    this.store.start('tags');
+    this.repository.tags(signal).then(
+      (tags) => !signal.aborted && this.store.succeed('tags', tags),
+      (error: AppError) => !signal.aborted && this.store.fail('tags', error),
     );
   }
 
@@ -124,6 +138,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
     this.generation++;
     this.requestList.cancel();
     this.requestMore.cancel();
+    this.requestTags.cancel();
     this.requestRecipe.cancel();
     this.store.reset();
   }

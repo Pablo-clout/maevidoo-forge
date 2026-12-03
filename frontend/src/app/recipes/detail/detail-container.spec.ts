@@ -15,13 +15,24 @@ describe('Recipe detail', () => {
     expect(facade.callsOf('select')).toEqual([[7]]);
     expect(root.querySelector('h1')?.textContent).toContain('Crêpes');
     expect(root.textContent).toContain(text('common.servings.other', { number: 4 }));
-    expect([...root.querySelectorAll('ul li')].map((li) => li.textContent?.trim())).toEqual(['200 g farine', '0,5 citron', 'sel']);
+    expect([...root.querySelectorAll('ul.ingredients li')].map((li) => li.textContent?.trim())).toEqual(['200 g farine', '0,5 citron', 'sel']);
     const steps = [...root.querySelectorAll('ol li')].map((li) => li.textContent?.trim());
     expect(steps).toEqual(['Mélanger.\nLaisser reposer.', 'Cuire.']);
     expect(link(root, text('detail.edit')).href()).toBe('/recipes/7/edit');
     expect(link(root, text('common.myRecipes')).href()).toBe('/recipes');
     expect(button(root, text('detail.deleteButton'))).toBeTruthy();
     expect(TestBed.inject(Title).getTitle()).toBe('Crêpes');
+  });
+
+  // AC-3
+  it('shows the category and the tags, each a link to the list filtered on it', async () => {
+    const { root } = await open('/recipes/7', DetailContainer, {
+      ...loaded,
+      recipe: recipe({ category: 'dessert', tags: ['été', 'fait maison'] }),
+    });
+    expect(root.querySelector('.servings')?.textContent).toContain(text('categories.dessert'));
+    expect(link(root, 'été').href()).toBe('/recipes?tag=%C3%A9t%C3%A9');
+    expect(link(root, 'fait maison').href()).toBe('/recipes?tag=fait%20maison');
   });
 
   it('404, or an id that is not a number: "recipe missing" and a link to the list', async () => {

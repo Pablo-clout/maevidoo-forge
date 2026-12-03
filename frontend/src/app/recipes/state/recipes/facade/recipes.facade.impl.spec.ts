@@ -7,14 +7,16 @@ import { ListPage, RecipesFacade } from './recipes.facade';
 import { RecipesFacadeImpl } from './recipes.facade.impl';
 
 const recipe: Recipe = {
-  id: 7, title: 'Crêpes', servings: 4, version: 0, createdAt: '', editedAt: '',
-  ingredients: [{ quantity: 200, unit: 'g', name: 'farine' }], steps: [{ text: 'Mélanger.' }],
+  id: 7, title: 'Crêpes', servings: 4, category: 'dessert', version: 0, createdAt: '', editedAt: '',
+  ingredients: [{ quantity: 200, unit: 'g', name: 'farine' }], steps: [{ text: 'Mélanger.' }], tags: [],
 };
-const input: RecipeInput = { title: 'Crêpes', servings: 4, ingredients: recipe.ingredients, steps: recipe.steps };
+const input: RecipeInput = {
+  title: 'Crêpes', servings: 4, category: 'dessert', ingredients: recipe.ingredients, steps: recipe.steps, tags: [],
+};
 
 /** A page of the list holding recipes with these ids. */
 const page = (number: number, hasMore: boolean, ...ids: number[]): RecipePage => ({
-  items: ids.map((id) => ({ id, title: `R${id}`, servings: 4, editedAt: '' })),
+  items: ids.map((id) => ({ id, title: `R${id}`, servings: 4, category: 'main' as const, tags: [], editedAt: '' })),
   page: number,
   hasMore,
 });
@@ -32,7 +34,7 @@ describe('RecipesFacadeImpl', () => {
   let facade: RecipesFacade;
 
   beforeEach(() => {
-    repository = { list: vi.fn(), read: vi.fn(), create: vi.fn(), edit: vi.fn(), delete: vi.fn() };
+    repository = { list: vi.fn(), tags: vi.fn(), read: vi.fn(), create: vi.fn(), edit: vi.fn(), delete: vi.fn() };
     TestBed.configureTestingModule({
       providers: [RecipesStore, { provide: RecipesRepository, useValue: repository }, { provide: RecipesFacade, useClass: RecipesFacadeImpl }],
     });
@@ -52,13 +54,31 @@ describe('RecipesFacadeImpl', () => {
     expect(facade.hasMore()).toBe(false);
   });
 
+  it('load with a filter: kept for the next pages; loadTags reads the tags in use', async () => {
+    const filter = { query: 'tarte', category: 'dessert' as const, tag: 'été' };
+    repository.list.mockResolvedValue(page(0, true, 1));
+    facade.load(ListPage.First, filter);
+    expect(facade.filter()).toEqual(filter);
+    expect(repository.list.mock.calls[0].slice(0, 2)).toEqual([0, filter]);
+    await Promise.resolve();
+    await Promise.resolve();
+    facade.load(ListPage.Next);
+    expect(repository.list.mock.calls[1].slice(0, 2)).toEqual([1, filter]);
+
+    repository.tags.mockResolvedValue([{ name: 'été', recipes: 1 }]);
+    facade.loadTags();
+    expect(facade.statusTags()).toBe('loading');
+    await vi.waitFor(() => expect(facade.tags()).toEqual([{ name: 'été', recipes: 1 }]));
+    expect(facade.statusTags()).toBe('success');
+  });
+
   it('load: an error, and the latest request wins', async () => {
     const first = deferred<RecipePage>();
     const second = deferred<RecipePage>();
     repository.list.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     facade.load();
     facade.load();
-    expect((repository.list.mock.calls[0][1] as AbortSignal).aborted).toBe(true);
+    expect((repository.list.mock.calls[0][2] as AbortSignal).aborted).toBe(true);
     second.reject(appError(0));
     first.resolve(page(0, false, 1));
     await Promise.allSettled([first.promise, second.promise]);
@@ -103,7 +123,7 @@ describe('RecipesFacadeImpl', () => {
     repository.list.mockReturnValueOnce(late.promise).mockResolvedValueOnce(page(0, false, 5));
     facade.load(ListPage.Next);
     facade.load();
-    expect((repository.list.mock.calls[2][1] as AbortSignal).aborted).toBe(true);
+    expect((repository.list.mock.calls[2][2] as AbortSignal).aborted).toBe(true);
     late.resolve(page(1, false, 9));
     await vi.waitFor(() => expect(facade.list().map((r) => r.id)).toEqual([5]));
     expect(facade.statusMore()).toBe('idle');

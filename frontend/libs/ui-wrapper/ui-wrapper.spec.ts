@@ -1,20 +1,25 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { button, field, loadingVisible, dialog, link, messages } from './testing';
+import { button, field, loadingVisible, dialog, link, messages, selectField } from './testing';
 import { UiButton } from './button';
 import { UiFieldText } from './text-field';
+import { UiFieldSelect } from './select-field';
 import { UiLoading } from './loading';
 import { UiDialogConfirmation } from './confirm-dialog';
 import { UiLink } from './link';
 import { UiMessage } from './message';
 
 @Component({
-  imports: [UiButton, UiFieldText, UiLoading, UiDialogConfirmation, UiLink, UiMessage],
+  imports: [UiButton, UiFieldText, UiFieldSelect, UiLoading, UiDialogConfirmation, UiLink, UiMessage],
   template: `
     <ui-field-text label="Title" [(value)]="title" [error]="error()" />
     <ui-field-text label="Quantity" inputMode="decimal" />
     <ui-field-text label="Step" [multiline]="true" />
+    <ui-field-text label="Tags" hint="Separated by commas" [error]="error()" />
+    <ui-field-text label="Search" [search]="true" />
+    <ui-field-select label="Category" [options]="options" [(value)]="category" />
+    <ui-link to="/recipes" [query]="{ tag: 'quick' }" variant="chip" [current]="true">quick</ui-link>
     <ui-button variant="main" [busy]="busy()" (press)="presses = presses + 1">Save</ui-button>
     <ui-button accessibleName="Remove l'ingredient 3" (press)="open.set(true)">Remove</ui-button>
     <ui-link to="/recipes" variant="back">My recipes</ui-link>
@@ -38,6 +43,11 @@ class Host {
   readonly busy = signal(false);
   readonly open = signal(false);
   readonly load = signal(false);
+  readonly category = signal('main');
+  readonly options = [
+    { value: 'starter', label: 'Starter' },
+    { value: 'main', label: 'Main' },
+  ];
   presses = 0;
   cancellations = 0;
 }
@@ -66,6 +76,27 @@ describe('ui-wrapper', () => {
     expect(title.linkedError()).toBe(true);
     expect(field(root, 'Quantity').inputMode()).toBe('decimal');
     expect(field(root, 'Step').isMultiline()).toBe(true);
+  });
+
+  it('field: hint and error both read with the control; search keyboard', async () => {
+    const { fixture, host, root } = await raise();
+    expect(field(root, 'Tags').hint()).toBe('Separated by commas');
+    expect(field(root, 'Tags').linkedHint()).toBe(true);
+    host.error.set('Too long');
+    await fixture.whenStable();
+    expect(field(root, 'Tags').linkedHint()).toBe(true);
+    expect(field(root, 'Tags').linkedError()).toBe(true);
+    expect(field(root, 'Search').kind()).toBe('search');
+    expect(field(root, 'Title').kind()).toBe('text');
+  });
+
+  it('select: shows the value, two-way choice', async () => {
+    const { host, root } = await raise();
+    const category = selectField(root, 'Category');
+    expect(category.options()).toEqual(['Starter', 'Main']);
+    expect(category.value()).toBe('main');
+    category.choose('starter');
+    expect(host.category()).toBe('starter');
   });
 
   it('button: ignores presses while busy, keeps its accessible name', async () => {
@@ -100,6 +131,9 @@ describe('ui-wrapper', () => {
   it('link and message', async () => {
     const { root } = await raise();
     expect(link(root, 'My recipes').href()).toBe('/recipes');
+    expect(link(root, 'My recipes').isCurrent()).toBe(false);
+    expect(link(root, 'quick').href()).toBe('/recipes?tag=quick');
+    expect(link(root, 'quick').isCurrent()).toBe(true);
     expect(messages(root)[0].role()).toBe('alert');
     expect(messages(root)[0].text()).toBe('Failure');
   });

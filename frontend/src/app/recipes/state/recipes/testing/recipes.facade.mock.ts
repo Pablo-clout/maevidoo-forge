@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { AppError, Status } from '@app/shared-state/core';
 import { ListPage, TargetEdit, RecipesFacade } from '../facade/recipes.facade';
-import { Recipe, RecipeSummary, RecipeInput } from '../model/recipes.model';
+import { NO_FILTER, Recipe, RecipeFilter, RecipeSummary, RecipeInput, TagSummary } from '../model/recipes.model';
 
 /** Initial state of the mock facade; every field optional. */
 export interface RecipesMockState {
@@ -9,6 +9,9 @@ export interface RecipesMockState {
   statusList: Status;
   hasMore: boolean;
   statusMore: Status;
+  filter: RecipeFilter;
+  tags: readonly TagSummary[];
+  statusTags: Status;
   recipe: Recipe | null;
   statusRecipe: Status;
   errorRecipe: AppError | null;
@@ -28,6 +31,9 @@ export class RecipesFacadeMock extends RecipesFacade {
   readonly statusList;
   readonly hasMore;
   readonly statusMore;
+  readonly filter;
+  readonly tags;
+  readonly statusTags;
   readonly recipe;
   readonly statusRecipe;
   readonly errorRecipe;
@@ -46,6 +52,9 @@ export class RecipesFacadeMock extends RecipesFacade {
     this.statusList = signal<Status>(state.statusList ?? 'idle');
     this.hasMore = signal<boolean>(state.hasMore ?? false);
     this.statusMore = signal<Status>(state.statusMore ?? 'idle');
+    this.filter = signal<RecipeFilter>(state.filter ?? NO_FILTER);
+    this.tags = signal<readonly TagSummary[]>(state.tags ?? []);
+    this.statusTags = signal<Status>(state.statusTags ?? 'idle');
     this.recipe = signal<Recipe | null>(state.recipe ?? null);
     this.statusRecipe = signal<Status>(state.statusRecipe ?? 'idle');
     this.errorRecipe = signal<AppError | null>(state.errorRecipe ?? null);
@@ -60,8 +69,12 @@ export class RecipesFacadeMock extends RecipesFacade {
     return this.calls.filter((a) => a.intent === intent).map((a) => a.args);
   }
 
-  load(page?: ListPage): void {
-    this.calls.push({ intent: 'load', args: page ? [page] : [] });
+  load(page?: ListPage, filter?: RecipeFilter): void {
+    this.calls.push({ intent: 'load', args: filter ? [page, filter] : page ? [page] : [] });
+  }
+
+  loadTags(): void {
+    this.calls.push({ intent: 'loadTags', args: [] });
   }
 
   select(id: number): void {

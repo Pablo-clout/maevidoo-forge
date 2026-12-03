@@ -28,7 +28,14 @@
     "deleted": "Recette supprimée",
     "more": "Voir plus de recettes",
     "moreLoading": "Chargement…",
-    "moreError": "Impossible de charger la suite de vos recettes. Réessayez."
+    "moreError": "Impossible de charger la suite de vos recettes. Réessayez.",
+    "search": "Rechercher une recette",
+    "searchHint": "Titre, ingrédient ou étiquette",
+    "categories": "Catégories",
+    "allCategories": "Toutes",
+    "tags": "Étiquettes",
+    "noResult": "Aucune recette ne correspond.",
+    "clearFilters": "Tout afficher"
   },
   "detail": {
     "loading": "Chargement de la recette…",
@@ -45,13 +52,15 @@
       "cancel": "Annuler",
       "confirm": "Supprimer",
       "failure": "La recette n'a pas pu être supprimée. Réessayez."
-    }
+    },
+    "tags": "Étiquettes"
   },
   "form": {
     "titleNew": "Nouvelle recette",
     "titleEdit": "Modifier la recette",
     "title": "Titre",
     "servings": "Portions",
+    "category": "Catégorie",
     "ingredients": "Ingrédients",
     "ingredient": "Ingrédient {{number}}",
     "quantity": "Quantité",
@@ -63,6 +72,9 @@
     "step": "Étape {{number}}",
     "addStep": "Ajouter une étape",
     "removeStep": "Retirer l'étape {{number}}",
+    "tidy": "Rangement",
+    "tags": "Étiquettes",
+    "tagsHint": "Facultatif. Séparez-les par des virgules, par exemple : rapide, été.",
     "remove": "Retirer",
     "save": "Enregistrer",
     "saving": "Enregistrement…",
@@ -98,6 +110,25 @@
     "unreadable_request": "L'enregistrement a échoué. Votre saisie est conservée. Réessayez.",
     "internal_error": "L'enregistrement a échoué. Votre saisie est conservée. Réessayez.",
     "stale_version": "Cette recette a été modifiée ailleurs. Votre saisie est conservée.",
-    "recipe_not_found": "Cette recette a été supprimée entre-temps."
+    "recipe_not_found": "Cette recette a été supprimée entre-temps.",
+    "tags": {
+      "too_long": "{{max}} caractères au plus par étiquette.",
+      "list_too_long": "{{max}} étiquettes au plus.",
+      "required": "Une étiquette est vide.",
+      "format": "Une étiquette ne peut pas contenir de virgule."
+    },
+    "category": {
+      "required": "Choisissez une catégorie.",
+      "format": "Choisissez une catégorie de la liste."
+    }
+  },
+  "categories": {
+    "starter": "Entrée",
+    "main": "Plat",
+    "side": "Accompagnement",
+    "dessert": "Dessert",
+    "breakfast": "Petit-déjeuner",
+    "drink": "Boisson",
+    "other": "Autre"
   }
 }

@@ -1,6 +1,6 @@
 // Form rules of a recipe: from what the person typed (a draft) to what is sent (RecipeInput),
 // with the same limits as the API. Pure functions, no Angular.
-import { FieldErrorCode, Ingredient, LIMITS, Recipe, RecipeInput } from './recipes.model';
+import { DEFAULT_CATEGORY, FieldErrorCode, Ingredient, LIMITS, Recipe, RecipeCategory, RecipeInput } from './recipes.model';
 
 /** One ingredient line as typed: three texts. */
 export interface LineIngredient {
@@ -13,13 +13,17 @@ export interface LineIngredient {
 export interface DraftRecipe {
   readonly title: string;
   readonly servings: string;
+  readonly category: RecipeCategory;
   readonly ingredients: readonly LineIngredient[];
   readonly steps: readonly string[];
+  /** The tags as typed, separated by commas. */
+  readonly tags: string;
 }
 
 /**
- * A field error on the rows **as displayed**: `field` = "title", "servings", "ingredients",
- * "steps", "ingredients[2].name", "steps[0].text" — the index is the row the person sees.
+ * A field error on the rows **as displayed**: `field` = "title", "servings", "category", "tags",
+ * "ingredients", "steps", "ingredients[2].name", "steps[0].text" — the index is the row the person sees.
+ * The tags are one field: an error on one of them (`tags[1]` from the API) shows under it.
  */
 export interface ErrorInput {
   readonly field: string;
@@ -60,6 +64,22 @@ export function readServings(text: string): { value: number } | { code: FieldErr
   const value = Number(raw);
   if (value < LIMITS.servingsMin || value > LIMITS.servingsMax) return { code: FieldErrorCode.OutOfRange };
   return { value };
+}
+
+/** Separator of the tags in the form. */
+export const TAG_SEPARATOR = ',';
+
+/** A tag as the API stores it: trimmed, inner spaces reduced to one, in lower case. */
+export function cleanTag(tag: string): string {
+  return tag.trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr');
+}
+
+/** Reads the typed tags ("Été, rapide , été" → ["été", "rapide"]): empty entries dropped, duplicates merged. */
+export function readTags(text: string): { value: string[] } | { code: FieldErrorCode } {
+  const tags = [...new Set(text.split(TAG_SEPARATOR).map(cleanTag).filter((t) => t !== ''))];
+  if (tags.length > LIMITS.tagsMax) return { code: FieldErrorCode.ListTooLong };
+  if (tags.some((t) => t.length > LIMITS.tag)) return { code: FieldErrorCode.TooLong };
+  return { value: tags };
 }
 
 const isEmpty = (l: LineIngredient) => !l.quantity.trim() && !l.unit.trim() && !l.name.trim();
@@ -106,10 +126,20 @@ export function validateInput(draft: DraftRecipe): ResultValidation {
   if (steps.length === 0) errors.push({ field: 'steps', code: FieldErrorCode.ListEmpty });
   else if (steps.length > LIMITS.linesMax) errors.push({ field: 'steps', code: FieldErrorCode.ListTooLong });
 
+  const tags = readTags(draft.tags);
+  if ('code' in tags) errors.push({ field: 'tags', code: tags.code });
+
   if (errors.length > 0) return { valid: false, errors };
   return {
     valid: true,
-    input: { title, servings: (servings as { value: number }).value, ingredients, steps },
+    input: {
+      title,
+      servings: (servings as { value: number }).value,
+      category: draft.category,
+      ingredients,
+      steps,
+      tags: (tags as { value: string[] }).value,
+    },
     match: { ingredients: linesIngredients, steps: linesSteps },
   };
 }
@@ -121,7 +151,7 @@ export function validateInput(draft: DraftRecipe): ResultValidation {
 export function toDisplayedLines(errors: readonly ErrorInput[], match: Match): ErrorInput[] {
   return errors.map(({ field, code }) => ({
     code,
-    field: field.replace(/^(ingredients|steps)\[(\d+)\]/, (all, list: 'ingredients' | 'steps', i: string) => {
+    field: field.replace(/^tags\[\d+\]$/, 'tags').replace(/^(ingredients|steps)\[(\d+)\]/, (all, list: 'ingredients' | 'steps', i: string) => {
       const displayed = match[list][Number(i)];
       return displayed === undefined ? all : `${list}[${displayed}]`;
     }),
@@ -148,11 +178,25 @@ export function toDraft(recipe: Recipe): DraftRecipe {
   return {
     title: recipe.title,
     servings: String(recipe.servings),
+    category: recipe.category,
     ingredients: recipe.ingredients.map((i) => ({
       quantity: i.quantity === null ? '' : String(i.quantity).replace('.', ','),
       unit: i.unit ?? '',
       name: i.name,
     })),
     steps: recipe.steps.map((e) => e.text),
+    tags: recipe.tags.join(`${TAG_SEPARATOR} `),
+  };
+}
+
+/** The draft of a new recipe: one empty row of each, the default servings and category. */
+export function newDraft(servings: number): DraftRecipe {
+  return {
+    title: '',
+    servings: String(servings),
+    category: DEFAULT_CATEGORY,
+    ingredients: [EMPTY_INGREDIENT_LINE],
+    steps: [''],
+    tags: '',
   };
 }
