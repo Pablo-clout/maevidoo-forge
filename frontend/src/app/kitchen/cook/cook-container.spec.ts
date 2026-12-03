@@ -1,0 +1,310 @@
+import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
+import { appError } from '@app/shared-state/core';
+import { aButton, button, link, loadingVisible, panel, stepper, textsMessages } from '@app/ui-wrapper/testing';
+import { text } from '../../core/i18n/transloco-test';
+import { open, recipe } from '../screens.testing';
+import { CookContainer } from './cook-container';
+
+const loaded = { statusRecipe: 'success' as const, recipe: recipe() };
+const h1 = (root: HTMLElement) => root.querySelector('h1')?.textContent?.trim();
+const h2 = (root: HTMLElement) => root.querySelector('section h2')?.textContent?.trim();
+const stepText = (root: HTMLElement) => root.querySelector('.step-text')?.textContent;
+const lines = (root: Element) => [...root.querySelectorAll('ul.ingredients li')].map((li) => li.textContent?.trim());
+const sleepNote = (root: HTMLElement) => root.querySelector('.sleep-note')?.textContent?.trim();
+const live = (root: HTMLElement) => root.querySelector('p[role="status"]')?.textContent?.trim();
+
+/** Presses a key on the page, as a keyboard would. */
+function key(name: string): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+  document.body.dispatchEvent(event);
+  return event;
+}
+
+/** A finger move on the screen's content, from (x, y) by (dx, dy). */
+function swipe(root: HTMLElement, dx: number, dy = 0): void {
+  const area = root.querySelector('.swipe') as HTMLElement;
+  const at = (type: string, x: number, y: number) =>
+    area.dispatchEvent(
+      Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }), {
+        pointerId: 1,
+        isPrimary: true,
+      }),
+    );
+  at('pointerdown', 200, 300);
+  at('pointerup', 200 + dx, 300 + dy);
+}
+
+describe('Kitchen mode', () => {
+  // AC-1, AC-2, AC-9
+  it('opens the recipe of the address on its ingredients screen; the document title is the recipe', async () => {
+    const { facade, root } = await open('/cook/7', CookContainer, loaded);
+    expect(facade.callsOf('select')).toEqual([[7]]);
+    expect(h1(root)).toBe('Crêpes');
+    expect(h2(root)).toBe(text('cook.ingredients'));
+    expect(stepper(root, text('cook.servings.label')).value()).toBe(text('common.servings.other', { number: 4 }));
+    expect(lines(root)).toEqual(['200 g farine', '0,5 citron', 'sel']);
+    expect(TestBed.inject(Title).getTitle()).toBe('Crêpes');
+    expect(aButton(root, text('cook.previous'))).toBe(false);
+    expect(aButton(root, text('cook.ingredients'))).toBe(false);
+    expect(button(root, text('cook.next'))).toBeTruthy();
+  });
+
+  // AC-2, AC-3
+  it('one step per screen: "Step n of N", its text; Next and Previous move through the address', async () => {
+    const { root, router, stable } = await open('/cook/7?step=1', CookContainer, loaded);
+    expect(h2(root)).toBe(text('cook.step', { number: 1, total: 3 }));
+    expect(stepText(root)).toBe('Mélanger.\nLaisser reposer.');
+    button(root, text('cook.next')).press();
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=2'));
+    await stable();
+    expect(stepText(root)).toBe('Cuire.');
+    expect(live(root)).toBe(text('cook.step', { number: 2, total: 3 }));
+    button(root, text('cook.previous')).press();
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
+    button(root, text('cook.previous')).press();
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=0'));
+    await stable();
+    expect(h2(root)).toBe(text('cook.ingredients'));
+    expect(aButton(root, text('cook.previous'))).toBe(false);
+  });
+
+  // AC-3
+  it('the last step: the next button reads "Finish" and goes back to the recipe card', async () => {
+    const { root, router } = await open('/cook/7?step=3', CookContainer, loaded);
+    expect(stepText(root)).toBe('Servir chaud.');
+    expect(aButton(root, text('cook.next'))).toBe(false);
+    button(root, text('cook.finish')).press();
+    await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
+  });
+
+  // AC-3
+  it('the ← / → keys move between screens, within the bounds', async () => {
+    const { root, router, stable } = await open('/cook/7?step=0', CookContainer, loaded);
+    expect(key('ArrowLeft').defaultPrevented).toBe(false); // no screen before the ingredients
+    expect(key('ArrowRight').defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
+    key('ArrowLeft');
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=0'));
+    await router.navigateByUrl('/cook/7?step=3');
+    await stable();
+    expect(key('ArrowRight').defaultPrevented).toBe(false); // the last step: only "Finish" leaves
+    expect(router.url).toBe('/cook/7?step=3');
+    expect(stepText(root)).toBe('Servir chaud.');
+  });
+
+  // AC-3
+  it('a sideways swipe moves between screens; a short or mostly vertical move does not', async () => {
+    const { root, router, stable } = await open('/cook/7?step=1', CookContainer, loaded);
+    swipe(root, -30);
+    swipe(root, -80, 120);
+    await stable();
+    expect(router.url).toBe('/cook/7?step=1');
+    swipe(root, -120);
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=2'));
+    await stable();
+    swipe(root, 120);
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
+  });
+
+  // AC-3
+  it('the focus is never lost when its button goes away (Previous on reaching the ingredients)', async () => {
+    const { root, router, stable } = await open('/cook/7?step=1', CookContainer, loaded);
+    const previous = button(root, text('cook.previous'));
+    previous.element.focus();
+    previous.press();
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=0'));
+    await stable();
+    expect(button(root, text('cook.next')).hasFocus()).toBe(true);
+  });
+
+  // AC-4
+  it('"Ingredients" on a step opens them in a panel; closing it (button or Escape) gives the focus back, same step', async () => {
+    const { root, router, stable } = await open('/cook/7?step=2', CookContainer, loaded);
+    const opener = button(root, text('cook.ingredients'));
+    opener.element.focus();
+    opener.press();
+    await stable();
+    const p = panel(root);
+    expect(p.isOpen()).toBe(true);
+    expect(p.title()).toBe(text('cook.ingredients'));
+    expect(lines(p.element)).toEqual(['200 g farine', '0,5 citron', 'sel']);
+    expect(p.close().name).toBe(text('cook.closeIngredients'));
+    key('ArrowRight'); // the panel is open: the step does not change behind it
+    p.escape();
+    await stable();
+    expect(p.isOpen()).toBe(false);
+    expect(opener.hasFocus()).toBe(true);
+    opener.press();
+    await stable();
+    p.close().press();
+    await stable();
+    expect(p.isOpen()).toBe(false);
+    expect(opener.hasFocus()).toBe(true);
+    expect(router.url).toBe('/cook/7?step=2');
+    expect(stepText(root)).toBe('Cuire.');
+  });
+
+  // AC-11
+  it('servings − / +: quantities in proportion, in the address; the recipe’s own servings leave it', async () => {
+    const { facade, root, router, stable } = await open('/cook/7', CookContainer, loaded);
+    const servings = () => stepper(root, text('cook.servings.label'));
+    expect(servings().isAnnounced()).toBe(true);
+    servings().increase().press();
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?servings=5'));
+    servings().increase().press();
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?servings=6'));
+    await stable();
+    expect(servings().value()).toBe(text('common.servings.other', { number: 6 }));
+    expect(lines(root)).toEqual(['300 g farine', '0,75 citron', 'sel']);
+    expect(root.querySelector('.original')?.textContent?.trim()).toBe(
+      text('cook.servings.original', { servings: text('common.servings.other', { number: 4 }) }),
+    );
+    expect(facade.recipe()?.ingredients[0].quantity).toBe(200); // the recipe is not changed
+    await router.navigateByUrl('/cook/7?servings=5');
+    await stable();
+    servings().decrease().press();
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7'));
+    await stable();
+    expect(root.querySelector('.original')).toBeNull();
+  });
+
+  // AC-11
+  it('servings in the panel too; 3 decimals at most; bounds 1 and 100; an unreadable value is the recipe’s', async () => {
+    const { root, router, stable } = await open('/cook/7?step=1&servings=3', CookContainer, loaded);
+    button(root, text('cook.ingredients')).press();
+    await stable();
+    const p = panel(root);
+    expect(lines(p.element)).toEqual(['150 g farine', '0,375 citron', 'sel']);
+    stepper(p.element, text('cook.servings.label')).decrease().press();
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1&servings=2'));
+    await router.navigateByUrl('/cook/7?step=1&servings=1');
+    await stable();
+    expect(stepper(root, text('cook.servings.label')).decrease().isDisabled()).toBe(true);
+    await router.navigateByUrl('/cook/7?step=0&servings=100');
+    await stable();
+    expect(stepper(root, text('cook.servings.label')).increase().isDisabled()).toBe(true);
+    expect(lines(root)[0]).toBe(`${(5000).toLocaleString('fr-FR')} g farine`);
+    await router.navigateByUrl('/cook/7?step=0&servings=abc');
+    await stable();
+    expect(lines(root)).toEqual(['200 g farine', '0,5 citron', 'sel']);
+    await router.navigateByUrl('/cook/7?step=0&servings=101');
+    await stable();
+    expect(stepper(root, text('cook.servings.label')).value()).toBe(text('common.servings.other', { number: 4 }));
+  });
+
+  // AC-11
+  it('one serving reads in the singular; step text is never recalculated', async () => {
+    const { root, stable } = await open('/cook/7?step=1&servings=1', CookContainer, loaded);
+    expect(stepText(root)).toBe('Mélanger.\nLaisser reposer.');
+    button(root, text('cook.ingredients')).press();
+    await stable();
+    expect(stepper(root, text('cook.servings.label')).value()).toBe(text('common.servings.one', { number: 1 }));
+  });
+
+  // AC-6
+  it('the place is in the address: out of bounds → the last step, unreadable → the ingredients', async () => {
+    const { root, router, stable } = await open('/cook/7?step=99', CookContainer, loaded);
+    expect(h2(root)).toBe(text('cook.step', { number: 3, total: 3 }));
+    expect(button(root, text('cook.finish'))).toBeTruthy();
+    button(root, text('cook.previous')).press();
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=2'));
+    for (const raw of ['abc', '-1', '1.5', '']) {
+      await router.navigateByUrl(`/cook/7?step=${raw}`);
+      await stable();
+      expect(h2(root)).toBe(text('cook.ingredients'));
+    }
+  });
+
+  // AC-8
+  it('"Quit" is always there and goes back to the recipe card', async () => {
+    const { root } = await open('/cook/7?step=2', CookContainer, loaded);
+    expect(link(root, text('cook.quit')).href()).toBe('/recipes/7');
+    const loading = await reopen('/cook/7', { statusRecipe: 'loading' });
+    expect(link(loading, text('cook.quit')).href()).toBe('/recipes/7');
+  });
+
+  // AC-8
+  it('loading: the indicator after 300 ms', async () => {
+    vi.useFakeTimers();
+    try {
+      const { root, harness } = await open('/cook/7', CookContainer, { statusRecipe: 'loading' });
+      vi.advanceTimersByTime(300);
+      harness.fixture.detectChanges();
+      expect(loadingVisible(root)).toBe(true);
+      expect(root.textContent).toContain(text('cook.loading'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // AC-8
+  it('404, or an id that is not a number: "recipe missing" and back to my recipes', async () => {
+    const { facade, root } = await open('/cook/abc', CookContainer, {
+      statusRecipe: 'error',
+      errorRecipe: appError(404, 'recipe_not_found'),
+    });
+    expect(facade.callsOf('select')).toEqual([[Number.NaN]]);
+    expect(h1(root)).toBe(text('cook.missing'));
+    expect(link(root, text('cook.backToList')).href()).toBe('/recipes');
+  });
+
+  // AC-8
+  it('unreachable or 500: "Could not open the recipe.", "Retry" asks again, "Quit" stays', async () => {
+    const { facade, root } = await open('/cook/7', CookContainer, {
+      statusRecipe: 'error',
+      errorRecipe: appError(500),
+    });
+    expect(h1(root)).toBe(text('cook.error'));
+    expect(link(root, text('cook.quit')).href()).toBe('/recipes/7');
+    expect(link(root, text('cook.backToList')).href()).toBe('/recipes');
+    button(root, text('common.retry')).press();
+    expect(facade.callsOf('select')).toEqual([[7], [7]]);
+  });
+
+  // AC-5
+  it('the screen may sleep: a discreet message says so, and the kitchen mode works on', async () => {
+    const { root, router } = await open('/cook/7', CookContainer, {
+      ...loaded,
+      screenWake: 'unavailable',
+    });
+    expect(sleepNote(root)).toBe(text('cook.screenMaySleep'));
+    expect(textsMessages(root)).toEqual([]); // a muted line, not a feedback box
+    button(root, text('cook.next')).press();
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
+    const held = await reopen('/cook/7', { ...loaded, screenWake: 'held' });
+    expect(sleepNote(held)).toBeUndefined();
+  });
+
+  // AC-5
+  it('leaving the kitchen mode forgets the recipe and lets the screen sleep (reset)', async () => {
+    const { facade, router } = await open('/cook/7', CookContainer, loaded);
+    expect(facade.callsOf('reset')).toEqual([]);
+    await router.navigateByUrl('/recipes/7');
+    expect(facade.callsOf('reset')).toEqual([[]]);
+  });
+
+  // AC-9
+  it('the document title stays the recipe’s after a change of step or servings', async () => {
+    const { root, router, stable } = await open('/cook/7', CookContainer, loaded);
+    button(root, text('cook.next')).press();
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
+    await stable();
+    expect(TestBed.inject(Title).getTitle()).toBe('Crêpes');
+    await router.navigateByUrl('/cook/7?step=1&servings=6');
+    await stable();
+    expect(TestBed.inject(Title).getTitle()).toBe('Crêpes');
+  });
+
+  it('the focus goes to the heading on arrival', async () => {
+    const { root, stable } = await open('/cook/7', CookContainer, loaded);
+    await stable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('h1')));
+  });
+});
+
+/** Opens another address in a fresh test module. */
+async function reopen(url: string, state: Parameters<typeof open>[2]): Promise<HTMLElement> {
+  TestBed.resetTestingModule();
+  return (await open(url, CookContainer, state)).root;
+}

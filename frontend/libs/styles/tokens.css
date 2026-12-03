@@ -19,6 +19,9 @@
   --text-small: 1.125rem;
   --text-title: 1.75rem;
   --text-sous-title: 1.375rem;
+  /* Read at arm's length (kitchen mode): a step's text, 26px on phone, 32px from tablet up */
+  --text-step: 1.625rem;
+  --text-step-wide: 2rem;
   --line-height: 1.5;
   --line-height-title: 1.25;
   --graisse-forte: 650;
@@ -44,8 +47,9 @@
   --border-forte: 2px;
   --ring-focus: 3px;
 
-  /* Touch target (AC-8): 48px */
+  /* Touch target (AC-8): 48px; 56px for the buttons pressed with a wet or busy hand (kitchen mode) */
   --target: 3rem;
+  --target-large: 3.5rem;
 
   /* Layout */
   --gutter: 1rem;

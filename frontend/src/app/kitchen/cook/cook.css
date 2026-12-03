@@ -1,0 +1,115 @@
+/* Kitchen mode: read at arm's length, used with one thumb (docs/vision.md § 2). */
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+
+/* The kitchen mode fills the screen: top bar, the step (the only part that scrolls), bottom bar. */
+:host(.cook-frame) {
+  flex: none;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.scroller {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* two buttons of the same width on one row, at most 480 px each (anatomy: button) */
+ui-bar-actions .nav-button {
+  flex: 1 1 0;
+  max-width: 30rem;
+}
+
+.sleep-note {
+  color: var(--colour-text-doux);
+}
+
+.top,
+.content {
+  width: 100%;
+  max-width: calc(var(--column) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
+}
+
+.top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: calc(var(--target) + var(--space-4));
+  padding-top: var(--space-2);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-8);
+}
+
+/* the browser keeps vertical scrolling; a sideways move is read as a swipe */
+.swipe {
+  touch-action: pan-y;
+}
+
+.title {
+  font-size: var(--text-sous-title);
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.label {
+  color: var(--colour-text-doux);
+  font-size: var(--text-body);
+  font-weight: var(--graisse-forte);
+}
+
+.step-text {
+  font-size: var(--text-step);
+  line-height: var(--line-height);
+  white-space: pre-line;
+}
+
+.ingredients-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.servings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.original {
+  color: var(--colour-text-doux);
+}
+
+.ingredients {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-left: var(--space-6);
+  font-size: var(--text-sous-title);
+  line-height: var(--line-height-title);
+}
+
+@media (min-width: 600px) {
+  .step-text {
+    font-size: var(--text-step-wide);
+  }
+}

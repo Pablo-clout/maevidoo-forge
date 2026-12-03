@@ -1,5 +1,6 @@
 import { AppError, HttpStatus } from '@app/shared-state/core';
-import { ApiErrorCode, ErrorInput, FieldErrorCode, LIMITS, formatQuantity } from '../state/recipes';
+import { formatQuantity } from '../../core/format/ingredient';
+import { ApiErrorCode, ErrorInput, FieldErrorCode, LIMITS } from '../state/recipes';
 
 /** A text to show: a Transloco key and its parameters. */
 export interface Text {

@@ -1,18 +1,21 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { button, chipsField, field, loadingVisible, dialog, link, messages, selectField } from './testing';
+import { button, chipsField, field, loadingVisible, dialog, link, messages, panel, selectField, stepper } from './testing';
+import { UiBarActions } from './action-bar';
 import { UiButton } from './button';
 import { UiFieldText } from './text-field';
 import { UiFieldSelect } from './select-field';
 import { UiFieldChips } from './chips-field';
 import { UiLoading } from './loading';
 import { UiDialogConfirmation } from './confirm-dialog';
+import { UiDialog } from './dialog';
+import { UiStepper } from './stepper';
 import { UiLink } from './link';
 import { UiMessage } from './message';
 
 @Component({
-  imports: [UiButton, UiFieldText, UiFieldSelect, UiFieldChips, UiLoading, UiDialogConfirmation, UiLink, UiMessage],
+  imports: [UiButton, UiFieldText, UiFieldSelect, UiFieldChips, UiLoading, UiDialogConfirmation, UiDialog, UiStepper, UiLink, UiMessage],
   template: `
     <ui-field-text label="Title" [(value)]="title" [error]="error()" />
     <ui-field-text label="Quantity" inputMode="decimal" />
@@ -33,6 +36,11 @@ import { UiMessage } from './message';
     <ui-field-select label="Category" [options]="options" [(value)]="category" />
     <ui-link to="/recipes" [query]="{ tag: 'quick' }" variant="chip" [current]="true">quick</ui-link>
     <ui-button variant="main" [busy]="busy()" (press)="presses = presses + 1">Save</ui-button>
+    <ui-button size="large" (press)="panelOpen.set(true)">Ingredients</ui-button>
+    <ui-dialog [open]="panelOpen()" title="Ingredients" labelClose="Close" (dismiss)="closings = closings + 1; panelOpen.set(false)">
+      <p>200 g flour</p>
+      <ui-stepper label="Servings" [(value)]="servings" [valueText]="servings() + ' servings'" decreaseLabel="One less" increaseLabel="One more" [max]="5" />
+    </ui-dialog>
     <ui-button accessibleName="Remove l'ingredient 3" (press)="open.set(true)">Remove</ui-button>
     <ui-link to="/recipes" variant="back">My recipes</ui-link>
     <ui-message variant="error" announcement="alert">Failure</ui-message>
@@ -67,8 +75,11 @@ class Host {
     { value: 'starter', label: 'Starter' },
     { value: 'main', label: 'Main' },
   ];
+  readonly panelOpen = signal(false);
+  readonly servings = signal(4);
   presses = 0;
   cancellations = 0;
+  closings = 0;
 }
 
 describe('ui-wrapper', () => {
@@ -227,4 +238,71 @@ describe('ui-wrapper', () => {
     fixture.detectChanges();
     expect(loadingVisible(root)).toBe(true);
   });
+  it('button: a large size for the buttons pressed often', async () => {
+    const { root } = await raise();
+    expect(button(root, 'Ingredients').element.classList).toContain('button--large');
+    expect(button(root, 'Save').element.classList).toContain('button--regular');
+  });
+
+  it('panel: opens with focus on close, Escape or close dismiss, focus returns to the opener', async () => {
+    const { fixture, host, root } = await raise();
+    const p = panel(root);
+    expect(p.isOpen()).toBe(false);
+    const opener = button(root, 'Ingredients');
+    opener.element.focus();
+    opener.press();
+    await fixture.whenStable();
+    expect(p.isOpen()).toBe(true);
+    expect(p.title()).toBe('Ingredients');
+    expect(p.text()).toContain('200 g flour');
+    expect(p.element.getAttribute('aria-labelledby')).toBe(p.element.querySelector('h2')?.id);
+    expect(p.close().hasFocus()).toBe(true);
+    p.escape();
+    await fixture.whenStable();
+    expect(host.closings).toBe(1);
+    expect(p.isOpen()).toBe(false);
+    expect(opener.hasFocus()).toBe(true);
+    opener.press();
+    await fixture.whenStable();
+    p.close().press();
+    await fixture.whenStable();
+    expect(host.closings).toBe(2);
+    expect(p.isOpen()).toBe(false);
+    expect(opener.hasFocus()).toBe(true);
+  });
+
+  it('stepper: − and + change the value within its bounds, announced politely', async () => {
+    const { fixture, host, root } = await raise();
+    const s = stepper(root, 'Servings');
+    expect(s.value()).toBe('4 servings');
+    expect(s.isAnnounced()).toBe(true);
+    expect(s.decrease().name).toBe('One less');
+    s.increase().press();
+    await fixture.whenStable();
+    expect(host.servings()).toBe(5);
+    expect(s.value()).toBe('5 servings');
+    expect(s.increase().isDisabled()).toBe(true);
+    s.increase().press();
+    expect(host.servings()).toBe(5);
+    host.servings.set(1);
+    await fixture.whenStable();
+    expect(s.decrease().isDisabled()).toBe(true);
+    s.decrease().press();
+    expect(host.servings()).toBe(1);
+  });
+
+  it('action bar: one row on request', async () => {
+    TestBed.configureTestingModule({ imports: [OneRowHost] });
+    const fixture = TestBed.createComponent(OneRowHost);
+    await fixture.whenStable();
+    const bars = (fixture.nativeElement as HTMLElement).querySelectorAll('ui-bar-actions');
+    expect(bars[0].classList).toContain('one-row');
+    expect(bars[1].classList).not.toContain('one-row');
+  });
 });
+
+@Component({
+  imports: [UiBarActions, UiButton],
+  template: `<ui-bar-actions [oneRow]="true"><ui-button>A</ui-button></ui-bar-actions><ui-bar-actions><ui-button>B</ui-button></ui-bar-actions>`,
+})
+class OneRowHost {}

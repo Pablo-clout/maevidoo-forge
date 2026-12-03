@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { UiButton, ButtonVariant } from './button';
+import { closeModal, openModal } from './modal';
 
 let next = 0;
 
@@ -74,20 +75,12 @@ export class UiDialogConfirmation {
   }
 
   private openDialog(): void {
-    const dialog = this.dialog().nativeElement;
-    if (dialog.open) return;
-    this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
-    this.cancellation().focus();
+    const opener = openModal(this.dialog().nativeElement, () => this.cancellation().focus());
+    if (opener) this.opener = opener;
   }
 
   private close(): void {
-    const dialog = this.dialog().nativeElement;
-    if (!dialog.open) return;
-    if (typeof dialog.close === 'function') dialog.close();
-    else dialog.removeAttribute('open');
-    if (this.opener?.isConnected) this.opener.focus();
+    closeModal(this.dialog().nativeElement, this.opener);
     this.opener = null;
   }
 

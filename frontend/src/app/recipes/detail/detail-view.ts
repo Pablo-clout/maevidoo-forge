@@ -2,11 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, input, output, viewChild 
 import { UiBarActions, UiButton, UiDialogConfirmation, UiLink, UiMessage } from '@app/ui-wrapper';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { HeaderScreen } from '../header/header-screen';
-import { Recipe, formatIngredient } from '../state/recipes';
+import { formatIngredient } from '../../core/format/ingredient';
+import { Recipe } from '../state/recipes';
 
 /**
  * A recipe's card (presentational): category and servings, its tags (each opens the list filtered on
- * it), ingredients, numbered steps, "Edit" and "Delete".
+ * it), ingredients, numbered steps, "Delete" at the end of the card; in the bottom bar "Edit" and
+ * "Cook" (its one main action, the widest: the kitchen mode).
  */
 @Component({
   selector: 'app-detail-view',
@@ -45,18 +47,25 @@ import { Recipe, formatIngredient } from '../state/recipes';
           }
         </ol>
       </section>
+      <!-- deleting is occasional and destructive: at the end of the card, away from the thumb's main action -->
+      <section class="section delete">
+        @if (failureDelete()) {
+          <ui-message variant="error" announcement="alert">
+            <p>{{ 'detail.delete.failure' | transloco }}</p>
+          </ui-message>
+        }
+        <div>
+          <ui-button #delete variant="danger" (press)="requestDelete.emit()">{{ 'detail.deleteButton' | transloco }}</ui-button>
+        </div>
+      </section>
     </div>
     <ui-bar-actions>
-      @if (failureDelete()) {
-        <ui-message bar-message variant="error" announcement="alert">
-          <p>{{ 'detail.delete.failure' | transloco }}</p>
-        </ui-message>
-      }
-      <ui-button #delete [fullWidth]="true" variant="danger" (press)="requestDelete.emit()">{{
-        'detail.deleteButton' | transloco
-      }}</ui-button>
-      <ui-link [to]="['/recipes', recipe().id, 'edit']" variant="main" [fullWidth]="true">{{
+      <ui-link [to]="['/recipes', recipe().id, 'edit']" variant="secondary" [fullWidth]="true">{{
         'detail.edit' | transloco
+      }}</ui-link>
+      <!-- the card's one main action; the kitchen area's address, written as text: no import crosses the border -->
+      <ui-link class="main-action" [to]="['/cook', recipe().id]" variant="main" [fullWidth]="true">{{
+        'detail.cook' | transloco
       }}</ui-link>
     </ui-bar-actions>
     <ui-dialog-confirmation
