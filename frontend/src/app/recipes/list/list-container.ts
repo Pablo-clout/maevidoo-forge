@@ -1,14 +1,22 @@
 import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject } from '@angular/core';
 import { FocusArrival } from '../../core/navigation/focus-arrival';
-import { RecipesFacade } from '../state/recipes';
+import { ListPage, RecipesFacade } from '../state/recipes';
 import { StateList, ListView } from './list-view';
 
-/** "My recipes" (/recipes): loads the list on arrival. */
+/** "My recipes" (/recipes): loads the first page on arrival, the next ones on demand. */
 @Component({
   selector: 'app-list-container',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ListView],
-  template: `<app-list-view [state]="state()" [recipes]="facade.list()" (retry)="retry()" />`,
+  template: `<app-list-view
+    [state]="state()"
+    [recipes]="facade.list()"
+    [hasMore]="facade.hasMore()"
+    [loadingMore]="facade.statusMore() === 'loading'"
+    [moreFailed]="facade.statusMore() === 'error'"
+    (retry)="retry()"
+    (more)="more()"
+  />`,
   styleUrl: '../screen.css',
 })
 export class ListContainer {
@@ -32,6 +40,11 @@ export class ListContainer {
 
   constructor() {
     this.facade.load();
+  }
+
+  /** The next page is added below the recipes shown; the focus stays on the button. */
+  protected more(): void {
+    this.facade.load(ListPage.Next);
   }
 
   protected retry(): void {

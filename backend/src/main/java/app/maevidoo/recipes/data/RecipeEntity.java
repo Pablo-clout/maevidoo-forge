@@ -28,6 +28,10 @@ public class RecipeEntity {
     @Column(name = "title", length = 120, nullable = false)
     private String title;
 
+    /** {@link TitleSortKey} of the title, kept in step with it: the list is sorted and paged on it. */
+    @Column(name = "title_sort_key", length = TitleSortKey.MAX_LENGTH, nullable = false)
+    private String titleSortKey;
+
     @Column(name = "servings", nullable = false)
     private int servings;
 
@@ -64,6 +68,7 @@ public class RecipeEntity {
     /** Replaces all the content with an input already validated and cleaned. */
     public final void replaceWith(RecipeInput input, Instant now) {
         this.title = input.title();
+        this.titleSortKey = TitleSortKey.of(input.title());
         this.servings = input.servings();
         this.ingredients.clear();
         input.ingredients().forEach(i -> ingredients.add(new IngredientEntity(i.quantity(), i.unit(), i.name())));

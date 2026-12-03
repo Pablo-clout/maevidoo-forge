@@ -34,10 +34,14 @@ export async function simulateApi(page: Page, start: Recipe[] = []) {
     const id = raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : null;
 
     if (path === '/api/recipes' && method === 'GET') {
-      const list = [...recipes.values()]
-        .sort((a, b) => a.title.localeCompare(b.title, 'fr', { sensitivity: 'base' }))
+      const query = new URL(request.url()).searchParams;
+      const number = Number(query.get('page') ?? 0);
+      const size = Number(query.get('size') ?? 20);
+      const all = [...recipes.values()]
+        .sort((a, b) => a.title.localeCompare(b.title, 'fr', { sensitivity: 'base' }) || a.id - b.id)
         .map(({ id, title, servings, editedAt }) => ({ id, title, servings, editedAt }));
-      return route.fulfill({ json: list });
+      const items = all.slice(number * size, (number + 1) * size);
+      return route.fulfill({ json: { items, page: number, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) } });
     }
     if (path === '/api/recipes' && method === 'POST') {
       const input = request.postDataJSON();

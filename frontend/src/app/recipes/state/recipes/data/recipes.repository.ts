@@ -1,9 +1,9 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, firstValueFrom, fromEvent, takeUntil } from 'rxjs';
-import { Recipe, RecipeSummary, RecipeInput } from '../model/recipes.model';
-import { RecipeDto, RecipeEditDto, RecipeResumeDto } from './recipes.dto';
-import { toAppError, toRecipe, toResume, toInputDto } from './recipes.mapper';
+import { LIST_PAGE_SIZE, Recipe, RecipePage, RecipeInput } from '../model/recipes.model';
+import { RecipeDto, RecipeEditDto, RecipePageDto } from './recipes.dto';
+import { toAppError, toInputDto, toPage, toRecipe } from './recipes.mapper';
 
 const BASE = '/api/recipes';
 
@@ -15,10 +15,10 @@ const BASE = '/api/recipes';
 export class RecipesRepository {
   private readonly http = inject(HttpClient);
 
-  /** GET /api/recipes, in the API's order (by title). */
-  async list(signal?: AbortSignal): Promise<RecipeSummary[]> {
-    const dtos = await this.wait(this.http.get<RecipeResumeDto[]>(BASE), signal);
-    return dtos.map(toResume);
+  /** GET /api/recipes?page=…&size=…: one page of the list, in the API's order (by title). */
+  async list(page: number, signal?: AbortSignal): Promise<RecipePage> {
+    const params = new HttpParams().set('page', page).set('size', LIST_PAGE_SIZE);
+    return toPage(await this.wait(this.http.get<RecipePageDto>(BASE, { params }), signal));
   }
 
   /** GET /api/recipes/{id} */

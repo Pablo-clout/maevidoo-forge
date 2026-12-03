@@ -8,6 +8,15 @@ export interface RecipeResumeDto {
   editedAt: string;
 }
 
+/** `GET /api/recipes`: one page of the list. */
+export interface RecipePageDto {
+  items: RecipeResumeDto[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
 export interface IngredientDto {
   quantity: number | null;
   unit: string | null;

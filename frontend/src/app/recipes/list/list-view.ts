@@ -7,7 +7,10 @@ import { RecipeSummary } from '../state/recipes';
 /** What the list screen shows. */
 export type StateList = 'loading' | 'error' | 'empty' | 'list';
 
-/** The list of recipes (presentational): title and servings of each, its empty and error states. */
+/**
+ * The list of recipes (presentational): title and servings of each, its empty and error states,
+ * and "See more recipes" while pages are left.
+ */
 @Component({
   selector: 'app-list-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +43,16 @@ export type StateList = 'loading' | 'error' | 'empty' | 'list';
               </li>
             }
           </ul>
+          @if (moreFailed()) {
+            <ui-message variant="error" announcement="alert">
+              <p>{{ 'list.moreError' | transloco }}</p>
+            </ui-message>
+          }
+          @if (hasMore()) {
+            <ui-button [busy]="loadingMore()" [fullWidth]="true" (press)="more.emit()">{{
+              (loadingMore() ? 'list.moreLoading' : 'list.more') | transloco
+            }}</ui-button>
+          }
         }
       }
     </div>
@@ -56,5 +69,11 @@ export type StateList = 'loading' | 'error' | 'empty' | 'list';
 export class ListView {
   readonly state = input.required<StateList>();
   readonly recipes = input<readonly RecipeSummary[]>([]);
+  /** Whether a page of the list is left to load: shows "See more recipes". */
+  readonly hasMore = input(false);
+  readonly loadingMore = input(false);
+  /** The last next page failed: says so above the button, which tries again. */
+  readonly moreFailed = input(false);
   readonly retry = output<void>();
+  readonly more = output<void>();
 }

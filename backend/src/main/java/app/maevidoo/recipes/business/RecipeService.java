@@ -1,5 +1,7 @@
 package app.maevidoo.recipes.business;
 
+import app.maevidoo.common.api.PageResult;
+import app.maevidoo.common.business.PageQuery;
 import app.maevidoo.common.business.StaleVersionException;
 import app.maevidoo.recipes.api.Recipe;
 import app.maevidoo.recipes.api.RecipeEdit;
@@ -7,22 +9,17 @@ import app.maevidoo.recipes.api.RecipeInput;
 import app.maevidoo.recipes.api.RecipeSummary;
 import app.maevidoo.recipes.data.RecipeEntity;
 import app.maevidoo.recipes.data.RecipeRepository;
-import java.text.Collator;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Use cases of the recipes zone: list, read, create, edit, delete. */
 @Service
 public class RecipeService {
-
-    /** Order of the list: French collation, ignoring case and accents. */
-    private static final Locale SORT_LOCALE = Locale.FRENCH;
 
     private final RecipeRepository recipes;
     private final Clock clock;
@@ -32,13 +29,12 @@ public class RecipeService {
         this.clock = clock;
     }
 
+    /** One page of the list, sorted by title ignoring case and accents. */
     @Transactional(readOnly = true)
-    public List<RecipeSummary> list() {
-        Collator collator = Collator.getInstance(SORT_LOCALE);
-        collator.setStrength(Collator.PRIMARY);
-        return recipes.findSummaries().stream()
-                .sorted(Comparator.comparing(RecipeSummary::title, collator).thenComparing(RecipeSummary::id))
-                .toList();
+    public PageResult<RecipeSummary> list(PageQuery query) {
+        Page<RecipeSummary> page = recipes.findSummaries(PageRequest.of(query.page(), query.size()));
+        return new PageResult<>(page.getContent(), query.page(), query.size(), page.getTotalElements(),
+                page.getTotalPages());
     }
 
     @Transactional(readOnly = true)

@@ -1,12 +1,14 @@
 import { signal } from '@angular/core';
 import { AppError, Status } from '@app/shared-state/core';
-import { TargetEdit, RecipesFacade } from '../facade/recipes.facade';
+import { ListPage, TargetEdit, RecipesFacade } from '../facade/recipes.facade';
 import { Recipe, RecipeSummary, RecipeInput } from '../model/recipes.model';
 
 /** Initial state of the mock facade; every field optional. */
 export interface RecipesMockState {
   list: readonly RecipeSummary[];
   statusList: Status;
+  hasMore: boolean;
+  statusMore: Status;
   recipe: Recipe | null;
   statusRecipe: Status;
   errorRecipe: AppError | null;
@@ -24,6 +26,8 @@ export interface RecipesMockState {
 export class RecipesFacadeMock extends RecipesFacade {
   readonly list;
   readonly statusList;
+  readonly hasMore;
+  readonly statusMore;
   readonly recipe;
   readonly statusRecipe;
   readonly errorRecipe;
@@ -40,6 +44,8 @@ export class RecipesFacadeMock extends RecipesFacade {
     super();
     this.list = signal<readonly RecipeSummary[]>(state.list ?? []);
     this.statusList = signal<Status>(state.statusList ?? 'idle');
+    this.hasMore = signal<boolean>(state.hasMore ?? false);
+    this.statusMore = signal<Status>(state.statusMore ?? 'idle');
     this.recipe = signal<Recipe | null>(state.recipe ?? null);
     this.statusRecipe = signal<Status>(state.statusRecipe ?? 'idle');
     this.errorRecipe = signal<AppError | null>(state.errorRecipe ?? null);
@@ -54,8 +60,8 @@ export class RecipesFacadeMock extends RecipesFacade {
     return this.calls.filter((a) => a.intent === intent).map((a) => a.args);
   }
 
-  load(): void {
-    this.calls.push({ intent: 'load', args: [] });
+  load(page?: ListPage): void {
+    this.calls.push({ intent: 'load', args: page ? [page] : [] });
   }
 
   select(id: number): void {

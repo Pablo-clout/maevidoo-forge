@@ -1,5 +1,7 @@
 package app.maevidoo.recipes.service;
 
+import app.maevidoo.common.api.PageResult;
+import app.maevidoo.common.business.PageQuery;
 import app.maevidoo.recipes.api.Recipe;
 import app.maevidoo.recipes.api.RecipeEdit;
 import app.maevidoo.recipes.api.RecipeInput;
@@ -7,7 +9,6 @@ import app.maevidoo.recipes.api.RecipeSummary;
 import app.maevidoo.recipes.business.RecipeNotFoundException;
 import app.maevidoo.recipes.business.RecipeService;
 import java.net.URI;
-import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** REST API of the recipes ({@code /api/recipes}); contract: {@code docs/api-recipes.md}. */
@@ -32,9 +34,11 @@ class RecipeController {
         this.service = service;
     }
 
+    /** One page of the list: {@code ?page=0&size=20} by default (limits in {@link PageQuery}). */
     @GetMapping
-    List<RecipeSummary> list() {
-        return service.list();
+    PageResult<RecipeSummary> list(@RequestParam(name = PageQuery.PAGE, required = false) Integer page,
+                                   @RequestParam(name = PageQuery.SIZE, required = false) Integer size) {
+        return service.list(PageQuery.of(page, size));
     }
 
     @GetMapping("/{id}")

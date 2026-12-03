@@ -63,4 +63,39 @@ describe('My recipes (list)', () => {
     await stable();
     await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('h1')));
   });
+
+  it('more pages: "See more recipes" asks for the next page; hidden when none is left', async () => {
+    const { facade, root, stable } = await open('/recipes', ListContainer, {
+      statusList: 'success',
+      list: [summary(1, 'Crêpes', 4)],
+      hasMore: true,
+    });
+    button(root, text('list.more')).press();
+    expect(facade.callsOf('load')).toEqual([[], ['next']]);
+
+    facade.statusMore.set('loading');
+    await stable();
+    expect(button(root, text('list.moreLoading')).isBusy()).toBe(true);
+
+    facade.statusMore.set('success');
+    facade.hasMore.set(false);
+    facade.list.set([summary(1, 'Crêpes', 4), summary(2, 'Tarte', 1)]);
+    await stable();
+    expect(root.querySelectorAll('li')).toHaveLength(2);
+    expect(aButton(root, text('list.more'))).toBe(false);
+  });
+
+  it('a next page that failed: the recipes stay, an alert says so, the button tries again', async () => {
+    const { facade, root } = await open('/recipes', ListContainer, {
+      statusList: 'success',
+      list: [summary(1, 'Crêpes', 4)],
+      hasMore: true,
+      statusMore: 'error',
+    });
+    expect(root.querySelectorAll('li')).toHaveLength(1);
+    expect(messages(root)[0].text()).toContain(text('list.moreError'));
+    expect(messages(root)[0].role()).toBe('alert');
+    button(root, text('list.more')).press();
+    expect(facade.callsOf('load')).toEqual([[], ['next']]);
+  });
 });

@@ -8,14 +8,26 @@ export interface TargetEdit {
   readonly version: number;
 }
 
+/** Which page `load` asks for: the first one (the list starts over) or the next one (added at the end). */
+export const ListPage = {
+  First: 'first',
+  Next: 'next',
+} as const;
+export type ListPage = (typeof ListPage)[keyof typeof ListPage];
+
 /**
  * Public contract of the recipes domain: read-only signals and intentions. Screens inject this
  * abstract class (it is also the injection token), never the store nor the repository.
  */
 export abstract class RecipesFacade {
-  /** The recipes, in the API's order. */
+  /** The recipes of the pages loaded so far, in the API's order. */
   abstract readonly list: Signal<readonly RecipeSummary[]>;
+  /** Status of the first page. */
   abstract readonly statusList: Signal<Status>;
+  /** Whether a page of the list is left to load. */
+  abstract readonly hasMore: Signal<boolean>;
+  /** Status of the last next page asked for (`load(ListPage.Next)`). */
+  abstract readonly statusMore: Signal<Status>;
   /** The recipe opened by `select`, or null. */
   abstract readonly recipe: Signal<Recipe | null>;
   abstract readonly statusRecipe: Signal<Status>;
@@ -25,8 +37,12 @@ export abstract class RecipesFacade {
   abstract readonly statusDelete: Signal<Status>;
   abstract readonly errorDelete: Signal<AppError | null>;
 
-  /** Loads the list (a new call replaces the one in flight). */
-  abstract load(): void;
+  /**
+   * Loads the first page of the list (a new call replaces the one in flight), or with
+   * `ListPage.Next` adds the next page at the end. A next page is ignored when none is left, or
+   * while one or the first page is loading.
+   */
+  abstract load(page?: ListPage): void;
   /** Opens a recipe by id; an id that is not a whole number is reported as not found (404). */
   abstract select(id: number): void;
   /**

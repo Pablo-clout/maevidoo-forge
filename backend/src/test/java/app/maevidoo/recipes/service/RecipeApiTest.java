@@ -17,6 +17,7 @@ import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -110,17 +111,83 @@ public class RecipeApiTest {
         create("eau");
         create("Abricot");
         create("Ecrevisse");
+        create("Œufs à la neige");
+        create("Oignons");
         mvc.perform(get("/api/recipes"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].title").value(contains("Abricot", "Banane", "eau", "éclair", "Ecrevisse")))
-                .andExpect(jsonPath("$[0].servings").value(4))
-                .andExpect(jsonPath("$[0].editedAt").value(matchesPattern(DATE_ISO)))
-                .andExpect(jsonPath("$[0].ingredients").doesNotExist());
+                .andExpect(jsonPath("$.items[*].title")
+                        .value(contains("Abricot", "Banane", "eau", "éclair", "Ecrevisse", "Œufs à la neige", "Oignons")))
+                .andExpect(jsonPath("$.items[0].servings").value(4))
+                .andExpect(jsonPath("$.items[0].editedAt").value(matchesPattern(DATE_ISO)))
+                .andExpect(jsonPath("$.items[0].ingredients").doesNotExist());
+    }
+
+    @Test
+    void sameTitlesKeepTheirCreationOrder() throws Exception {
+        long first = create("Tarte");
+        long second = create("tarte");
+        long third = create("Tarté");
+        mvc.perform(get("/api/recipes"))
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) first, (int) second, (int) third)));
     }
 
     @Test
     void listEmpty() throws Exception {
-        mvc.perform(get("/api/recipes")).andExpect(status().isOk()).andExpect(content().json("[]"));
+        mvc.perform(get("/api/recipes"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"items": [], "page": 0, "size": 20, "totalItems": 0, "totalPages": 0}""", JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void listIsPaged() throws Exception {
+        for (String title : new String[] {"Crêpes", "Abricot", "Banane", "Daube", "Éclair"}) {
+            create(title);
+        }
+        mvc.perform(get("/api/recipes").param("page", "0").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].title").value(contains("Abricot", "Banane")))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalItems").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3));
+        mvc.perform(get("/api/recipes").param("page", "1").param("size", "2"))
+                .andExpect(jsonPath("$.items[*].title").value(contains("Crêpes", "Daube")));
+        mvc.perform(get("/api/recipes").param("page", "2").param("size", "2"))
+                .andExpect(jsonPath("$.items[*].title").value(contains("Éclair")));
+        mvc.perform(get("/api/recipes").param("page", "3").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.page").value(3))
+                .andExpect(jsonPath("$.totalItems").value(5));
+    }
+
+    @Test
+    void defaultPageHoldsTwentyRecipes() throws Exception {
+        for (int i = 0; i < 21; i++) {
+            create("Recette %02d".formatted(i));
+        }
+        mvc.perform(get("/api/recipes"))
+                .andExpect(jsonPath("$.items", hasSize(20)))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalPages").value(2));
+        mvc.perform(get("/api/recipes").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(21)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"page, -1, out_of_range", "page, 21474837, out_of_range", "size, 0, out_of_range",
+            "size, 101, out_of_range", "page, abc, format", "size, 1.5, format", "page, 99999999999, format"})
+    void badPageParametersGive400OnTheParameter(String name, String value, String code) throws Exception {
+        mvc.perform(get("/api/recipes").param(name, value))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("invalid_input"))
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value(name))
+                .andExpect(jsonPath("$.errors[0].code").value(code))
+                .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
     }
 
     @ParameterizedTest
@@ -191,7 +258,7 @@ public class RecipeApiTest {
         mvc.perform(delete("/api/recipes/" + id)).andExpect(status().isNoContent()).andExpect(content().string(""));
         mvc.perform(get("/api/recipes/" + id)).andExpect(status().isNotFound());
         mvc.perform(get("/api/recipes"))
-                .andExpect(jsonPath("$[*].id").value(contains((int) other)));
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) other)));
         mvc.perform(delete("/api/recipes/" + id)).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("recipe_not_found"));
         assertThat(jdbc.queryForObject("select count(*) from recipe_ingredient where recipe_id = ?", Long.class, id)).isZero();
