@@ -6,16 +6,19 @@ import { ChangeDetectionStrategy, Component, ElementRef, input, output, viewChil
  */
 export type ButtonVariant = 'main' | 'secondary' | 'danger' | 'subtle' | 'card';
 
-/** Height of a button: `regular` (48 px target) or `large` (56 px, pressed often with a busy hand). */
-export type ButtonSize = 'regular' | 'large';
+/**
+ * Height of a button: `regular` (48 px target), `large` (56 px, pressed often with a busy hand) or
+ * `compact` (48 px with narrow side padding: two short choices side by side on a 320 px phone).
+ */
+export type ButtonSize = 'regular' | 'large' | 'compact';
 
 /**
  * Button wrapper over a native `<button>` (no component framework). The label is projected.
  * `busy` (busy) and `disabled` use `aria-disabled` rather than `disabled`, so a focused button
  * keeps its focus while the action runs; presses are ignored meanwhile (no double send).
  * Use `accessibleName` when the visible label alone does not say what the button acts on.
- * `pressed` makes it a toggle (`aria-pressed`): one of a set of choices, the one in force shown and
- * announced as pressed; left out (null), the button is a plain action.
+ * `pressed` makes it a toggle (`aria-pressed`): one of a set of choices, the one in force shown (tint and
+ * border, on the `secondary` and `card` looks) and announced as pressed; left out (null), a plain action.
  */
 @Component({
   selector: 'ui-button',

@@ -89,8 +89,8 @@ describe('CompositionRepository', () => {
     const found = repository.searchFoods('farine de blé');
     const req = http.expectOne((r) => r.url === '/api/nutrition/foods');
     expect(req.request.params.get('q')).toBe('farine de blé');
-    req.flush({ content: [{ code: '9410', name: 'Farine de blé' }], totalElements: 1 });
-    expect(await found).toEqual([{ code: '9410', name: 'Farine de blé' }]);
+    req.flush({ items: [{ code: '9436', name: 'Farine de blé' }], page: 0, size: 20, totalItems: 1, totalPages: 1 });
+    expect(await found).toEqual([{ code: '9436', name: 'Farine de blé' }]);
   });
 
   it('PUT /api/nutrition/choices and DELETE /api/nutrition/choices?ingredient=', async () => {

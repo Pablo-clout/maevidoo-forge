@@ -5,6 +5,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { formatIngredient } from '../../core/format/ingredient';
 import {
   Composition,
+  Ingredient,
+  IngredientComposition,
   MatchedBy,
   NUTRIENT_ROWS,
   NutrientUnit,
@@ -14,12 +16,28 @@ import {
   isCounted,
 } from '../state/composition';
 
-/** How a value is written: kcal to the unit, grams to 0.1 (the API's rounding), the French way. */
+/** How a value is written: kcal to the unit, grams always to 0.1 (the API's rounding: "1,0 g" beside "1,4 g"), the French way. */
 const FORMATS: Record<NutrientUnit, Intl.NumberFormat> = {
   kcal: new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }),
-  g: new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }),
+  g: new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
 };
 const GRAMS = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+/** Units that already say the weight in grams: an exact weight equal to the line is not written twice. */
+const GRAM_UNITS = new Set(['g', 'gr', 'gramme', 'grammes']);
+
+/**
+ * The Transloco key of the weight shown for an ingredient, or null when the line already says it
+ * ("250 g farine" counted 250 g).
+ */
+function weightKey(counted: IngredientComposition, line: Ingredient | undefined): string | null {
+  if (!isCounted(counted)) {
+    return counted.food && line && line.quantity === null ? 'nutrition.weight.noQuantity' : 'nutrition.weight.uncounted';
+  }
+  if (counted.weight === Weight.Estimated) return 'nutrition.weight.estimated';
+  const sameAsLine =
+    !!line && line.quantity !== null && GRAM_UNITS.has((line.unit ?? '').trim().toLowerCase()) && Math.round(line.quantity) === counted.grams;
+  return sameAsLine ? null : 'nutrition.weight.exact';
+}
 
 /** One row of the label as shown. */
 interface ValueRow {
@@ -36,8 +54,8 @@ interface IngredientRow {
   readonly line: string;
   readonly food: string | null;
   readonly chosen: boolean;
-  /** Transloco key of the weight text. */
-  readonly weight: string;
+  /** Transloco key of the weight text; null when the line already says it. */
+  readonly weight: string | null;
   readonly grams: string;
 }
 
@@ -79,10 +97,10 @@ interface IngredientRow {
         @if (composition(); as composition) {
           <section class="values-block" aria-labelledby="nutrition-values" [attr.aria-busy]="statusComposition() === 'loading'">
             <div class="toggle" role="group" [attr.aria-label]="'nutrition.show' | transloco">
-              <ui-button [pressed]="!whole()" [fullWidth]="true" (press)="wholeChange.emit(false)">{{
+              <ui-button size="compact" [pressed]="!whole()" [fullWidth]="true" (press)="wholeChange.emit(false)">{{
                 'nutrition.perServing' | transloco
               }}</ui-button>
-              <ui-button [pressed]="whole()" [fullWidth]="true" (press)="wholeChange.emit(true)">{{
+              <ui-button size="compact" [pressed]="whole()" [fullWidth]="true" (press)="wholeChange.emit(true)">{{
                 'nutrition.whole' | transloco
               }}</ui-button>
             </div>
@@ -139,7 +157,9 @@ interface IngredientRow {
                           <span class="ingredient__chosen">· {{ 'nutrition.chosen' | transloco }}</span>
                         }
                       </span>
-                      <span class="ingredient__weight">{{ row.weight | transloco: { grams: row.grams } }}</span>
+                      @if (row.weight) {
+                        <span class="ingredient__weight">{{ row.weight | transloco: { grams: row.grams } }}</span>
+                      }
                     </span>
                   </ui-button>
                 </li>
@@ -197,11 +217,7 @@ export class NutritionView {
       line: formatIngredient(lines[i] ?? { quantity: null, unit: null, name: counted.name }),
       food: counted.food?.name ?? null,
       chosen: counted.matchedBy === MatchedBy.Chosen,
-      weight: !isCounted(counted)
-        ? 'nutrition.weight.uncounted'
-        : counted.weight === Weight.Estimated
-          ? 'nutrition.weight.estimated'
-          : 'nutrition.weight.exact',
+      weight: weightKey(counted, lines[i]),
       grams: counted.grams === null ? '' : GRAMS.format(counted.grams),
     }));
   });

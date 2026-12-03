@@ -201,9 +201,10 @@
     "ingredientsHint": "Touchez un ingrédient pour changer l'aliment compté.",
     "noFood": "Aucun aliment trouvé",
     "weight": {
-      "exact": "{{grams}} g",
-      "estimated": "≈ {{grams}} g",
-      "uncounted": "non compté"
+      "exact": "{{grams}} g",
+      "estimated": "≈ {{grams}} g",
+      "uncounted": "non compté",
+      "noQuantity": "non compté (quantité manquante)"
     },
     "chosen": "votre choix",
     "picker": {
@@ -218,7 +219,8 @@
       "empty": "Aucun aliment ne correspond. Essayez un autre mot.",
       "searchError": "La recherche a échoué. Vérifiez la connexion.",
       "automatic": "Revenir au choix automatique",
-      "saveError": "Votre choix n'a pas été enregistré. Réessayez."
+      "saveError": "Votre choix n'a pas été enregistré. Réessayez.",
+      "saving": "Enregistrement…"
     }
   }
 }

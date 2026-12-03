@@ -58,9 +58,9 @@ export interface CompositionDto {
   uncounted: number;
 }
 
-/** `Page<Food>` of the contract: only the content is read (the first page is shown). */
+/** `Page<Food>` of the contract (`{ items, page, size, totalItems, totalPages }`): only the items are read (the first page is shown). */
 export interface FoodPageDto {
-  content: FoodDto[];
+  items: FoodDto[];
 }
 
 export interface ChoiceInputDto {

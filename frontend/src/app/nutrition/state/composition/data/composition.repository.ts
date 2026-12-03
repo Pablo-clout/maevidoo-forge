@@ -32,7 +32,7 @@ export class CompositionRepository {
   searchFoods(q: string, signal?: AbortSignal): Promise<Food[]> {
     const params = new HttpParams().set('q', q);
     const foods = this.http.get<FoodPageDto>(`${NUTRITION}/foods`, { params });
-    return this.send(foods, (page) => page.content.map(toFood), signal);
+    return this.send(foods, (page) => page.items.map(toFood), signal);
   }
 
   /** PUT /api/nutrition/choices */

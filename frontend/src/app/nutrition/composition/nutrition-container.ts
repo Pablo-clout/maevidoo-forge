@@ -51,7 +51,7 @@ type Attempt = { readonly save: Choice } | { readonly remove: string };
         [statusComposition]="facade.statusComposition()"
         [whole]="whole()"
         (wholeChange)="whole.set($event)"
-        (retry)="facade.load()"
+        (retry)="recompute()"
         (openIngredient)="openPicker($event)"
       />
       <app-food-picker
@@ -60,6 +60,7 @@ type Attempt = { readonly save: Choice } | { readonly remove: string };
         [foods]="facade.foods()"
         [statusFoods]="facade.statusFoods()"
         [saving]="facade.statusChoice() === 'loading'"
+        [savingCode]="savingCode()"
         [failed]="failed() !== null"
         (queryChange)="type($event)"
         (choose)="choose($event)"
@@ -91,6 +92,8 @@ export class NutritionContainer {
   private readonly pickedIndex = signal<number | null>(null);
   protected readonly query = signal('');
   protected readonly failed = signal<Attempt | null>(null);
+  /** The food being saved (null while going back to the automatic choice). */
+  protected readonly savingCode = signal<string | null>(null);
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** Whether the focus was put on the heading of the screen arrived on. */
   private arrived = false;
@@ -141,11 +144,21 @@ export class NutritionContainer {
     this.facade.select(idFrom(this.id()));
   }
 
-  /** Opens the food picker of an ingredient, searched at once with its name. */
+  /** "Retry" after a failed computation: the button goes away, the focus goes to the heading. */
+  protected recompute(): void {
+    this.facade.load();
+    afterNextRender(() => this.focus.focusTitle(), { injector: this.injector });
+  }
+
+  /**
+   * Opens the food picker of an ingredient, searched at once with its name. The foods of a previous
+   * search are dropped first: they belong to another ingredient and must never be pressed for this one.
+   */
   protected openPicker(index: number): void {
     const ingredient = this.facade.composition()?.ingredients[index];
     if (!ingredient) return;
     this.cancelSearch();
+    this.facade.search('');
     this.failed.set(null);
     this.pickedIndex.set(index);
     this.query.set(searchText(ingredient.name));
@@ -156,6 +169,7 @@ export class NutritionContainer {
   protected closePicker(refocus = true): void {
     const index = this.pickedIndex();
     this.cancelSearch();
+    if (index !== null) this.facade.search(''); // drops the foods found and a search in flight
     this.pickedIndex.set(null);
     this.failed.set(null);
     if (refocus && index !== null) {
@@ -191,6 +205,7 @@ export class NutritionContainer {
   /** Sends a change of food; kept → the panel closes; failed → it stays open with "Retry". */
   private async send(attempt: Attempt): Promise<void> {
     if (this.facade.statusChoice() === 'loading') return;
+    this.savingCode.set('save' in attempt ? attempt.save.foodCode : null);
     const done = 'save' in attempt ? await this.facade.save(attempt.save) : await this.facade.remove(attempt.remove);
     if (this.pickedIndex() === null) return; // closed meanwhile
     if (done) this.closePicker();
