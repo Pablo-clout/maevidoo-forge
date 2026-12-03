@@ -18,7 +18,7 @@ Demande du jour (coordinateur, pour Pablo, 2026-12-03) : développer la fonction
 
 ## Boundary / non-goals
 - Pas de changement d'API ni de base : le mode cuisine lit `GET /api/recipes/{id}` tel quel (`docs/api-recipes.md`).
-- Pas de minuteurs, pas d'ajustement des portions, pas de commande vocale (idées).
+- Pas de minuteurs ni de commande vocale (idées). Le texte des étapes n'est pas recalculé quand les portions changent (texte libre).
 - La recette n'est jamais modifiée depuis le mode cuisine.
 
 ## Acceptance criteria
@@ -34,10 +34,11 @@ Demande du jour (coordinateur, pour Pablo, 2026-12-03) : développer la fonction
 | AC-7 | Lisible à bout de bras sur téléphone : texte de l'étape nettement plus grand que le texte courant de l'app, boutons de navigation d'au moins 56 px de haut, rien ne déborde ni ne se coupe de 320 px à 1280 px de large, même pour une étape de 2000 caractères (le texte défile, les boutons restent visibles). | captures 360×740 et 1280×800, étape courte et étape longue |
 | AC-8 | Un bouton « Quitter » toujours visible ramène à la fiche de la recette. Recette introuvable, erreur de chargement et chargement ont leur état (comme sur la fiche : message, « Réessayer », retour à mes recettes). | tests container |
 | AC-9 | Aucun texte en dur : tous les textes visibles en français dans `frontend/public/i18n/fr.json` (nouvelle section `cook`). Titre du document : le titre de la recette. | lint + revue + test i18n existant |
+| AC-11 | Sur l'écran Ingrédients et dans le panneau Ingrédients, deux gros boutons − / + changent le nombre de portions (1 à 100) ; les quantités des ingrédients sont recalculées en proportion (arrondies à 3 décimales au plus, affichées comme sur la fiche), les ingrédients sans quantité restent tels quels. La recette enregistrée ne change pas. Le nombre de portions choisi est dans l'adresse (`?servings=`) et survit au rechargement ; une valeur illisible ou hors limites revient aux portions de la recette. Le changement est annoncé aux lecteurs d'écran. | tests unitaires (calcul, bornes, arrondi) + vue + e2e |
 | AC-10 | La zone `kitchen` passe à `active` dans `areas.json` avec ses chemins ; aucun import ne traverse la frontière recipes ↔ kitchen ; `node tools/areas-check.mjs` et le lint passent. | commandes |
 
 ## Shared shapes
-- Route : `/cook/:id` (montée dans `frontend/src/app/app.routes.ts` par `import('./kitchen/kitchen.routes')`), `?step=` : `0` = écran Ingrédients, `1..N` = étape n. Le lien « Cuisiner » de la fiche (zone recipes) pointe vers cette adresse par une chaîne, sans import de la zone kitchen.
+- Route : `/cook/:id?step=&servings=` (montée dans `frontend/src/app/app.routes.ts` par `import('./kitchen/kitchen.routes')`), `?step=` : `0` = écran Ingrédients, `1..N` = étape n. Le lien « Cuisiner » de la fiche (zone recipes) pointe vers cette adresse par une chaîne, sans import de la zone kitchen.
 - Formatage d'un ingrédient (« 200 g farine », « 0,5 citron ») : une seule implémentation, déplacée dans le code partagé et utilisée par les deux zones (pas de copie).
 
 ## Touches
@@ -45,7 +46,7 @@ Demande du jour (coordinateur, pour Pablo, 2026-12-03) : développer la fonction
 
 ## For the owner
 - Ingrédients en mode cuisine : carte posée à Pablo le 2026-12-03 ; en attendant, l'option recommandée est construite (écran Ingrédients d'abord, puis bouton Ingrédients à chaque étape).
-- Ajustement des portions : carte posée ; en attendant « Pas maintenant » (idée notée).
+- Ajustement des portions : Pablo a choisi « Oui, quantités recalculées » (carte, 2026-12-03) → AC-11.
 
 ## Load
 - docs/vision.md § 2 et § 5 — toujours
