@@ -1,5 +1,6 @@
 package app.maevidoo.recipes.data;
 
+import app.maevidoo.common.business.TextFold;
 import app.maevidoo.recipes.api.TagSummary;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

@@ -2,9 +2,10 @@ package app.maevidoo.recipes.business;
 
 import app.maevidoo.common.api.FieldCode;
 import app.maevidoo.common.business.FieldError;
+import app.maevidoo.common.business.InputText;
 import app.maevidoo.common.business.InvalidInputException;
+import app.maevidoo.common.business.TextFold;
 import app.maevidoo.recipes.api.RecipeCategory;
-import app.maevidoo.recipes.data.TextFold;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -40,14 +41,14 @@ public record RecipeFilter(List<String> words, RecipeCategory category, List<Str
      */
     public static RecipeFilter of(String query, String category, List<String> tags) {
         List<FieldError> errors = new ArrayList<>();
-        String q = RecipeValidator.trim(query);
+        String q = InputText.trim(query);
         List<String> words = List.of();
         if (q != null && q.length() > QUERY_MAX) {
             errors.add(FieldError.of(QUERY, FieldCode.TOO_LONG, "error.recipe.query.too_long", QUERY_MAX));
         } else if (q != null && !q.isEmpty()) {
             words = Arrays.stream(SPACES.split(TextFold.fold(q))).filter(w -> !w.isEmpty()).distinct().toList();
         }
-        String categoryCode = RecipeValidator.trim(category);
+        String categoryCode = InputText.trim(category);
         RecipeCategory chosen = null;
         if (categoryCode != null && !categoryCode.isEmpty()) {
             chosen = RecipeCategory.fromCode(categoryCode).orElse(null);
