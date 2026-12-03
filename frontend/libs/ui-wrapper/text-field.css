@@ -52,7 +52,7 @@
   font-size: var(--text-small);
 }
 
-.error__icone {
+.error__icon {
   flex: none;
   display: inline-flex;
   align-items: center;

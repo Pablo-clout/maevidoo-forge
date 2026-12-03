@@ -60,7 +60,7 @@ export function recipe(partial: Partial<Recipe> = {}): Recipe {
       { quantity: 0.5, unit: null, name: 'citron' },
       { quantity: null, unit: null, name: 'sel' },
     ],
-    steps: [{ text: 'Mélanger.\nLet it rest.' }, { text: 'Cuire.' }],
+    steps: [{ text: 'Mélanger.\nLaisser reposer.' }, { text: 'Cuire.' }],
     version: 3,
     createdAt: '2026-12-01T09:00:00Z',
     editedAt: '2026-12-01T09:00:00Z',

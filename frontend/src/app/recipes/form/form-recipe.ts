@@ -33,26 +33,26 @@ import {
 } from '../state/recipes';
 import { Text, messageOfField } from './messages';
 
-interface LineIngredientEditee {
+interface EditedIngredientLine {
   readonly key: number;
   readonly quantity: WritableSignal<string>;
   readonly unit: WritableSignal<string>;
   readonly name: WritableSignal<string>;
 }
 
-interface LineStepEditee {
+interface EditedStepLine {
   readonly key: number;
   readonly text: WritableSignal<string>;
 }
 
 let next = 0;
-const ingredient = (quantity = '', unit = '', name = ''): LineIngredientEditee => ({
+const ingredient = (quantity = '', unit = '', name = ''): EditedIngredientLine => ({
   key: ++next,
   quantity: signal(quantity),
   unit: signal(unit),
   name: signal(name),
 });
-const step = (text = ''): LineStepEditee => ({ key: ++next, text: signal(text) });
+const step = (text = ''): EditedStepLine => ({ key: ++next, text: signal(text) });
 
 /**
  * The recipe form, shared by "New recipe" and "Edit": title, servings, ingredient and
@@ -67,11 +67,11 @@ const step = (text = ''): LineStepEditee => ({ key: ++next, text: signal(text) }
   imports: [UiBarActions, UiButton, UiFieldText, UiDialogConfirmation, UiMessage, TranslocoPipe],
   templateUrl: './form-recipe.html',
   styleUrl: './form-recipe.css',
-  host: { '(window:beforeunload)': 'avantDechargement($event)' },
+  host: { '(window:beforeunload)': 'beforeUnload($event)' },
 })
 export class FormRecipe {
   /** The draft the form starts from; a new value replaces what is typed (after a reload). */
-  readonly valueInitiale = input.required<DraftRecipe>();
+  readonly initialValue = input.required<DraftRecipe>();
   /** Field errors of a 400, with the indexes of the arrays sent. */
   readonly serverErrors = input<readonly ErrorInput[]>([]);
   readonly sendInProgress = input(false);
@@ -88,8 +88,8 @@ export class FormRecipe {
 
   protected readonly title = signal('');
   protected readonly servings = signal('');
-  protected readonly ingredients = signal<readonly LineIngredientEditee[]>([]);
-  protected readonly steps = signal<readonly LineStepEditee[]>([]);
+  protected readonly ingredients = signal<readonly EditedIngredientLine[]>([]);
+  protected readonly steps = signal<readonly EditedStepLine[]>([]);
   protected readonly errors = signal<ReadonlyMap<string, ErrorInput>>(new Map());
   protected readonly dialogExit = signal(false);
   protected readonly dialogReload = signal(false);
@@ -120,15 +120,15 @@ export class FormRecipe {
   constructor() {
     // effect: a new starting draft (first load, or a reload after a 409) replaces the typed one.
     effect(() => {
-      const initiale = this.valueInitiale();
-      untracked(() => this.fill(initiale));
+      const initial = this.initialValue();
+      untracked(() => this.fill(initial));
     });
     // effect: a 400 from the server is moved onto the rows displayed, then focus goes to the first.
     effect(() => {
-      const serveur = this.serverErrors();
+      const server = this.serverErrors();
       untracked(() => {
-        if (serveur.length === 0 || !this.match) return;
-        this.displayErrors(toDisplayedLines(serveur, this.match));
+        if (server.length === 0 || !this.match) return;
+        this.displayErrors(toDisplayedLines(server, this.match));
       });
     });
     afterNextRender(() => {
@@ -164,7 +164,7 @@ export class FormRecipe {
     this.reload.emit();
   }
 
-  protected avantDechargement(event: BeforeUnloadEvent): void {
+  protected beforeUnload(event: BeforeUnloadEvent): void {
     if (!this.hasChanges()) return;
     event.preventDefault();
     // Older browsers show their own "leave site?" alert only when returnValue is set.
@@ -175,10 +175,10 @@ export class FormRecipe {
     const error = this.errors().get(key);
     if (!error) return null;
     const { key: keyText, params = {} } = messageOfField(error);
-    const traduits = Object.fromEntries(
-      Object.entries(params).map(([name, value]) => [name, name === 'quoi' ? this.transloco.translate(String(value)) : value]),
+    const translated = Object.fromEntries(
+      Object.entries(params).map(([name, value]) => [name, name === 'what' ? this.transloco.translate(String(value)) : value]),
     );
-    return this.transloco.translate(keyText, traduits);
+    return this.transloco.translate(keyText, translated);
   }
 
   protected addIngredient(): void {
@@ -234,17 +234,17 @@ export class FormRecipe {
 
   /** Errors on displayed rows, keyed by the rows' stable keys; focus goes to the first one. */
   private displayErrors(errors: readonly ErrorInput[]): void {
-    const parKey = new Map<string, ErrorInput>();
+    const byKey = new Map<string, ErrorInput>();
     for (const error of errors) {
-      const key = this.keyDuField(error.field);
-      if (key && !parKey.has(key)) parKey.set(key, error);
+      const key = this.fieldKey(error.field);
+      if (key && !byKey.has(key)) byKey.set(key, error);
     }
-    this.errors.set(parKey);
-    afterNextRender(() => this.focaliserFirstError(), { injector: this.injector });
+    this.errors.set(byKey);
+    afterNextRender(() => this.focusFirstError(), { injector: this.injector });
   }
 
   /** "ingredients[2].name" → "i<row key>.name"; null when no displayed field matches. */
-  private keyDuField(field: string): string | null {
+  private fieldKey(field: string): string | null {
     if (['title', 'servings', 'ingredients', 'steps'].includes(field)) return field;
     const m = /^(ingredients|steps)\[(\d+)\]\.(quantity|unit|name|text)$/.exec(field);
     if (!m) return null;
@@ -252,7 +252,7 @@ export class FormRecipe {
     return line ? `${m[1] === 'ingredients' ? 'i' : 'e'}${line.key}.${m[3]}` : null;
   }
 
-  private focaliserFirstError(): void {
+  private focusFirstError(): void {
     const first = this.host.nativeElement.querySelector<HTMLElement>('[data-error="true"]');
     if (!first) return;
     const index = this.hostFields().findIndex((h) => h.nativeElement === first);
@@ -263,8 +263,8 @@ export class FormRecipe {
   private focusLine(line: string): void {
     afterNextRender(
       () => {
-        const conteneur = this.host.nativeElement.querySelector(`[data-line="${line}"]`);
-        const index = this.hostFields().findIndex((h) => conteneur?.contains(h.nativeElement));
+        const container = this.host.nativeElement.querySelector(`[data-line="${line}"]`);
+        const index = this.hostFields().findIndex((h) => container?.contains(h.nativeElement));
         if (index >= 0) this.fields()[index].focus();
       },
       { injector: this.injector },

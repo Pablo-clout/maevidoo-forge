@@ -75,7 +75,7 @@ describe('New recipe (form)', () => {
     const { root, facade, fill } = await openNew();
     await fill();
     field(root, T.name).key('Enter');
-    expect(facade.appelsDe('save')).toEqual([]);
+    expect(facade.callsOf('save')).toEqual([]);
   });
 
   it('a refused save shows each message under its field, tied to it, focus on the first', async () => {
@@ -85,7 +85,7 @@ describe('New recipe (form)', () => {
     field(root, T.quantity).type('abc');
     await stable();
     await save();
-    expect(facade.appelsDe('save')).toEqual([]);
+    expect(facade.callsOf('save')).toEqual([]);
     const title = field(root, T.title);
     expect(title.error()).toContain(text('errors.too_long', { max: 120 }));
     expect(title.isInvalid()).toBe(true);
@@ -94,7 +94,7 @@ describe('New recipe (form)', () => {
     expect(field(root, T.servings).error()).toContain(text('errors.out_of_range', { min: 1, max: 100 }));
     expect(field(root, T.quantity).error()).toContain(text('errors.format', { example: '0,5' }));
     expect(field(root, T.name).error()).toContain(text('errors.required'));
-    expect(root.textContent).toContain(text('errors.list_empty', { quoi: text('form.atLeast.step') }));
+    expect(root.textContent).toContain(text('errors.list_empty', { what: text('form.atLeast.step') }));
   });
 
   it('an empty form asks for one ingredient and one step under their lists', async () => {
@@ -104,8 +104,8 @@ describe('New recipe (form)', () => {
     await save();
     const lists = [...root.querySelectorAll('.error-list')].map((p) => p.textContent?.trim());
     expect(lists).toEqual([
-      text('errors.list_empty', { quoi: text('form.atLeast.ingredient') }),
-      text('errors.list_empty', { quoi: text('form.atLeast.step') }),
+      text('errors.list_empty', { what: text('form.atLeast.ingredient') }),
+      text('errors.list_empty', { what: text('form.atLeast.step') }),
     ]);
     expect(document.activeElement).toBe(root.querySelector('.error-list'));
   });
@@ -121,7 +121,7 @@ describe('New recipe (form)', () => {
     button(root, text('form.addStep')).press();
     await stable();
     await save();
-    expect(facade.appelsDe('save')).toEqual([
+    expect(facade.callsOf('save')).toEqual([
       [{ title: 'Crêpes', servings: 4, ingredients: [{ quantity: 0.5, unit: 'kg', name: 'farine' }], steps: [{ text: 'Mélanger.' }] }],
     ]);
     await vi.waitFor(() => expect(router.url).toBe('/recipes/12'));
@@ -163,7 +163,7 @@ describe('New recipe (form)', () => {
     expect(messages(root)[0].role()).toBe('alert');
     expect(field(root, T.title).value()).toBe('Crêpes');
     await save();
-    expect(facade.appelsDe('save')).toHaveLength(2);
+    expect(facade.callsOf('save')).toHaveLength(2);
     await stable();
   });
 
@@ -178,7 +178,7 @@ describe('New recipe (form)', () => {
     const busy = button(root, text('form.saving'));
     expect(busy.isBusy()).toBe(true);
     busy.press();
-    expect(facade.appelsDe('save')).toHaveLength(1);
+    expect(facade.callsOf('save')).toHaveLength(1);
   });
 
   it('leaving with changes asks first (focus on "Stay"); Stay and Escape stay, Leave leaves', async () => {
@@ -200,7 +200,7 @@ describe('New recipe (form)', () => {
 
     navigation = router.navigateByUrl('/elsewhere');
     await vi.waitFor(() => expect(dialogOpen(root)).not.toBeNull());
-    dialog(root).echap();
+    dialog(root).escape();
     expect(await navigation).toBe(false);
     expect(field(root, T.title).value()).toBe('Crêpes');
     await stable();
@@ -225,7 +225,7 @@ describe('New recipe (form)', () => {
 
   it('opening the form abandons an earlier save (reset), and a save finishing after leaving does nothing', async () => {
     const { root, facade, router, fill, save, stable } = await openNew();
-    expect(facade.appelsDe('reset')).toHaveLength(1);
+    expect(facade.callsOf('reset')).toHaveLength(1);
     let end!: (r: ReturnType<typeof recipe>) => void;
     facade.responseSave = () => new Promise((ok) => (end = ok));
     await fill();
@@ -237,7 +237,7 @@ describe('New recipe (form)', () => {
     expect(await exit).toBe(true);
     const navigation = vi.spyOn(router, 'navigate');
     end(recipe({ id: 12 }));
-    await vi.waitFor(() => expect(facade.appelsDe('save')).toHaveLength(1));
+    await vi.waitFor(() => expect(facade.callsOf('save')).toHaveLength(1));
     await stable();
     expect(navigation).not.toHaveBeenCalled();
     expect(router.url).toBe('/elsewhere');

@@ -32,7 +32,7 @@ import { UiMessage } from './message';
     />
   `,
 })
-class Hote {
+class Host {
   readonly title = signal('');
   readonly error = signal<string | null>(null);
   readonly busy = signal(false);
@@ -44,8 +44,8 @@ class Hote {
 
 describe('ui-wrapper', () => {
   async function raise() {
-    TestBed.configureTestingModule({ imports: [Hote], providers: [provideRouter([])] });
-    const fixture = TestBed.createComponent(Hote);
+    TestBed.configureTestingModule({ imports: [Host], providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(Host);
     document.body.appendChild(fixture.nativeElement);
     await fixture.whenStable();
     return { fixture, host: fixture.componentInstance, root: fixture.nativeElement as HTMLElement };
@@ -58,10 +58,10 @@ describe('ui-wrapper', () => {
     field(root, 'Title').type('Tarte');
     expect(host.title()).toBe('Tarte');
     expect(field(root, 'Title').isInvalid()).toBe(false);
-    host.error.set('The title is required.');
+    host.error.set('Le titre est obligatoire.');
     await fixture.whenStable();
     const title = field(root, 'Title');
-    expect(title.error()).toContain('The title is required.');
+    expect(title.error()).toContain('Le titre est obligatoire.');
     expect(title.isInvalid()).toBe(true);
     expect(title.linkedError()).toBe(true);
     expect(field(root, 'Quantity').inputMode()).toBe('decimal');
@@ -90,7 +90,7 @@ describe('ui-wrapper', () => {
     expect(d.isOpen()).toBe(true);
     expect(d.title()).toBe('Delete ?');
     expect(d.button('Cancel').hasFocus()).toBe(true);
-    d.echap();
+    d.escape();
     await fixture.whenStable();
     expect(host.cancellations).toBe(1);
     expect(d.isOpen()).toBe(false);

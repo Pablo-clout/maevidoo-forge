@@ -3,20 +3,20 @@ import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { HeaderScreen } from '../header/header-screen';
 import { FormRecipe } from '../form/form-recipe';
-import { ScreenAvecInput } from '../form/input-guard';
+import { ScreenWithInput } from '../form/input-guard';
 import { Text, saveMessage } from '../form/messages';
-import { DraftRecipe, ErrorInput, Line_Ingredient_Empty, Servings_PAR_DEFAUT, RecipeInput, RecipesFacade } from '../state/recipes';
+import { DraftRecipe, ErrorInput, EMPTY_INGREDIENT_LINE, DEFAULT_SERVINGS, RecipeInput, RecipesFacade } from '../state/recipes';
 import { errorsOfFields } from '../form/server-errors';
 
 /** A new form: one empty ingredient row, one empty step row, 4 servings. */
-const New: DraftRecipe = {
+const EMPTY_DRAFT: DraftRecipe = {
   title: '',
-  servings: String(Servings_PAR_DEFAUT),
-  ingredients: [Line_Ingredient_Empty],
+  servings: String(DEFAULT_SERVINGS),
+  ingredients: [EMPTY_INGREDIENT_LINE],
   steps: [''],
 };
 
-/** "New recipe" (/recipes/new): creates the recipe, then opens its card. */
+/** "EMPTY_DRAFT recipe" (/recipes/new): creates the recipe, then opens its card. */
 @Component({
   selector: 'app-new-container',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,7 +24,7 @@ const New: DraftRecipe = {
   template: `
     <app-header-screen [title]="'form.titleNew' | transloco" />
     <app-form-recipe
-      [valueInitiale]="start"
+      [initialValue]="start"
       [focusTitle]="true"
       [sendInProgress]="facade.statusSave() === 'loading'"
       [serverErrors]="serverErrors()"
@@ -35,11 +35,11 @@ const New: DraftRecipe = {
   `,
   styleUrl: '../screen.css',
 })
-export class NewContainer implements ScreenAvecInput {
+export class NewContainer implements ScreenWithInput {
   protected readonly facade = inject(RecipesFacade);
   private readonly router = inject(Router);
   private readonly form = viewChild.required(FormRecipe);
-  protected readonly start = New;
+  protected readonly start = EMPTY_DRAFT;
   protected readonly serverErrors = signal<readonly ErrorInput[]>([]);
   protected readonly message = signal<Text | null>(null);
   /** Set when the screen is left: an answer arriving later no longer navigates nor shows anything. */

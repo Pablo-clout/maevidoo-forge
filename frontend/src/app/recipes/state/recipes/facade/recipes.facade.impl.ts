@@ -1,7 +1,7 @@
 import { Injectable, computed, inject } from '@angular/core';
-import { AppError, LastWins, appError } from '@app/shared-state/core';
+import { AppError, HttpStatus, LastWins, appError } from '@app/shared-state/core';
 import { RecipesRepository } from '../data/recipes.repository';
-import { Recipe, RecipeInput } from '../model/recipes.model';
+import { ApiErrorCode, Recipe, RecipeInput } from '../model/recipes.model';
 import { RecipesStore } from '../store/recipes.store';
 import { TargetEdit, RecipesFacade } from './recipes.facade';
 
@@ -22,7 +22,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
 
   readonly list = computed(() => this.store.list().value);
   readonly statusList = computed(() => this.store.list().status);
-  readonly recipe = this.store.recipeOuverte;
+  readonly recipe = this.store.openRecipe;
   readonly statusRecipe = computed(() => this.store.recipe().status);
   readonly errorRecipe = computed(() => this.store.recipe().error);
   readonly statusSave = computed(() => this.store.save().status);
@@ -45,7 +45,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
     this.store.forgetRecipe();
     this.store.start('recipe');
     if (!Number.isSafeInteger(id) || id < 1) {
-      this.store.fail('recipe', appError(404, 'recipe_not_found'));
+      this.store.fail('recipe', appError(HttpStatus.NotFound, ApiErrorCode.RecipeNotFound));
       return;
     }
     this.repository.read(id, signal).then(
@@ -84,7 +84,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
     try {
       await this.repository.delete(id);
     } catch (error) {
-      if ((error as AppError).status !== 404) {
+      if ((error as AppError).status !== HttpStatus.NotFound) {
         if (generation === this.generation) this.store.fail('delete', error as AppError);
         return false;
       }
@@ -92,7 +92,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
     } finally {
       if (this.deleteInProgress === generation) this.deleteInProgress = null;
     }
-    this.store.removeDeLaList(id);
+    this.store.removeFromList(id);
     if (generation !== this.generation) return false;
     this.store.succeed('delete', null);
     return true;

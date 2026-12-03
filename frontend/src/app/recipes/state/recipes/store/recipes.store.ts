@@ -25,7 +25,7 @@ export const RecipesStore = signalStore(
   withState(initial),
   withComputed((store) => ({
     /** The recipe opened, once loaded. */
-    recipeOuverte: computed(() => store.recipe().value),
+    openRecipe: computed(() => store.recipe().value),
   })),
   withMethods((store) => ({
     /** Marks a resource as loading (keeps its last value). */
@@ -45,7 +45,7 @@ export const RecipesStore = signalStore(
       patchState(store, { recipe: initial.recipe, save: initial.save, delete: initial.delete });
     },
     /** Removes a recipe from the list without reloading it. */
-    removeDeLaList(id: number): void {
+    removeFromList(id: number): void {
       patchState(store, (state) => ({ list: { ...state.list, value: state.list.value.filter((r) => r.id !== id) } }));
     },
     reset(): void {

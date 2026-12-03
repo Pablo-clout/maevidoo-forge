@@ -1,3 +1,11 @@
+/** The HTTP statuses the screens decide on; `NoAnswer` = no readable answer (network down, proxy 502/504). */
+export const HttpStatus = {
+  NoAnswer: 0,
+  BadRequest: 400,
+  NotFound: 404,
+  Conflict: 409,
+} as const;
+
 /** One field error as the API reports it: `field` = "title", "ingredients[2].name"…; `code` = a stable code. */
 export interface FieldErrorOf {
   readonly field: string;

@@ -32,7 +32,7 @@ export class RecipesFacadeMock extends RecipesFacade {
   readonly statusDelete;
   readonly errorDelete;
 
-  readonly appels: { intent: string; args: unknown[] }[] = [];
+  readonly calls: { intent: string; args: unknown[] }[] = [];
   responseSave: () => Promise<Recipe | null> = async () => null;
   responseRemove: () => Promise<boolean> = async () => true;
 
@@ -50,29 +50,29 @@ export class RecipesFacadeMock extends RecipesFacade {
   }
 
   /** The calls made to one intent, in order. */
-  appelsDe(intent: string): unknown[][] {
-    return this.appels.filter((a) => a.intent === intent).map((a) => a.args);
+  callsOf(intent: string): unknown[][] {
+    return this.calls.filter((a) => a.intent === intent).map((a) => a.args);
   }
 
   load(): void {
-    this.appels.push({ intent: 'load', args: [] });
+    this.calls.push({ intent: 'load', args: [] });
   }
 
   select(id: number): void {
-    this.appels.push({ intent: 'select', args: [id] });
+    this.calls.push({ intent: 'select', args: [id] });
   }
 
   save(input: RecipeInput, target?: TargetEdit): Promise<Recipe | null> {
-    this.appels.push({ intent: 'save', args: target ? [input, target] : [input] });
+    this.calls.push({ intent: 'save', args: target ? [input, target] : [input] });
     return this.responseSave();
   }
 
   remove(id: number): Promise<boolean> {
-    this.appels.push({ intent: 'remove', args: [id] });
+    this.calls.push({ intent: 'remove', args: [id] });
     return this.responseRemove();
   }
 
   reset(): void {
-    this.appels.push({ intent: 'reset', args: [] });
+    this.calls.push({ intent: 'reset', args: [] });
   }
 }

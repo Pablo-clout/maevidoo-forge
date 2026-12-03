@@ -20,11 +20,11 @@ describe('RecipesStore', () => {
   it('removes a recipe from the list and forgets the opened one', () => {
     const store = create();
     store.succeed('list', [summary(1), summary(2)]);
-    store.removeDeLaList(1);
+    store.removeFromList(1);
     expect(store.list().value).toEqual([summary(2)]);
     store.succeed('delete', null);
     store.forgetRecipe();
     expect(store.delete().status).toBe('idle');
-    expect(store.recipeOuverte()).toBeNull();
+    expect(store.openRecipe()).toBeNull();
   });
 });

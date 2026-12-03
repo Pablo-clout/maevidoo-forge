@@ -9,11 +9,11 @@
   box-shadow: var(--shadow-bar);
 }
 
-.colonne {
+.column {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-width: var(--colonne);
+  max-width: var(--column);
   margin: 0 auto;
 }
 

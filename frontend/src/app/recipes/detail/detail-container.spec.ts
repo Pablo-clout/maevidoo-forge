@@ -12,24 +12,24 @@ describe('Recipe detail', () => {
 
   it('opens the recipe of the address and shows it', async () => {
     const { facade, root } = await open('/recipes/7', DetailContainer, loaded);
-    expect(facade.appelsDe('select')).toEqual([[7]]);
+    expect(facade.callsOf('select')).toEqual([[7]]);
     expect(root.querySelector('h1')?.textContent).toContain('Crêpes');
-    expect(root.textContent).toContain('4 servings');
+    expect(root.textContent).toContain(text('common.servings.other', { number: 4 }));
     expect([...root.querySelectorAll('ul li')].map((li) => li.textContent?.trim())).toEqual(['200 g farine', '0,5 citron', 'sel']);
     const steps = [...root.querySelectorAll('ol li')].map((li) => li.textContent?.trim());
-    expect(steps).toEqual(['Mélanger.\nLet it rest.', 'Cuire.']);
+    expect(steps).toEqual(['Mélanger.\nLaisser reposer.', 'Cuire.']);
     expect(link(root, text('detail.edit')).href()).toBe('/recipes/7/edit');
     expect(link(root, text('common.myRecipes')).href()).toBe('/recipes');
     expect(button(root, text('detail.deleteButton'))).toBeTruthy();
     expect(TestBed.inject(Title).getTitle()).toBe('Crêpes');
   });
 
-  it('404, or an id that is not a number: "Cette recipe n\'existe plus" and a link to the list', async () => {
+  it('404, or an id that is not a number: "recipe missing" and a link to the list', async () => {
     const { facade, root } = await open('/recipes/abc', DetailContainer, {
       statusRecipe: 'error',
       errorRecipe: appError(404, 'recipe_not_found'),
     });
-    expect(facade.appelsDe('select')).toEqual([[Number.NaN]]);
+    expect(facade.callsOf('select')).toEqual([[Number.NaN]]);
     expect(root.querySelector('h1')?.textContent).toContain(text('detail.missing'));
     expect(link(root, text('detail.backToList')).href()).toBe('/recipes');
   });
@@ -38,7 +38,7 @@ describe('Recipe detail', () => {
     const { facade, root } = await open('/recipes/7', DetailContainer, { statusRecipe: 'error', errorRecipe: appError(500) });
     expect(root.querySelector('h1')?.textContent).toContain(text('detail.error'));
     button(root, text('common.retry')).press();
-    expect(facade.appelsDe('select')).toEqual([[7], [7]]);
+    expect(facade.callsOf('select')).toEqual([[7], [7]]);
   });
 
   it('delete: asks first, focus on "Cancel"; cancelling changes nothing and gives the focus back', async () => {
@@ -49,24 +49,24 @@ describe('Recipe detail', () => {
     await stable();
     const d = dialog(root);
     expect(d.isOpen()).toBe(true);
-    expect(d.title()).toBe('Delete « Crêpes »?');
+    expect(d.title()).toBe(text('detail.delete.title', { title: 'Crêpes' }));
     expect(d.text()).toBe(text('detail.delete.text'));
     expect(d.button(text('detail.delete.cancel')).hasFocus()).toBe(true);
     d.button(text('detail.delete.cancel')).press();
     await stable();
     expect(dialogOpen(root)).toBeNull();
     expect(deleting.hasFocus()).toBe(true);
-    expect(facade.appelsDe('remove')).toEqual([]);
+    expect(facade.callsOf('remove')).toEqual([]);
   });
 
   it('delete: Escape closes without acting', async () => {
     const { facade, root, stable } = await open('/recipes/7', DetailContainer, loaded);
     button(root, text('detail.deleteButton')).press();
     await stable();
-    dialog(root).echap();
+    dialog(root).escape();
     await stable();
     expect(dialogOpen(root)).toBeNull();
-    expect(facade.appelsDe('remove')).toEqual([]);
+    expect(facade.callsOf('remove')).toEqual([]);
   });
 
   it('delete confirmed: removes, back to the list, "Recipe deleted" announced', async () => {
@@ -76,7 +76,7 @@ describe('Recipe detail', () => {
     await stable();
     dialog(root).button(text('detail.delete.confirm')).press();
     await vi.waitFor(() => expect(router.url).toBe('/recipes'));
-    expect(facade.appelsDe('remove')).toEqual([[7]]);
+    expect(facade.callsOf('remove')).toEqual([[7]]);
     expect(announcement).toHaveBeenCalledWith('list.deleted');
   });
 
@@ -93,7 +93,7 @@ describe('Recipe detail', () => {
     confirm.press();
     await stable();
     confirm.press();
-    expect(facade.appelsDe('remove')).toHaveLength(1);
+    expect(facade.callsOf('remove')).toHaveLength(1);
     expect(confirm.isBusy()).toBe(true);
     end(true);
   });

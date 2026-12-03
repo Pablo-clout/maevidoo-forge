@@ -19,7 +19,7 @@
   background: var(--colour-danger-background);
 }
 
-.icone {
+.icon {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -34,7 +34,7 @@
   font-size: var(--text-small);
 }
 
-.message--error .icone {
+.message--error .icon {
   background: var(--colour-danger);
 }
 

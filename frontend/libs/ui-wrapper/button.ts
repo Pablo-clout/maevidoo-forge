@@ -20,7 +20,7 @@ export type ButtonVariant = 'main' | 'secondary' | 'danger' | 'subtle';
     [attr.aria-label]="accessibleName() ?? null"
     [attr.aria-disabled]="disabled() || busy() ? 'true' : null"
     [attr.aria-busy]="busy() ? 'true' : null"
-    (click)="presser($event)"
+    (click)="onClick($event)"
   >
     <ng-content />
   </button>`,
@@ -42,7 +42,7 @@ export class UiButton {
     this.button().nativeElement.focus();
   }
 
-  protected presser(event: MouseEvent): void {
+  protected onClick(event: MouseEvent): void {
     if (this.disabled() || this.busy()) {
       event.preventDefault();
       return;

@@ -6,7 +6,7 @@ import { take } from 'rxjs';
 
 /**
  * Document title: a route's `title` is a Transloco key, translated here. A screen whose title
- * depends on its data (a recipe's title) sets it with `TitleDocument.definir()` once loaded.
+ * depends on its data (a recipe's title) sets it with `TitleDocument.set()` once loaded.
  */
 @Injectable({ providedIn: 'root' })
 export class TitleDocument extends TitleStrategy {
@@ -27,7 +27,7 @@ export class TitleDocument extends TitleStrategy {
   }
 
   /** Sets the document title to a text the data gives (a recipe's title). */
-  definir(text: string): void {
+  set(text: string): void {
     this.title.setTitle(text);
   }
 }

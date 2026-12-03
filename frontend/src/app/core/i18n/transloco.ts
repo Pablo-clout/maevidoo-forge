@@ -4,25 +4,25 @@ import { Translation, TranslocoLoader, provideTransloco } from '@jsverse/translo
 
 /** Loads public/i18n/<lang>.json, the only place the app's texts are written. */
 @Injectable({ providedIn: 'root' })
-export class ChargeurTraductions implements TranslocoLoader {
+export class TranslationLoader implements TranslocoLoader {
   private readonly http = inject(HttpClient);
 
-  getTranslation(langue: string) {
-    return this.http.get<Translation>(`/i18n/${langue}.json`);
+  getTranslation(lang: string) {
+    return this.http.get<Translation>(`/i18n/${lang}.json`);
   }
 }
 
 /** Transloco for the app: French only for now, texts loaded over HTTP. */
-export function provideTraductions(): EnvironmentProviders[] {
+export function provideTranslations(): EnvironmentProviders[] {
   return provideTransloco({
     config: {
-      availableLangs: ['en'],
-      defaultLang: 'en',
-      fallbackLang: 'en',
+      availableLangs: ['fr'],
+      defaultLang: 'fr',
+      fallbackLang: 'fr',
       reRenderOnLangChange: false,
       prodMode: !isDevMode(),
       missingHandler: { logMissingKey: true },
     },
-    loader: ChargeurTraductions,
+    loader: TranslationLoader,
   });
 }

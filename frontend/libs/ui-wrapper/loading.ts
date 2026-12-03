@@ -18,13 +18,13 @@ export class UiLoading implements OnInit, OnDestroy {
   readonly label = input.required<string>();
   readonly delay = input(300);
   protected readonly visible = signal(false);
-  private minuteur: ReturnType<typeof setTimeout> | undefined;
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   ngOnInit(): void {
-    this.minuteur = setTimeout(() => this.visible.set(true), this.delay());
+    this.timer = setTimeout(() => this.visible.set(true), this.delay());
   }
 
   ngOnDestroy(): void {
-    clearTimeout(this.minuteur);
+    clearTimeout(this.timer);
   }
 }

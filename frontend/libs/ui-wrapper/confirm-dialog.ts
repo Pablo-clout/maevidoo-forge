@@ -28,7 +28,7 @@ let next = 0;
       class="dialog"
       [attr.aria-labelledby]="id + '-title'"
       [attr.aria-describedby]="text() ? id + '-text' : null"
-      (cancel)="echap($event)"
+      (cancel)="escape($event)"
     >
       <h2 class="title" [id]="id + '-title'">{{ title() }}</h2>
       @if (text()) {
@@ -91,7 +91,7 @@ export class UiDialogConfirmation {
     this.opener = null;
   }
 
-  protected echap(event: Event): void {
+  protected escape(event: Event): void {
     // The parent decides: Escape means "cancel", the dialog stays open until `open` is false.
     event.preventDefault();
     this.dismiss.emit();

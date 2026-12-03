@@ -11,10 +11,11 @@ describe('My recipes (list)', () => {
       statusList: 'success',
       list: [summary(2, 'Tarte', 1), summary(1, 'Crêpes', 4)],
     });
-    expect(facade.appelsDe('load')).toHaveLength(1);
-    const cartes = [...root.querySelectorAll('li')].map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
-    expect(cartes).toEqual(['Tarte 1 serving', 'Crêpes 4 servings']);
-    expect(link(root, 'Tarte 1 serving').href()).toBe('/recipes/2');
+    expect(facade.callsOf('load')).toHaveLength(1);
+    const cards = [...root.querySelectorAll('li')].map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+    const tarte = `Tarte ${text('common.servings.one', { number: 1 })}`;
+    expect(cards).toEqual([tarte, `Crêpes ${text('common.servings.other', { number: 4 })}`]);
+    expect(link(root, tarte).href()).toBe('/recipes/2');
     expect(link(root, text('list.new')).href()).toBe('/recipes/new');
     expect(root.querySelector('h1')?.textContent).toContain(text('list.title'));
   });
@@ -37,7 +38,7 @@ describe('My recipes (list)', () => {
     expect(messages(root)[0].text()).toContain(text('list.error'));
     expect(messages(root)[0].role()).toBe('alert');
     button(root, text('common.retry')).press();
-    expect(facade.appelsDe('load')).toHaveLength(2);
+    expect(facade.callsOf('load')).toHaveLength(2);
   });
 
   it('loading: shows the indicator only after 300 ms', async () => {

@@ -1,22 +1,22 @@
 import { ModuleWithProviders } from '@angular/core';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import en from '../../../../public/i18n/en.json';
+import fr from '../../../../public/i18n/fr.json';
 
 /**
- * For specs: Transloco with the real public/i18n/en.json, preloaded: specs read the texts the
+ * For specs: Transloco with the real public/i18n/fr.json, preloaded: specs read the texts the
  * person reads. Put it in `imports` of TestBed.
  */
 export function testTranslations(): ModuleWithProviders<TranslocoTestingModule> {
   return TranslocoTestingModule.forRoot({
-    langs: { en },
-    translocoConfig: { availableLangs: ['en'], defaultLang: 'en', reRenderOnLangChange: false },
+    langs: { fr },
+    translocoConfig: { availableLangs: ['fr'], defaultLang: 'fr', reRenderOnLangChange: false },
     preloadLangs: true,
   });
 }
 
-/** The English text of a key, read from en.json (for assertions). */
+/** The French text of a key, read from fr.json (for assertions). */
 export function text(key: string, params: Record<string, string | number> = {}): string {
-  const value = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], en);
-  if (typeof value !== 'string') throw new Error(`Key missing from en.json: ${key}`);
+  const value = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], fr);
+  if (typeof value !== 'string') throw new Error(`Key missing from fr.json: ${key}`);
   return value.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) => String(params[name] ?? ''));
 }

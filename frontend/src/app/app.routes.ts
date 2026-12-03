@@ -5,6 +5,6 @@ import { Routes } from '@angular/router';
 // (tools/areas-check.mjs → ROUTES_TABLE).
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'recipes' },
-  { path: 'recipes', loadChildren: () => import('./recipes/recipes.routes').then((m) => m.Recipes_ROUTES) },
+  { path: 'recipes', loadChildren: () => import('./recipes/recipes.routes').then((m) => m.RECIPES_ROUTES) },
   { path: '**', redirectTo: 'recipes' },
 ];

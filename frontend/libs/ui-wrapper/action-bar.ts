@@ -24,7 +24,7 @@ export const MAX_STICKY_BAR_RATIO = 0.25;
   selector: 'ui-bar-actions',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.in-flow]': 'inFlow()' },
-  template: `<div class="colonne">
+  template: `<div class="column">
     <ng-content select="[bar-message]" />
     <div class="buttons"><ng-content /></div>
   </div>`,

@@ -16,12 +16,12 @@ describe('RecipesRepository', () => {
   afterEach(() => http.verify());
 
   it('PUT sends the version read', async () => {
-    const promesse = repository.edit(3, { title: 'T', servings: 2, ingredients: [{ quantity: null, unit: null, name: 'sel' }], steps: [{ text: 'a' }] }, 5);
+    const promise = repository.edit(3, { title: 'T', servings: 2, ingredients: [{ quantity: null, unit: null, name: 'sel' }], steps: [{ text: 'a' }] }, 5);
     const req = http.expectOne('/api/recipes/3');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body.version).toBe(5);
     req.flush({ id: 3, title: 'T', servings: 2, ingredients: [], steps: [], version: 6, createdAt: '', editedAt: '' });
-    expect((await promesse).version).toBe(6);
+    expect((await promise).version).toBe(6);
   });
 
   it('rejects with an AppError, and an aborted request rejects too', async () => {

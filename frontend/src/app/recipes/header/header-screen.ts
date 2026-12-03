@@ -20,7 +20,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
       flex-direction: column;
       align-items: flex-start;
       gap: var(--space-2);
-      max-width: calc(var(--colonne) + 2 * var(--gutter));
+      max-width: calc(var(--column) + 2 * var(--gutter));
       margin: 0 auto;
       padding: var(--space-4) var(--gutter) 0;
     }

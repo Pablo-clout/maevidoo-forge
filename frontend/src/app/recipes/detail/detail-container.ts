@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { HttpStatus } from '@app/shared-state/core';
 import { Announcer } from '../../core/announcements/announcer';
 import { FocusArrival } from '../../core/navigation/focus-arrival';
 import { TitleDocument } from '../../core/navigation/document-title';
@@ -19,16 +20,16 @@ import { StateOpening, LoadingStates } from './loading-states';
 import { DetailView } from './detail-view';
 
 /** "/recipes/:id" as a number; anything else is NaN (shown as not found). */
-export function idDeLaRoute(route: ActivatedRoute): number {
-  const brut = route.snapshot.paramMap.get('id') ?? '';
-  return /^\d+$/.test(brut) ? Number(brut) : Number.NaN;
+export function routeId(route: ActivatedRoute): number {
+  const raw = route.snapshot.paramMap.get('id') ?? '';
+  return /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
 }
 
 /** Whether a recipe screen shows the recipe or one of its opening states. */
 export function stateOpening(facade: RecipesFacade): StateOpening | null {
   if (facade.statusRecipe() === 'success' && facade.recipe()) return null;
   if (facade.statusRecipe() !== 'error') return 'loading';
-  return facade.errorRecipe()?.status === 404 ? 'missing' : 'error';
+  return facade.errorRecipe()?.status === HttpStatus.NotFound ? 'missing' : 'error';
 }
 
 /** A recipe's card (/recipes/:id): opens it, removes it after confirmation. */
@@ -58,7 +59,7 @@ export class DetailContainer {
   private readonly router = inject(Router);
   private readonly announcer = inject(Announcer);
   private readonly focus = inject(FocusArrival);
-  private readonly id = idDeLaRoute(inject(ActivatedRoute));
+  private readonly id = routeId(inject(ActivatedRoute));
   protected readonly confirmation = signal(false);
   protected readonly state = computed(() => stateOpening(this.facade));
   private readonly view = viewChild(DetailView);
@@ -71,7 +72,7 @@ export class DetailContainer {
     // effect: the document title is the recipe's title once it is loaded.
     effect(() => {
       const recipe = this.facade.recipe();
-      if (recipe && !this.state()) title.definir(recipe.title);
+      if (recipe && !this.state()) title.set(recipe.title);
     });
     this.facade.select(this.id);
   }

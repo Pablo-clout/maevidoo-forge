@@ -49,6 +49,6 @@
 
   /* Layout */
   --gutter: 1rem;
-  --colonne: 45rem;
+  --column: 45rem;
   --shadow-bar: 0 -1px 0 var(--colour-separator);
 }

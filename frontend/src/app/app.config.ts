@@ -7,7 +7,7 @@ import {
   withRouterConfig,
 } from '@angular/router';
 import { routes } from './app.routes';
-import { provideTraductions } from './core/i18n/transloco';
+import { provideTranslations } from './core/i18n/transloco';
 import { TitleDocument } from './core/navigation/document-title';
 
 export const appConfig: ApplicationConfig = {
@@ -21,6 +21,6 @@ export const appConfig: ApplicationConfig = {
       withInMemoryScrolling({ scrollPositionRestoration: 'top' }),
     ),
     { provide: TitleStrategy, useExisting: TitleDocument },
-    provideTraductions(),
+    provideTranslations(),
   ],
 };

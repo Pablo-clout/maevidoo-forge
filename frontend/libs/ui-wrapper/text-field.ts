@@ -33,7 +33,7 @@ let next = 0;
         [attr.aria-invalid]="error() ? 'true' : null"
         [attr.aria-describedby]="error() ? idError : null"
         (input)="type($event)"
-        (focus)="montrerEnEntier($event)"
+        (focus)="showWhole($event)"
       ></textarea>
     } @else {
       <input
@@ -52,7 +52,7 @@ let next = 0;
     }
     @if (error(); as text) {
       <p class="error" [id]="idError">
-        <span class="error__icone" aria-hidden="true">!</span><span>{{ text }}</span>
+        <span class="error__icon" aria-hidden="true">!</span><span>{{ text }}</span>
       </p>
     }
   `,
@@ -84,7 +84,7 @@ export class UiFieldText {
    * A tall field (a step) whose top is visible is not scrolled by the browser: bring all of it above
    * the action bar (`scroll-padding-bottom`), without moving when it is already in view.
    */
-  protected montrerEnEntier(event: FocusEvent): void {
+  protected showWhole(event: FocusEvent): void {
     const control = event.target as HTMLElement;
     if (typeof control.scrollIntoView === 'function') control.scrollIntoView({ block: 'nearest' });
   }

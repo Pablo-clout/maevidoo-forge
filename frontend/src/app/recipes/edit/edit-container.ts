@@ -13,19 +13,20 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { HttpStatus } from '@app/shared-state/core';
 import { FocusArrival } from '../../core/navigation/focus-arrival';
 import { TitleDocument } from '../../core/navigation/document-title';
 import { HeaderScreen } from '../header/header-screen';
 import { LoadingStates } from '../detail/loading-states';
-import { stateOpening, idDeLaRoute } from '../detail/detail-container';
+import { stateOpening, routeId } from '../detail/detail-container';
 import { errorsOfFields } from '../form/server-errors';
 import { FormRecipe } from '../form/form-recipe';
-import { ScreenAvecInput } from '../form/input-guard';
+import { ScreenWithInput } from '../form/input-guard';
 import { Text, saveMessage } from '../form/messages';
 import { DraftRecipe, ErrorInput, RecipeInput, RecipesFacade, toDraft } from '../state/recipes';
 
 /** What the form was filled from: the draft and the version read (sent back with the change). */
-interface Depart {
+interface EditStart {
   readonly draft: DraftRecipe;
   readonly version: number;
 }
@@ -43,7 +44,7 @@ interface Depart {
     @if (start(); as start) {
       <app-header-screen [title]="'form.titleEdit' | transloco" />
       <app-form-recipe
-        [valueInitiale]="start.draft"
+        [initialValue]="start.draft"
         [sendInProgress]="facade.statusSave() === 'loading'"
         [serverErrors]="serverErrors()"
         [message]="message()"
@@ -58,14 +59,14 @@ interface Depart {
   `,
   styleUrl: '../screen.css',
 })
-export class EditContainer implements ScreenAvecInput {
+export class EditContainer implements ScreenWithInput {
   protected readonly facade = inject(RecipesFacade);
   private readonly router = inject(Router);
   private readonly focus = inject(FocusArrival);
   private readonly injector = inject(Injector);
-  private readonly id = idDeLaRoute(inject(ActivatedRoute));
+  private readonly id = routeId(inject(ActivatedRoute));
   private readonly form = viewChild(FormRecipe);
-  protected readonly start = signal<Depart | null>(null);
+  protected readonly start = signal<EditStart | null>(null);
   protected readonly state = computed(() => stateOpening(this.facade));
   protected readonly serverErrors = signal<readonly ErrorInput[]>([]);
   protected readonly message = signal<Text | null>(null);
@@ -131,7 +132,7 @@ export class EditContainer implements ScreenAvecInput {
     const fields = errorsOfFields(error);
     this.serverErrors.set(fields);
     this.message.set(saveMessage(error, fields.length > 0));
-    this.reloadPossible.set(error.status === 409);
+    this.reloadPossible.set(error.status === HttpStatus.Conflict);
   }
 
   protected reload(): void {

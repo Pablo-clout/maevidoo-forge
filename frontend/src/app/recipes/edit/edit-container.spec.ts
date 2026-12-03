@@ -18,14 +18,14 @@ async function edit() {
 }
 
 describe('Edit a recipe', () => {
-  it('fills the form with the recipe and titles the page "Edit — <title>"', async () => {
+  it('fills the form with the recipe and titles the page with the edit title', async () => {
     const { root, facade } = await edit();
-    expect(facade.appelsDe('select')).toEqual([[7]]);
+    expect(facade.callsOf('select')).toEqual([[7]]);
     expect(field(root, T.title).value()).toBe('Crêpes');
     expect(fields(root, T.quantity).map((c) => c.value())).toEqual(['200', '0,5', '']);
-    expect(field(root, text('form.step', { number: 1 })).value()).toBe('Mélanger.\nLet it rest.');
+    expect(field(root, text('form.step', { number: 1 })).value()).toBe('Mélanger.\nLaisser reposer.');
     expect(link(root, text('common.myRecipes')).href()).toBe('/recipes');
-    await vi.waitFor(() => expect(TestBed.inject(Title).getTitle()).toBe('Edit — Crêpes'));
+    await vi.waitFor(() => expect(TestBed.inject(Title).getTitle()).toBe(text('titles.edit', { title: 'Crêpes' })));
   });
 
   it('saves with PUT and the version read, then opens the updated card', async () => {
@@ -34,7 +34,7 @@ describe('Edit a recipe', () => {
     field(root, T.title).type('Crêpes fines');
     await stable();
     await save();
-    const [[input, target]] = facade.appelsDe('save') as [[{ title: string }, unknown]];
+    const [[input, target]] = facade.callsOf('save') as [[{ title: string }, unknown]];
     expect(input.title).toBe('Crêpes fines');
     expect(target).toEqual({ id: 7, version: 3 });
     await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
@@ -50,7 +50,7 @@ describe('Edit a recipe', () => {
     const inError = await open('/recipes/8/edit', EditContainer, { statusRecipe: 'error', errorRecipe: appError(0) });
     expect(inError.root.querySelector('h1')?.textContent).toContain(text('detail.error'));
     button(inError.root, text('common.retry')).press();
-    expect(inError.facade.appelsDe('select')).toEqual([[8], [8]]);
+    expect(inError.facade.callsOf('select')).toEqual([[8], [8]]);
   });
 
   it('409: says so, keeps the input; "Reload the recipe" replaces it only after confirmation', async () => {
@@ -72,14 +72,14 @@ describe('Edit a recipe', () => {
     expect(d.button(text('form.reload.cancel')).hasFocus()).toBe(true);
     d.button(text('form.reload.cancel')).press();
     await stable();
-    expect(facade.appelsDe('select')).toHaveLength(1);
+    expect(facade.callsOf('select')).toHaveLength(1);
     expect(field(root, T.title).value()).toBe('Ma version');
 
     button(root, text('form.reloadButton')).press();
     await stable();
     dialog(root, 1).button(text('form.reload.confirm')).press();
     await stable();
-    expect(facade.appelsDe('select')).toHaveLength(2);
+    expect(facade.callsOf('select')).toHaveLength(2);
     // the domain answers with the version saved elsewhere
     facade.statusRecipe.set('loading');
     await stable();
@@ -93,7 +93,7 @@ describe('Edit a recipe', () => {
 
     facade.responseSave = async () => recipe({ version: 6 });
     await save();
-    expect(facade.appelsDe('save')[1][1]).toEqual({ id: 7, version: 5 });
+    expect(facade.callsOf('save')[1][1]).toEqual({ id: 7, version: 5 });
   });
 
   it('PUT → 404: "deleted in the meantime", nothing typed is emptied', async () => {

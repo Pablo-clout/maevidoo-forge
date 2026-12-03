@@ -41,7 +41,7 @@ export interface RecipeInput {
 }
 
 /** Limits shared with the API (T01 § Shared shapes) — lengths in UTF-16 units, after trimming. */
-export const Limits = {
+export const LIMITS = {
   title: 120,
   servingsMin: 1,
   servingsMax: 100,
@@ -51,7 +51,38 @@ export const Limits = {
   quantityMax: 1_000_000,
   quantityDecimals: 3,
   step: 2000,
+  /** Examples shown in a "format" error message. */
+  servingsExample: 4,
+  quantityExample: 0.5,
 } as const;
 
+/** Stable codes of a field error — the same as the API's `errors[].code`. */
+export const FieldErrorCode = {
+  Required: 'required',
+  TooLong: 'too_long',
+  OutOfRange: 'out_of_range',
+  TooManyDecimals: 'too_many_decimals',
+  ListEmpty: 'list_empty',
+  ListTooLong: 'list_too_long',
+  Format: 'format',
+  Conflict: 'conflict',
+} as const;
+export type FieldErrorCode = (typeof FieldErrorCode)[keyof typeof FieldErrorCode];
+
+/** Whether a code read from the API is a known field error code. */
+export function isFieldErrorCode(code: string): code is FieldErrorCode {
+  return (Object.values(FieldErrorCode) as string[]).includes(code);
+}
+
+/** Stable codes of a failed request — the same as the API's `code`. */
+export const ApiErrorCode = {
+  RecipeNotFound: 'recipe_not_found',
+  StaleVersion: 'stale_version',
+  InvalidInput: 'invalid_input',
+  UnreadableRequest: 'unreadable_request',
+  InternalError: 'internal_error',
+} as const;
+export type ApiErrorCode = (typeof ApiErrorCode)[keyof typeof ApiErrorCode];
+
 /** Servings of a new recipe. */
-export const Servings_PAR_DEFAUT = 4;
+export const DEFAULT_SERVINGS = 4;

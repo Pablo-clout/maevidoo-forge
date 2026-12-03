@@ -15,54 +15,54 @@ import org.junit.jupiter.api.Test;
  * <ul>
  *   <li>a class of {@code app.maevidoo.<zone>} only uses its zone, {@code app.maevidoo.common} and libraries;</li>
  *   <li>{@code app.maevidoo.common} uses no zone;</li>
- *   <li>no package outside those (only the application class and this test live at the root).</li>
+ *   <li>no package outside those (only the application class and the architecture tests live at the root).</li>
  * </ul>
  * Exceptions: none (the {@code exceptions} register of {@code areas.json} is empty).
  */
 class ZoneBordersTest {
 
-    private static final String Root = "app.maevidoo";
-    private static final String Common = "common";
-    private static final List<String> Zones = List.of("recipes");
+    private static final String ROOT = "app.maevidoo";
+    private static final String COMMON = "common";
+    private static final List<String> ZONES = List.of("recipes");
 
-    private static final JavaClasses CLASSES = new ClassFileImporter().importPackages(Root);
+    private static final JavaClasses CLASSES = new ClassFileImporter().importPackages(ROOT);
 
-        /** {@code common}, a zone, {@code ""} for the root; empty outside {@code app.maevidoo}. */
-    private static Optional<String> partie(JavaClass classe) {
-        String paquet = classe.getPackageName();
-        if (paquet.equals(Root)) {
+    /** {@code common}, a zone, {@code ""} for the root; empty outside {@code app.maevidoo}. */
+    private static Optional<String> part(JavaClass javaClass) {
+        String packageName = javaClass.getPackageName();
+        if (packageName.equals(ROOT)) {
             return Optional.of("");
         }
-        if (!paquet.startsWith(Root + ".")) {
+        if (!packageName.startsWith(ROOT + ".")) {
             return Optional.empty();
         }
-        String reste = paquet.substring(Root.length() + 1);
-        int point = reste.indexOf('.');
-        return Optional.of(point < 0 ? reste : reste.substring(0, point));
+        String rest = packageName.substring(ROOT.length() + 1);
+        int dot = rest.indexOf('.');
+        return Optional.of(dot < 0 ? rest : rest.substring(0, dot));
     }
 
     @Test
-    void lesClassesSontImportees() {
-        assertThat(CLASSES.containPackage(Root + ".recipes")).isTrue();
-        assertThat(CLASSES.containPackage(Root + "." + Common)).isTrue();
+    void classesAreImported() {
+        assertThat(CLASSES.containPackage(ROOT + ".recipes")).isTrue();
+        assertThat(CLASSES.containPackage(ROOT + "." + COMMON)).isTrue();
     }
 
     @Test
-    void nonePaquetHorsDesZonesEtDuCommon() {
-        List<String> horsCard = CLASSES.stream()
-                .filter(c -> partie(c).map(z -> !z.isEmpty() && !z.equals(Common) && !Zones.contains(z)).orElse(true))
+    void noPackageOutsideTheZonesAndCommon() {
+        List<String> outsideMap = CLASSES.stream()
+                .filter(c -> part(c).map(z -> !z.isEmpty() && !z.equals(COMMON) && !ZONES.contains(z)).orElse(true))
                 .map(JavaClass::getName)
                 .toList();
-                assertThat(horsCard).as("packages missing from the zone map").isEmpty();
+        assertThat(outsideMap).as("packages missing from the zone map").isEmpty();
     }
 
     @Test
-    void uneZoneNUtiliseQueSaZoneLeCommonEtDesBibliotheques() {
+    void aZoneUsesOnlyItselfCommonAndLibraries() {
         List<String> violations = CLASSES.stream()
-                .filter(c -> partie(c).filter(Zones::contains).isPresent())
+                .filter(c -> part(c).filter(ZONES::contains).isPresent())
                 .flatMap(c -> c.getDirectDependenciesFromSelf().stream()
-                        .filter(d -> partie(d.getTargetClass())
-                                .filter(cible -> !cible.equals(Common) && !cible.equals(partie(c).orElseThrow()))
+                        .filter(d -> part(d.getTargetClass())
+                                .filter(target -> !target.equals(COMMON) && !target.equals(part(c).orElseThrow()))
                                 .isPresent())
                         .map(Dependency::getDescription))
                 .distinct()
@@ -71,14 +71,14 @@ class ZoneBordersTest {
     }
 
     @Test
-    void leCommonNUtiliseNoneZone() {
+    void commonUsesNoZone() {
         List<String> violations = CLASSES.stream()
-                .filter(c -> partie(c).filter(Common::equals).isPresent())
+                .filter(c -> part(c).filter(COMMON::equals).isPresent())
                 .flatMap(c -> c.getDirectDependenciesFromSelf().stream()
-                        .filter(d -> partie(d.getTargetClass()).filter(cible -> !cible.equals(Common)).isPresent())
+                        .filter(d -> part(d.getTargetClass()).filter(target -> !target.equals(COMMON)).isPresent())
                         .map(Dependency::getDescription))
                 .distinct()
                 .toList();
-                assertThat(violations).as("common imports a zone").isEmpty();
+        assertThat(violations).as("common imports a zone").isEmpty();
     }
 }

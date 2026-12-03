@@ -72,7 +72,7 @@ export interface ButtonHarness {
   readonly element: HTMLButtonElement;
   press(): void;
   text(): string;
-  estDisabled(): boolean;
+  isDisabled(): boolean;
   isBusy(): boolean;
   hasFocus(): boolean;
 }
@@ -85,7 +85,7 @@ function buttonHarness(host: Element): ButtonHarness {
     element,
     press: () => element.click(),
     text: () => text(element),
-    estDisabled: () => element.getAttribute('aria-disabled') === 'true',
+    isDisabled: () => element.getAttribute('aria-disabled') === 'true',
     isBusy: () => element.getAttribute('aria-busy') === 'true',
     hasFocus: () => element.ownerDocument.activeElement === element,
   };
@@ -117,23 +117,23 @@ export function aButton(root: Element, name: string): boolean {
 }
 
 /** A link (`ui-link`). */
-export interface HarnaisLink {
+export interface LinkHarness {
   readonly name: string;
   readonly element: HTMLAnchorElement;
   href(): string | null;
-  cliquer(): void;
+  click(): void;
   hasFocus(): boolean;
 }
 
 /** The link whose visible text is `name`. */
-export function link(root: Element, name: string): HarnaisLink {
+export function link(root: Element, name: string): LinkHarness {
   const element = [...root.querySelectorAll<HTMLAnchorElement>('ui-link a')].find((a) => text(a) === name);
   if (!element) throw new Error(`No link « ${name} »`);
   return {
     name,
     element,
     href: () => element.getAttribute('href'),
-    cliquer: () => element.click(),
+    click: () => element.click(),
     hasFocus: () => element.ownerDocument.activeElement === element,
   };
 }
@@ -145,7 +145,7 @@ export interface DialogHarness {
   text(): string;
   button(name: string): ButtonHarness;
   /** Presses Escape (the dialog's `cancel` event). */
-  echap(): void;
+  escape(): void;
 }
 
 export function dialog(root: Element, rank = 0): DialogHarness {
@@ -156,7 +156,7 @@ export function dialog(root: Element, rank = 0): DialogHarness {
     title: () => text(element.querySelector('h2')),
     text: () => text(element.querySelector('p')),
     button: (name) => button(element, name),
-    echap: () => element.dispatchEvent(new Event('cancel', { cancelable: true })),
+    escape: () => element.dispatchEvent(new Event('cancel', { cancelable: true })),
   };
 }
 
@@ -170,7 +170,7 @@ export function dialogOpen(root: Element): DialogHarness | null {
 }
 
 /** A feedback message (`ui-message`). */
-export interface HarnaisMessage {
+export interface MessageHarness {
   text(): string;
   /** `alert`, `status` or null. */
   role(): string | null;
@@ -178,7 +178,7 @@ export interface HarnaisMessage {
 }
 
 /** Every feedback message under `root`, in page order. */
-export function messages(root: Element): HarnaisMessage[] {
+export function messages(root: Element): MessageHarness[] {
   return [...root.querySelectorAll('ui-message')].map((host) => {
     const box = host.firstElementChild as HTMLElement;
     return {

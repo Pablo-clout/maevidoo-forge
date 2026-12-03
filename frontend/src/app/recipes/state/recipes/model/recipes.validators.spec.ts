@@ -1,6 +1,6 @@
 import {
   DraftRecipe,
-  formaterIngredient,
+  formatIngredient,
   readQuantity,
   validateInput,
   toDraft,
@@ -98,9 +98,9 @@ describe('validateInput', () => {
   });
 
   it('refuses more than 100 ingredients or steps', () => {
-    const cent = Array.from({ length: 100 }, () => ({ quantity: '', unit: '', name: 'sel' }));
-    expect(errors(draft({ ingredients: cent, steps: Array(100).fill('a') }))).toEqual([]);
-    expect(errors(draft({ ingredients: [...cent, cent[0]], steps: Array(101).fill('a') }))).toEqual([
+    const hundred = Array.from({ length: 100 }, () => ({ quantity: '', unit: '', name: 'sel' }));
+    expect(errors(draft({ ingredients: hundred, steps: Array(100).fill('a') }))).toEqual([]);
+    expect(errors(draft({ ingredients: [...hundred, hundred[0]], steps: Array(101).fill('a') }))).toEqual([
       { field: 'ingredients', code: 'list_too_long' },
       { field: 'steps', code: 'list_too_long' },
     ]);
@@ -153,9 +153,9 @@ describe('toDisplayedLines', () => {
 
 describe('formatting', () => {
   it('writes "200 g farine", leaves out what is absent, French decimals', () => {
-    expect(formaterIngredient({ quantity: 200, unit: 'g', name: 'farine' })).toBe('200 g farine');
-    expect(formaterIngredient({ quantity: null, unit: null, name: 'sel' })).toBe('sel');
-    expect(formaterIngredient({ quantity: 0.5, unit: null, name: 'citron' })).toBe('0,5 citron');
+    expect(formatIngredient({ quantity: 200, unit: 'g', name: 'farine' })).toBe('200 g farine');
+    expect(formatIngredient({ quantity: null, unit: null, name: 'sel' })).toBe('sel');
+    expect(formatIngredient({ quantity: 0.5, unit: null, name: 'citron' })).toBe('0,5 citron');
   });
 
   it('turns a recipe into a draft with a decimal comma', () => {

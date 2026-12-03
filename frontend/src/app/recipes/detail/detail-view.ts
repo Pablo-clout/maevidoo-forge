@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, viewChild 
 import { UiBarActions, UiButton, UiDialogConfirmation, UiLink, UiMessage } from '@app/ui-wrapper';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { HeaderScreen } from '../header/header-screen';
-import { Recipe, formaterIngredient } from '../state/recipes';
+import { Recipe, formatIngredient } from '../state/recipes';
 
 /** A recipe's card (presentational): ingredients, numbered steps, "Edit" and "Delete". */
 @Component({
@@ -69,7 +69,7 @@ export class DetailView {
   readonly cancelDelete = output<void>();
   readonly confirmDelete = output<void>();
 
-  protected readonly ingredients = computed(() => this.recipe().ingredients.map(formaterIngredient));
+  protected readonly ingredients = computed(() => this.recipe().ingredients.map(formatIngredient));
   private readonly buttonDelete = viewChild.required<UiButton>('delete');
 
   /** Puts the focus back on "Delete". */

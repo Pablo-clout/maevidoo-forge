@@ -15,9 +15,9 @@ const input: RecipeInput = { title: 'Crêpes', servings: 4, ingredients: recipe.
 /** A promise the test settles by hand. */
 function deferred<T>() {
   let resolve!: (v: T) => void;
-  let rejeter!: (e: AppError) => void;
-  const promesse = new Promise<T>((ok, ko) => ((resolve = ok), (rejeter = ko)));
-  return { promesse, resolve, rejeter };
+  let reject!: (e: AppError) => void;
+  const promise = new Promise<T>((ok, ko) => ((resolve = ok), (reject = ko)));
+  return { promise, resolve, reject };
 }
 
 describe('RecipesFacadeImpl', () => {
@@ -34,25 +34,25 @@ describe('RecipesFacadeImpl', () => {
 
   it('load: loading, then the list in the API order', async () => {
     const d = deferred<unknown[]>();
-    repository.list.mockReturnValue(d.promesse);
+    repository.list.mockReturnValue(d.promise);
     facade.load();
     expect(facade.statusList()).toBe('loading');
     d.resolve([{ id: 2, title: 'B', servings: 1, editedAt: '' }, { id: 1, title: 'A', servings: 4, editedAt: '' }]);
-    await d.promesse;
+    await d.promise;
     expect(facade.statusList()).toBe('success');
     expect(facade.list().map((r) => r.id)).toEqual([2, 1]);
   });
 
   it('load: an error, and the latest request wins', async () => {
     const first = deferred<unknown[]>();
-    const seconde = deferred<unknown[]>();
-    repository.list.mockReturnValueOnce(first.promesse).mockReturnValueOnce(seconde.promesse);
+    const second = deferred<unknown[]>();
+    repository.list.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     facade.load();
     facade.load();
     expect((repository.list.mock.calls[0][0] as AbortSignal).aborted).toBe(true);
-    seconde.rejeter(appError(0));
+    second.reject(appError(0));
     first.resolve([{ id: 1, title: 'A', servings: 4, editedAt: '' }]);
-    await Promise.allSettled([first.promesse, seconde.promesse]);
+    await Promise.allSettled([first.promise, second.promise]);
     expect(facade.statusList()).toBe('error');
     expect(facade.list()).toEqual([]);
   });
@@ -76,7 +76,7 @@ describe('RecipesFacadeImpl', () => {
 
   it('save: POST without target, PUT with the version read; one request while one runs', async () => {
     const d = deferred<Recipe>();
-    repository.create.mockReturnValue(d.promesse);
+    repository.create.mockReturnValue(d.promise);
     const first = facade.save(input);
     expect(await facade.save(input)).toBeNull();
     expect(repository.create).toHaveBeenCalledTimes(1);
@@ -102,7 +102,7 @@ describe('RecipesFacadeImpl', () => {
     await vi.waitFor(() => expect(facade.list()).toHaveLength(1));
 
     const d = deferred<void>();
-    repository.delete.mockReturnValueOnce(d.promesse);
+    repository.delete.mockReturnValueOnce(d.promise);
     const first = facade.remove(7);
     expect(await facade.remove(7)).toBe(false);
     d.resolve();
@@ -120,7 +120,7 @@ describe('RecipesFacadeImpl', () => {
 
   it('a screen opening abandons a save still running: its outcome is ignored and blocks nothing', async () => {
     const previous = deferred<Recipe>();
-    repository.create.mockReturnValueOnce(previous.promesse).mockResolvedValueOnce({ ...recipe, id: 8 });
+    repository.create.mockReturnValueOnce(previous.promise).mockResolvedValueOnce({ ...recipe, id: 8 });
     const first = facade.save(input);
     facade.reset();
     expect(await facade.save(input)).toEqual({ ...recipe, id: 8 });
@@ -132,7 +132,7 @@ describe('RecipesFacadeImpl', () => {
 
   it('a removal finishing after another recipe was opened leaves that screen alone', async () => {
     const d = deferred<void>();
-    repository.delete.mockReturnValueOnce(d.promesse);
+    repository.delete.mockReturnValueOnce(d.promise);
     repository.read.mockResolvedValue({ ...recipe, id: 9 });
     const deleting = facade.remove(7);
     facade.select(9);

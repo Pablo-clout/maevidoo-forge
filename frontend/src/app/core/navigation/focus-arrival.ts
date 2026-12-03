@@ -2,9 +2,9 @@ import { DOCUMENT, Injectable, inject } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 
 /** Route `data` flag: the screen puts the focus itself (e.g. on its first field). */
-export const FOCUS_PAR_L_Screen = 'focusParLEcran';
+export const FOCUS_BY_SCREEN = 'focusByScreen';
 
-const ATTENTE_MAX_MS = 10_000;
+const WAIT_MAX_MS = 10_000;
 
 /**
  * After each screen change, moves the keyboard focus to the new screen's `<h1>` (so a screen
@@ -16,7 +16,7 @@ export class FocusArrival {
   private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
   private observer: MutationObserver | null = null;
-  private minuteur: ReturnType<typeof setTimeout> | undefined;
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   /** Starts listening to navigations (called once by the app shell). */
   start(): void {
@@ -24,7 +24,7 @@ export class FocusArrival {
       if (!(event instanceof NavigationEnd)) return;
       let route = this.router.routerState.snapshot.root;
       while (route.firstChild) route = route.firstChild;
-      if (route.data[FOCUS_PAR_L_Screen]) this.stop();
+      if (route.data[FOCUS_BY_SCREEN]) this.stop();
       else this.focusTitle();
     });
   }
@@ -36,7 +36,7 @@ export class FocusArrival {
     const main = this.document.querySelector('main') ?? this.document.body;
     this.observer = new MutationObserver(() => this.focus() && this.stop());
     this.observer.observe(main, { childList: true, subtree: true });
-    this.minuteur = setTimeout(() => this.stop(), ATTENTE_MAX_MS);
+    this.timer = setTimeout(() => this.stop(), WAIT_MAX_MS);
   }
 
   private focus(): boolean {
@@ -51,6 +51,6 @@ export class FocusArrival {
   private stop(): void {
     this.observer?.disconnect();
     this.observer = null;
-    clearTimeout(this.minuteur);
+    clearTimeout(this.timer);
   }
 }

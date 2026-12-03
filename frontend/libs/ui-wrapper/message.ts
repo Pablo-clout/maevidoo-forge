@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 /** Kind of feedback: an error, or a neutral or successful information. */
-export type MessageVariant = 'error' | 'info' | 'succes';
+export type MessageVariant = 'error' | 'info' | 'success';
 
 /**
  * Inline feedback box (icon + projected text, optional projected action after it).
@@ -12,7 +12,7 @@ export type MessageVariant = 'error' | 'info' | 'succes';
   selector: 'ui-message',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div [class]="'message message--' + variant()" [attr.role]="role()">
-    <span class="icone" aria-hidden="true">{{ variant() === 'error' ? '!' : 'i' }}</span>
+    <span class="icon" aria-hidden="true">{{ variant() === 'error' ? '!' : 'i' }}</span>
     <div class="content"><ng-content /></div>
   </div>`,
   styleUrl: './message.css',
