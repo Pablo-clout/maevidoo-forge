@@ -23,7 +23,7 @@ class ZoneBordersTest {
 
     private static final String ROOT = "app.maevidoo";
     private static final String COMMON = "common";
-    private static final List<String> ZONES = List.of("recipes");
+    private static final List<String> ZONES = List.of("recipes", "nutrition");
 
     private static final JavaClasses CLASSES = new ClassFileImporter().importPackages(ROOT);
 
@@ -44,6 +44,7 @@ class ZoneBordersTest {
     @Test
     void classesAreImported() {
         assertThat(CLASSES.containPackage(ROOT + ".recipes")).isTrue();
+        assertThat(CLASSES.containPackage(ROOT + ".nutrition")).isTrue();
         assertThat(CLASSES.containPackage(ROOT + "." + COMMON)).isTrue();
     }
 

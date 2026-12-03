@@ -1,0 +1,154 @@
+# Food counted by default for a common ingredient name (author's choice, nutrition/T01, 2026-12-03).
+# ingredient: written as a cook would, singular; compared folded (case, accents, plural s/x ignored).
+# code: Ciqual 2025 alim_code; food: its name in ciqual-2025.csv (checked by a test), for the reader.
+# The cook can choose another food on the screen; the choice then wins for that name.
+ingredient,code,food
+farine,9436,Farine de blé tendre ou froment T55 (pour pains)
+farine de blé,9436,Farine de blé tendre ou froment T55 (pour pains)
+farine t55,9436,Farine de blé tendre ou froment T55 (pour pains)
+farine t45,9440,Farine de blé tendre ou froment T45 (pour pâtisserie)
+farine complète,9410,Farine de blé tendre ou froment T110
+fécule de maïs,9510,Amidon de maïs ou fécule de maïs
+maïzena,9510,Amidon de maïs ou fécule de maïs
+fécule de pomme de terre,4090,Fécule de pomme de terre
+sucre,31016,Sucre blanc
+sucre en poudre,31016,Sucre blanc
+sucre blanc,31016,Sucre blanc
+sucre semoule,31016,Sucre blanc
+sucre glace,31016,Sucre blanc
+sucre roux,31017,Sucre roux
+cassonade,31017,Sucre roux
+sucre vanillé,31044,Sucre vanillé
+miel,31008,Miel
+sirop d'érable,31034,Sirop d'érable
+beurre,16400,"Beurre à 80% MG minimum, doux"
+beurre doux,16400,"Beurre à 80% MG minimum, doux"
+beurre demi-sel,16402,"Beurre à 80% MG, demi-sel"
+beurre salé,16403,"Beurre à 80% MG, salé"
+oeuf,22000,Oeuf cru
+jaune d'oeuf,22002,"Oeuf, jaune (jaune d'oeuf), cru"
+blanc d'oeuf,22001,"Oeuf, blanc (blanc d'oeuf), cru"
+lait,19033,Lait demi-écrémé (aliment moyen)
+lait demi-écrémé,19033,Lait demi-écrémé (aliment moyen)
+lait entier,19016,Lait entier (aliment moyen)
+lait écrémé,19050,"Lait écrémé, UHT"
+crème,19410,"Crème 30% MG, épaisse, rayon frais"
+crème fraîche,19410,"Crème 30% MG, épaisse, rayon frais"
+crème fraîche épaisse,19410,"Crème 30% MG, épaisse, rayon frais"
+crème liquide,19417,"Crème 30% MG, fluide, UHT"
+crème fraîche liquide,19417,"Crème 30% MG, fluide, UHT"
+yaourt,19593,"Yaourt ou lait fermenté, nature"
+yaourt nature,19593,"Yaourt ou lait fermenté, nature"
+fromage blanc,19646,"Fromage blanc, nature, 2-3% MG"
+mascarpone,19584,Mascarpone
+ricotta,19585,Ricotta
+mozzarella,19590,Mozzarella au lait de vache
+parmesan,12120,Parmesan
+gruyère,12114,"Gruyère, sans précision (origine France ou Suisse)"
+gruyère râpé,12114,"Gruyère, sans précision (origine France ou Suisse)"
+emmental,12115,Emmental ou emmenthal
+emmental râpé,12118,"Emmental ou emmenthal, râpé"
+fromage râpé,12118,"Emmental ou emmenthal, râpé"
+comté,12110,Comté
+huile,17440,Huile de tournesol
+huile d'olive,17270,Huile d'olive vierge extra
+huile de tournesol,17440,Huile de tournesol
+huile de colza,17130,Huile de colza
+sel,11017,"Sel blanc alimentaire, non iodé, non fluoré (marin, ignigène ou gemme)"
+sel fin,11017,"Sel blanc alimentaire, non iodé, non fluoré (marin, ignigène ou gemme)"
+gros sel,11017,"Sel blanc alimentaire, non iodé, non fluoré (marin, ignigène ou gemme)"
+fleur de sel,11017,"Sel blanc alimentaire, non iodé, non fluoré (marin, ignigène ou gemme)"
+poivre,11015,"Poivre noir, poudre"
+poivre noir,11015,"Poivre noir, poudre"
+poivre blanc,11019,"Poivre blanc, poudre"
+noix de muscade,11048,Noix de muscade
+muscade,11048,Noix de muscade
+cannelle,11025,"Cannelle, poudre"
+cumin,11042,"Cumin, graine"
+paprika,11049,"Paprika, poudre"
+curry,11005,"Curry, poudre"
+thym,11070,"Thym, frais"
+laurier,11053,"Laurier, feuille"
+persil,11014,"Persil, frais"
+basilic,11033,"Basilic, frais"
+coriandre,11094,"Coriandre, fraiche"
+menthe,11027,"Menthe, fraîche"
+romarin,11068,"Romarin, frais"
+chou,20069,"Chou vert, cru"
+aneth,11093,"Aneth, frais"
+cerfeuil,11002,"Cerfeuil, frais"
+estragon,11092,"Estragon, frais"
+sauge,11069,"Sauge, fraîche"
+herbes de provence,11060,"Herbes de Provence, séchées"
+ail,11000,"Ail, cru"
+oignon,20034,"Oignon, cru"
+oignon rouge,20238,"Oignon rouge, cru"
+échalote,20097,"Échalote, crue"
+tomate,20276,"Tomate ronde, crue"
+tomate cerise,20172,"Tomate cerise, crue"
+concentré de tomate,20068,"Tomate, concentré, appertisé"
+pomme de terre,4008,"Pomme de terre, sans peau, crue"
+carotte,20009,"Carotte, crue"
+courgette,20020,"Courgette, chair et peau, crue"
+aubergine,20053,"Aubergine, crue"
+poivron,20041,"Poivron, vert, jaune ou rouge, cru"
+poireau,20039,"Poireau, cru"
+champignon,20010,"Champignon, tout type, cru"
+champignon de paris,20010,"Champignon, tout type, cru"
+épinard,20059,"Épinard, cru"
+haricot vert,20061,"Haricot vert, cru"
+petits pois,20072,"Petits pois, crus"
+brocoli,20057,"Brocoli, cru"
+chou-fleur,20016,"Chou-fleur, cru"
+concombre,20019,"Concombre, chair et peau, cru"
+céleri,20023,"Céleri branche, cru"
+citron,13009,"Citron, chair sans peau, sans pépins, cru"
+citron vert,13067,"Citron vert ou lime, chair sans peau, sans pépins, cru"
+orange,13034,"Orange, chair sans peau, sans pépins, crue"
+pomme,13039,"Pomme, chair et peau, crue"
+poire,13037,"Poire, chair et peau, crue"
+banane,13005,"Banane, chair sans peau, crue"
+fraise,13014,"Fraise, crue"
+framboise,13015,"Framboise, crue"
+avocat,13004,"Avocat, chair sans peau, sans noyau, cru"
+riz,9100,"Riz blanc, cru"
+pâtes,9810,"Pâtes sèches, standard, crues"
+semoule,9610,"Semoule de blé dur, crue"
+lentille,20359,"Lentille, sèche (aliment moyen)"
+pois chiche,20516,"Pois chiche, sec"
+chocolat,31085,"Chocolat noir 40% de cacao et plus, à pâtisser, tablette"
+chocolat noir,31085,"Chocolat noir 40% de cacao et plus, à pâtisser, tablette"
+chocolat pâtissier,31085,"Chocolat noir 40% de cacao et plus, à pâtisser, tablette"
+chocolat au lait,31004,"Chocolat au lait, tablette"
+chocolat blanc,31010,"Chocolat blanc, tablette"
+cacao,18100,"Cacao, sans sucres ajoutés, poudre soluble"
+cacao en poudre,18100,"Cacao, sans sucres ajoutés, poudre soluble"
+amande,15041,"Amande, émondée, sans sel ajouté"
+noisette,15004,"Noisette, sans sel ajouté"
+noix,15005,"Noix, cerneau, séchée"
+noix de coco,15007,"Noix de coco, chair, sèche"
+pignon de pin,15025,Pignon de pin
+levure chimique,11046,Levure chimique ou poudre à lever
+levure,11046,Levure chimique ou poudre à lever
+levure de boulanger,11010,Levure de boulanger fraîche
+gélatine,11007,"Gélatine, sèche"
+moutarde,11013,Moutarde
+vinaigre,11018,Vinaigre
+vinaigre balsamique,11091,Vinaigre balsamique
+sauce soja,11104,"Sauce soja, préemballée"
+eau,18066,Eau du robinet
+lait de coco,18041,Lait de coco
+vin blanc,5215,Vin blanc sec
+vin rouge,5214,Vin rouge
+lardon,28720,"Lardon fumé, cru"
+jambon,28910,"Jambon cuit, choix"
+poulet,36017,"Poulet, filet sans peau cru"
+blanc de poulet,36017,"Poulet, filet sans peau cru"
+boeuf haché,6252,"Boeuf, steak haché 10% MG cru"
+steak haché,6252,"Boeuf, steak haché 10% MG cru"
+saumon,26036,"Saumon, élevage, cru"
+thon,26039,"Thon, au naturel, appertisé, égoutté"
+crevette,10021,"Crevette, crue"
+pain,7000,Pain (aliment moyen)
+chapelure,7500,Chapelure
+flocons d'avoine,32140,Flocons d'avoine

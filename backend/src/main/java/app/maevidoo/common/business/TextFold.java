@@ -1,4 +1,4 @@
-package app.maevidoo.recipes.data;
+package app.maevidoo.common.business;
 
 import java.text.Normalizer;
 import java.util.Locale;
@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 
 /**
  * A text folded for comparison: lower case, without accents, with the French ligatures spelled out
- * ({@code "Œufs à la neige"} → {@code "oeufs a la neige"}). Shared by the sort key and the search.
+ * ({@code "Œufs à la neige"} → {@code "oeufs a la neige"}). Shared by every zone: the recipes' sort key and search, the nutrition zone's ingredient keys.
  */
 public final class TextFold {
 

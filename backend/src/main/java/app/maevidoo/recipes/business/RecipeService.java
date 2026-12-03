@@ -1,8 +1,10 @@
 package app.maevidoo.recipes.business;
 
 import app.maevidoo.common.api.PageResult;
+import app.maevidoo.common.business.InputText;
 import app.maevidoo.common.business.PageQuery;
 import app.maevidoo.common.business.StaleVersionException;
+import app.maevidoo.common.business.TextFold;
 import app.maevidoo.recipes.api.Recipe;
 import app.maevidoo.recipes.api.RecipeEdit;
 import app.maevidoo.recipes.api.RecipeInput;
@@ -11,7 +13,6 @@ import app.maevidoo.recipes.api.TagSummary;
 import app.maevidoo.recipes.data.RecipeEntity;
 import app.maevidoo.recipes.data.RecipeRepository;
 import app.maevidoo.recipes.data.RecipeSpecifications;
-import app.maevidoo.recipes.data.TextFold;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -51,7 +52,7 @@ public class RecipeService {
      */
     @Transactional(readOnly = true)
     public PageResult<TagSummary> tags(PageQuery query, String text) {
-        String folded = text == null ? "" : TextFold.fold(RecipeValidator.trim(text));
+        String folded = text == null ? "" : TextFold.fold(InputText.trim(text));
         Page<TagSummary> page = recipes.findTags(RecipeSpecifications.containing(folded),
                 PageRequest.of(query.page(), query.size()));
         return new PageResult<>(page.getContent(), query.page(), query.size(), page.getTotalElements(),
