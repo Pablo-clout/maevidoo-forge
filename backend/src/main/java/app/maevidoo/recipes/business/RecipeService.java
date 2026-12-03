@@ -7,8 +7,10 @@ import app.maevidoo.recipes.api.Recipe;
 import app.maevidoo.recipes.api.RecipeEdit;
 import app.maevidoo.recipes.api.RecipeInput;
 import app.maevidoo.recipes.api.RecipeSummary;
+import app.maevidoo.recipes.api.TagSummary;
 import app.maevidoo.recipes.data.RecipeEntity;
 import app.maevidoo.recipes.data.RecipeRepository;
+import app.maevidoo.recipes.data.RecipeSpecifications;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -17,7 +19,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Use cases of the recipes zone: list, read, create, edit, delete. */
+/** Use cases of the recipes zone: list (filtered), list the tags, read, create, edit, delete. */
 @Service
 public class RecipeService {
 
@@ -29,10 +31,23 @@ public class RecipeService {
         this.clock = clock;
     }
 
-    /** One page of the list, sorted by title ignoring case and accents. */
+    /**
+     * One page of the recipes that match {@code filter}, sorted by title ignoring case and accents.
+     * The tags of the page come in one query ({@code @BatchSize}); ingredients and steps are not read.
+     */
     @Transactional(readOnly = true)
-    public PageResult<RecipeSummary> list(PageQuery query) {
-        Page<RecipeSummary> page = recipes.findSummaries(PageRequest.of(query.page(), query.size()));
+    public PageResult<RecipeSummary> list(PageQuery query, RecipeFilter filter) {
+        Page<RecipeEntity> page = recipes.findAll(
+                RecipeSpecifications.matching(filter.words(), filter.category(), filter.tag()),
+                PageRequest.of(query.page(), query.size(), RecipeSpecifications.LIST_ORDER));
+        return new PageResult<>(page.getContent().stream().map(RecipeMapper::toSummary).toList(), query.page(),
+                query.size(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    /** One page of the tags in use, by name, with the number of recipes that carry each. */
+    @Transactional(readOnly = true)
+    public PageResult<TagSummary> tags(PageQuery query) {
+        Page<TagSummary> page = recipes.findTags(PageRequest.of(query.page(), query.size()));
         return new PageResult<>(page.getContent(), query.page(), query.size(), page.getTotalElements(),
                 page.getTotalPages());
     }

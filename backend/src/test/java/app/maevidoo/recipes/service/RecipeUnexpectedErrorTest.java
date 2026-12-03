@@ -24,6 +24,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -53,7 +56,7 @@ class RecipeUnexpectedErrorTest {
 
     @Test
     void unexpectedErrorGives500Generic() throws Exception {
-        when(recipes.findSummaries(any())).thenThrow(new IllegalStateException("secret: connection lost to jdbc:h2"));
+        when(recipes.findAll(ArgumentMatchers.<Specification<RecipeEntity>>any(), any(Pageable.class))).thenThrow(new IllegalStateException("secret: connection lost to jdbc:h2"));
         MvcResult result = mvc.perform(get("/api/recipes"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
@@ -89,8 +92,8 @@ class RecipeUnexpectedErrorTest {
     /** Lock failure at write time (race between two edits) → 409, not 500. */
     @Test
     void lockFailureAtWriteReturns409() throws Exception {
-        RecipeEntity stored = new RecipeEntity(new RecipeInput("Tarte", 4,
-                List.of(new Ingredient(null, null, "Sel")), List.of(new Step("Saler"))), Instant.EPOCH);
+        RecipeEntity stored = new RecipeEntity(new RecipeInput("Tarte", 4, "main",
+                List.of(new Ingredient(null, null, "Sel")), List.of(new Step("Saler")), List.of()), Instant.EPOCH);
         when(recipes.findById(anyLong())).thenReturn(Optional.of(stored));
         doThrow(new ObjectOptimisticLockingFailureException(RecipeEntity.class, 1L)).when(recipes).flush();
         mvc.perform(json(put("/api/recipes/1"), body("\"Tarte\"", "4").replaceFirst("\\{", "{\"version\": 0, ")))

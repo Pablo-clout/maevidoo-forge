@@ -4,12 +4,17 @@ import app.maevidoo.common.api.FieldCode;
 import app.maevidoo.common.business.FieldError;
 import app.maevidoo.common.business.InvalidInputException;
 import app.maevidoo.recipes.api.Ingredient;
+import app.maevidoo.recipes.api.RecipeCategory;
 import app.maevidoo.recipes.api.RecipeEdit;
 import app.maevidoo.recipes.api.RecipeInput;
 import app.maevidoo.recipes.api.Step;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Input rules of a recipe (HTTP contract § Limits): strips the spaces around texts,
@@ -27,6 +32,12 @@ public final class RecipeValidator {
     static final int TEXT_MAX = 2000;
     static final int DECIMALS_MAX = 3;
     static final BigDecimal QUANTITY_MAX = BigDecimal.valueOf(1_000_000);
+    static final int TAGS_MAX = 10;
+    static final int TAG_MAX = 30;
+    /** Separator of the tags in the form: a tag never holds one. */
+    static final String TAG_SEPARATOR = ",";
+    private static final Pattern INNER_SPACES = Pattern.compile("[\\s\\p{Zs}]+");
+    private static final String ONE_SPACE = " ";
 
     /** Field paths of the HTTP contract, as the client sent them. */
     private static final String TITLE = "title";
@@ -38,6 +49,8 @@ public final class RecipeValidator {
     private static final String QUANTITY = "quantity";
     private static final String UNIT = "unit";
     private static final String TEXT = "text";
+    private static final String CATEGORY = "category";
+    private static final String TAGS = "tags";
 
     private RecipeValidator() {
     }
@@ -113,9 +126,17 @@ public final class RecipeValidator {
                     SERVINGS_MIN, SERVINGS_MAX));
         }
 
+        String category = input.category();
+        if (category == null) {
+            errors.add(FieldError.of(CATEGORY, FieldCode.REQUIRED, "error.recipe.category.required"));
+        } else if (RecipeCategory.fromCode(category).isEmpty()) {
+            errors.add(FieldError.of(CATEGORY, FieldCode.FORMAT, "error.recipe.category.format"));
+        }
+
         List<Ingredient> ingredients = checkIngredients(input.ingredients(), errors);
         List<Step> steps = checkSteps(input.steps(), errors);
-        return new RecipeInput(title, servings, ingredients, steps);
+        List<String> tags = checkTags(input.tags(), errors);
+        return new RecipeInput(title, servings, category, ingredients, steps, tags);
     }
 
     private static List<Ingredient> checkIngredients(List<Ingredient> sent, List<FieldError> errors) {
@@ -208,6 +229,42 @@ public final class RecipeValidator {
             cleaned.add(new Step(text));
         }
         return cleaned;
+    }
+
+    /**
+     * A tag as stored: spaces around removed, inner spaces reduced to one, in lower case
+     * ({@code "  Été   rapide "} → {@code "été rapide"}). Null stays null.
+     */
+    public static String cleanTag(String tag) {
+        String trimmed = trim(tag);
+        return trimmed == null ? null : INNER_SPACES.matcher(trimmed).replaceAll(ONE_SPACE).toLowerCase(Locale.ROOT);
+    }
+
+    /** Absent tags: none. Two tags equal once cleaned are kept once, at the place of the first. */
+    private static List<String> checkTags(List<String> sent, List<FieldError> errors) {
+        if (sent == null) {
+            return List.of();
+        }
+        if (sent.size() > TAGS_MAX) {
+            errors.add(FieldError.of(TAGS, FieldCode.LIST_TOO_LONG, "error.recipe.tags.list_too_long", TAGS_MAX));
+            return List.of();
+        }
+        Set<String> cleaned = new LinkedHashSet<>();
+        for (int i = 0; i < sent.size(); i++) {
+            String tag = cleanTag(sent.get(i));
+            String field = TAGS + "[" + i + "]";
+            int number = i + 1;
+            if (tag == null || tag.isEmpty()) {
+                errors.add(FieldError.of(field, FieldCode.REQUIRED, "error.recipe.tag.required", number));
+            } else if (tag.length() > TAG_MAX) {
+                errors.add(FieldError.of(field, FieldCode.TOO_LONG, "error.recipe.tag.too_long", number, TAG_MAX));
+            } else if (tag.contains(TAG_SEPARATOR)) {
+                errors.add(FieldError.of(field, FieldCode.FORMAT, "error.recipe.tag.format", number));
+            } else {
+                cleaned.add(tag);
+            }
+        }
+        return List.copyOf(cleaned);
     }
 
     private static void throwIfAny(List<FieldError> errors) {

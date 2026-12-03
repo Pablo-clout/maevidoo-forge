@@ -6,6 +6,8 @@ import app.maevidoo.recipes.api.Recipe;
 import app.maevidoo.recipes.api.RecipeEdit;
 import app.maevidoo.recipes.api.RecipeInput;
 import app.maevidoo.recipes.api.RecipeSummary;
+import app.maevidoo.recipes.api.TagSummary;
+import app.maevidoo.recipes.business.RecipeFilter;
 import app.maevidoo.recipes.business.RecipeNotFoundException;
 import app.maevidoo.recipes.business.RecipeService;
 import java.net.URI;
@@ -34,11 +36,27 @@ class RecipeController {
         this.service = service;
     }
 
-    /** One page of the list: {@code ?page=0&size=20} by default (limits in {@link PageQuery}). */
+    static final String TAGS = "/tags";
+
+    /**
+     * One page of the list: {@code ?page=0&size=20} by default (limits in {@link PageQuery}), filtered by
+     * {@code ?q=} (words of the search), {@code ?category=} and {@code ?tag=} when sent ({@link RecipeFilter}).
+     */
     @GetMapping
     PageResult<RecipeSummary> list(@RequestParam(name = PageQuery.PAGE, required = false) Integer page,
-                                   @RequestParam(name = PageQuery.SIZE, required = false) Integer size) {
-        return service.list(PageQuery.of(page, size));
+                                   @RequestParam(name = PageQuery.SIZE, required = false) Integer size,
+                                   @RequestParam(name = RecipeFilter.QUERY, required = false) String query,
+                                   @RequestParam(name = RecipeFilter.CATEGORY, required = false) String category,
+                                   @RequestParam(name = RecipeFilter.TAG, required = false) String tag) {
+        PageQuery pageQuery = PageQuery.of(page, size);
+        return service.list(pageQuery, RecipeFilter.of(query, category, tag));
+    }
+
+    /** One page of the tags in use, by name ({@code ?page=&size=} as for the list). */
+    @GetMapping(TAGS)
+    PageResult<TagSummary> tags(@RequestParam(name = PageQuery.PAGE, required = false) Integer page,
+                                @RequestParam(name = PageQuery.SIZE, required = false) Integer size) {
+        return service.tags(PageQuery.of(page, size));
     }
 
     @GetMapping("/{id}")
