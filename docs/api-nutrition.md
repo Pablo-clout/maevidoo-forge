@@ -1,0 +1,64 @@
+# Nutrition API: HTTP contract
+
+> Contract between the Spring API (`backend/`) and the Angular app (`frontend/`) for the nutrition zone. Written with the plan of nutrition/T01–T02 (2026-12-03); it changes with the code, in a task that touches both sides.
+
+**What it does.** It computes the nutritional composition of a dish from its ingredient list, with the French food composition table **Ciqual 2025** (Anses, licence Etalab 2.0), and remembers which food the cook chose for an ingredient name. The nutrition zone never reads the recipes: the front end sends the ingredients it shows.
+
+Base path: `/api/nutrition`, JSON in UTF-8, field names in English camelCase. Same conventions as `docs/api-recipes.md` (numbers, unknown fields ignored, errors as `ErrorBody`, `type` `about:blank`, French `message`/`title`/`detail` from `messages.properties`, never shown by the front end). The front end relies on `status` and `code` only.
+
+```ts
+// Request bodies
+type IngredientLine = { quantity: number | null; unit: string | null; name: string };   // as in a Recipe
+type CompositionInput = { servings: number; ingredients: IngredientLine[] };
+type ChoiceInput = { ingredient: string; foodCode: string };
+
+// Responses
+type Food = { code: string; name: string };            // a Ciqual food: alim_code, alim_nom_fr
+type Amount = { value: number; complete: boolean };    // complete = false when a counted food has no value for it
+type Nutrients = {
+  energyKcal: Amount;      // kcal, rounded to the unit
+  protein: Amount; carbohydrates: Amount; sugars: Amount;
+  fat: Amount; saturatedFat: Amount; fibre: Amount; salt: Amount;   // grams, rounded to 0.1
+};
+type Weight = 'exact' | 'estimated' | 'unknown';
+type MatchedBy = 'automatic' | 'chosen' | 'none';
+type IngredientComposition = {
+  name: string;            // as sent
+  food: Food | null;       // the food counted for it; null when none matched
+  matchedBy: MatchedBy;    // 'chosen' = the cook's choice for this name; 'none' = no food
+  grams: number | null;    // weight counted for the whole recipe, rounded to the gram; null when not counted
+  weight: Weight;          // exact (g, kg, mg) · estimated (volume, spoon, pinch, piece…) · unknown (not counted)
+};
+type Composition = {
+  servings: number;
+  total: Nutrients;        // the whole recipe, counted ingredients only
+  perServing: Nutrients;   // total ÷ servings, rounded after the division
+  ingredients: IngredientComposition[];   // in the order sent
+  estimated: boolean;      // at least one counted ingredient has weight 'estimated'
+  uncounted: number;       // how many ingredients are not counted (food null or weight unknown)
+};
+type ChoiceResult = { ingredient: string; food: Food };   // ingredient = the name as cleaned
+```
+
+| Method | Path | Body | Success | Failures |
+|--------|------|------|---------|----------|
+| POST | `/api/nutrition/composition` | `CompositionInput` | 200 `Composition` | 400 `ErrorBody` |
+| GET | `/api/nutrition/foods?q=&page=&size=` | none | 200 `Page<Food>` (`Page` as in `api-recipes.md`) | 400 `ErrorBody` |
+| PUT | `/api/nutrition/choices` | `ChoiceInput` | 200 `ChoiceResult` | 400 `ErrorBody` |
+| DELETE | `/api/nutrition/choices?ingredient=` | none | 204 (also when there was no choice) | 400 `ErrorBody` |
+
+**Limits** (the same as a recipe's): `servings` integer 1..100; 1..100 ingredients; `name` 1..120; `quantity` > 0, ≤ 1 000 000, at most 3 decimals, or null; `unit` 0..20 (empty → null); `q` 1..100 (required: a blank `q` → `required`); `ingredient` 1..120; `foodCode` a code of the table, else `format`. Paging as in `api-recipes.md` (`size` 1..100, default 20). `errors[].field`: `servings`, `ingredients`, `ingredients[i].name|quantity|unit`, `q`, `page`, `size`, `ingredient`, `foodCode`. Codes: those of `FieldCode`.
+
+**Ingredient name key.** A choice is stored per ingredient name cleaned by the nutrition zone (trimmed, inner spaces reduced to one) then folded by `TextFold` as it is today (lower case, no accents, `œ`→`oe`, `æ`→`ae`), so `Œufs`, `oeufs ` and `œufs` share one choice. It applies to every recipe.
+
+**Food search** (`/foods`): the foods whose folded name holds every word of `q` (folded), the names starting with the first word first, then the shorter names, then by code.
+
+**Rounding.** Sums and the division by `servings` use unrounded values (unrounded grams included); rounding happens at output only.
+
+**Owner of a choice.** No accounts yet (the API listens on this machine only, `application.properties`): a choice is global, for the one cook. The sign-in task will add the user to its key.
+
+**Weights.** A quantity in `g`, `kg`, `mg` is exact. Volumes (`ml`, `cl`, `dl`, `l`) count 1 g per ml, spoons, pinches and other known units a fixed weight, a quantity without unit a typical weight per piece of the food counted (keyed by its Ciqual code, so it follows a chosen food) when one is known: all `estimated`. Anything else (`quantity` null, unknown unit, a piece with no known weight) is `unknown` and not counted. The weights per unit and per piece are data files of the zone (`backend/src/main/resources/nutrition/`), not code.
+
+**Values.** Ciqual's `traces` and `< x` count as 0; `-` (no value) counts as 0 and makes that nutrient `complete: false`. Energy is Ciqual's « Energie, Règlement UE N° 1169/2011 (kcal/100 g) ».
+
+**Source to show.** The front end shows « Anses. 2025. Table de composition nutritionnelle des aliments Ciqual » under the values (the licence asks for the source).
