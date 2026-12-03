@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, input, output, viewChild 
 import { UiBarActions, UiButton, UiDialogConfirmation, UiLink, UiMessage } from '@app/ui-wrapper';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { HeaderScreen } from '../header/header-screen';
-import { Recipe, formatIngredient } from '../state/recipes';
+import { formatIngredient } from '../../core/format/ingredient';
+import { Recipe } from '../state/recipes';
 
 /**
  * A recipe's card (presentational): category and servings, its tags (each opens the list filtered on
- * it), ingredients, numbered steps, "Edit" and "Delete".
+ * it), ingredients, numbered steps, "Delete", "Edit" and "Cook" (its main action: the kitchen mode).
  */
 @Component({
   selector: 'app-detail-view',
@@ -55,9 +56,11 @@ import { Recipe, formatIngredient } from '../state/recipes';
       <ui-button #delete [fullWidth]="true" variant="danger" (press)="requestDelete.emit()">{{
         'detail.deleteButton' | transloco
       }}</ui-button>
-      <ui-link [to]="['/recipes', recipe().id, 'edit']" variant="main" [fullWidth]="true">{{
+      <ui-link [to]="['/recipes', recipe().id, 'edit']" variant="secondary" [fullWidth]="true">{{
         'detail.edit' | transloco
       }}</ui-link>
+      <!-- the kitchen area's address, written as text: no import crosses the border -->
+      <ui-link [to]="['/cook', recipe().id]" variant="main" [fullWidth]="true">{{ 'detail.cook' | transloco }}</ui-link>
     </ui-bar-actions>
     <ui-dialog-confirmation
       [open]="confirmation()"

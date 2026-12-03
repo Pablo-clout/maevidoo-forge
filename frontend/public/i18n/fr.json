@@ -8,7 +8,8 @@
     "new": "Nouvelle recette",
     "recipe": "Recette",
     "edit": "Modifier — {{title}}",
-    "editLoading": "Modifier la recette"
+    "editLoading": "Modifier la recette",
+    "cook": "Mode cuisine"
   },
   "common": {
     "myRecipes": "Mes recettes",
@@ -55,7 +56,8 @@
       "confirm": "Supprimer",
       "failure": "La recette n'a pas pu être supprimée. Réessayez."
     },
-    "tags": "Étiquettes"
+    "tags": "Étiquettes",
+    "cook": "Cuisiner"
   },
   "form": {
     "titleNew": "Nouvelle recette",
@@ -134,5 +136,25 @@
     "breakfast": "Petit-déjeuner",
     "drink": "Boisson",
     "other": "Autre"
+  },
+  "cook": {
+    "quit": "Quitter",
+    "loading": "Chargement de la recette…",
+    "error": "Impossible d'ouvrir la recette.",
+    "missing": "Cette recette n'existe plus",
+    "backToList": "Revenir à mes recettes",
+    "ingredients": "Ingrédients",
+    "closeIngredients": "Fermer",
+    "step": "Étape {{number}} sur {{total}}",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "finish": "Terminer",
+    "screenMaySleep": "L'écran peut se mettre en veille",
+    "servings": {
+      "label": "Portions",
+      "less": "Une portion de moins",
+      "more": "Une portion de plus",
+      "original": "Recette prévue pour {{servings}}"
+    }
   }
 }

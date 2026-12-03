@@ -19,6 +19,11 @@ describe('Recipe detail', () => {
     const steps = [...root.querySelectorAll('ol li')].map((li) => li.textContent?.trim());
     expect(steps).toEqual(['Mélanger.\nLaisser reposer.', 'Cuire.']);
     expect(link(root, text('detail.edit')).href()).toBe('/recipes/7/edit');
+    // kitchen/T01 AC-1: "Cook" is the card's main action and opens the kitchen mode of this recipe
+    const cook = link(root, text('detail.cook'));
+    expect(cook.href()).toBe('/cook/7');
+    expect(cook.element.classList).toContain('link--main');
+    expect(link(root, text('detail.edit')).element.classList).toContain('link--secondary');
     expect(link(root, text('common.myRecipes')).href()).toBe('/recipes');
     expect(button(root, text('detail.deleteButton'))).toBeTruthy();
     expect(TestBed.inject(Title).getTitle()).toBe('Crêpes');

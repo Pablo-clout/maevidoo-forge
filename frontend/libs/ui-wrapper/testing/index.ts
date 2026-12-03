@@ -310,3 +310,58 @@ export function chipsField(root: Element, label: string): ChipsHarness {
     hasFocus: () => control.ownerDocument.activeElement === control,
   };
 }
+
+/** A modal panel (`ui-dialog`). */
+export interface PanelHarness {
+  readonly element: HTMLDialogElement;
+  isOpen(): boolean;
+  title(): string;
+  /** The text of the projected content. */
+  text(): string;
+  /** The close button. */
+  close(): ButtonHarness;
+  /** Presses Escape (the dialog's `cancel` event). */
+  escape(): void;
+}
+
+/** The modal panel under `root` (the `rank`-th one). */
+export function panel(root: Element, rank = 0): PanelHarness {
+  const element = root.querySelectorAll('ui-dialog dialog')[rank] as HTMLDialogElement | undefined;
+  if (!element) throw new Error('No panel');
+  const closing = element.querySelector(':scope > .actions ui-button');
+  if (!closing) throw new Error('Panel without a close button');
+  return {
+    element,
+    isOpen: () => element.hasAttribute('open'),
+    title: () => text(element.querySelector('h2')),
+    text: () => text(element.querySelector('.body')),
+    close: () => buttonHarness(closing),
+    escape: () => element.dispatchEvent(new Event('cancel', { cancelable: true })),
+  };
+}
+
+/** A − / + number chooser (`ui-stepper`). */
+export interface StepperHarness {
+  /** The value as shown ("6 portions"). */
+  value(): string;
+  /** Whether the value is announced when it changes. */
+  isAnnounced(): boolean;
+  decrease(): ButtonHarness;
+  increase(): ButtonHarness;
+}
+
+/** The stepper named `label` (its group name) under `root`, dialogs included. */
+export function stepper(root: Element, label: string): StepperHarness {
+  const group = [...root.querySelectorAll('ui-stepper [role="group"]')].find(
+    (g) => g.getAttribute('aria-label') === label,
+  );
+  if (!group) throw new Error(`No stepper « ${label} »`);
+  const [less, more] = [...group.querySelectorAll('ui-button')];
+  const output = group.querySelector('output');
+  return {
+    value: () => text(output),
+    isAnnounced: () => output?.getAttribute('aria-live') === 'polite',
+    decrease: () => buttonHarness(less),
+    increase: () => buttonHarness(more),
+  };
+}

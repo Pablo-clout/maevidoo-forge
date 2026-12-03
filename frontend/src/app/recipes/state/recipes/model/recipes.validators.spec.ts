@@ -1,6 +1,5 @@
 import {
   DraftRecipe,
-  formatIngredient,
   readQuantity,
   validateInput,
   toDraft,
@@ -181,13 +180,7 @@ describe('toDisplayedLines', () => {
   });
 });
 
-describe('formatting', () => {
-  it('writes "200 g farine", leaves out what is absent, French decimals', () => {
-    expect(formatIngredient({ quantity: 200, unit: 'g', name: 'farine' })).toBe('200 g farine');
-    expect(formatIngredient({ quantity: null, unit: null, name: 'sel' })).toBe('sel');
-    expect(formatIngredient({ quantity: 0.5, unit: null, name: 'citron' })).toBe('0,5 citron');
-  });
-
+describe('draft of a recipe', () => {
   it('turns a recipe into a draft with a decimal comma', () => {
     const b = toDraft({
       id: 1, title: 'T', servings: 2, category: 'drink', version: 0, createdAt: '', editedAt: '',

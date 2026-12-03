@@ -31,6 +31,11 @@
   cursor: pointer;
 }
 
+.button--large {
+  min-height: var(--target-large);
+  min-width: var(--target-large);
+}
+
 .button--main {
   background: var(--colour-main);
   color: var(--colour-on-main);

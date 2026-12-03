@@ -3,6 +3,9 @@ import { ChangeDetectionStrategy, Component, ElementRef, input, output, viewChil
 /** Look of a button: one `main` per view; `danger` for a destructive action. */
 export type ButtonVariant = 'main' | 'secondary' | 'danger' | 'subtle';
 
+/** Height of a button: `regular` (48 px target) or `large` (56 px, pressed often with a busy hand). */
+export type ButtonSize = 'regular' | 'large';
+
 /**
  * Button wrapper over a native `<button>` (no component framework). The label is projected.
  * `busy` (busy) and `disabled` use `aria-disabled` rather than `disabled`, so a focused button
@@ -16,7 +19,7 @@ export type ButtonVariant = 'main' | 'secondary' | 'danger' | 'subtle';
   template: `<button
     #button
     type="button"
-    [class]="'button button--' + variant()"
+    [class]="'button button--' + variant() + ' button--' + size()"
     [attr.aria-label]="accessibleName() ?? null"
     [attr.aria-disabled]="disabled() || busy() ? 'true' : null"
     [attr.aria-busy]="busy() ? 'true' : null"
@@ -28,6 +31,7 @@ export type ButtonVariant = 'main' | 'secondary' | 'danger' | 'subtle';
 })
 export class UiButton {
   readonly variant = input<ButtonVariant>('secondary');
+  readonly size = input<ButtonSize>('regular');
   readonly disabled = input(false);
   readonly busy = input(false);
   readonly accessibleName = input<string>();

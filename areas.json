@@ -2,7 +2,7 @@
   "zones": {
     "recipes":  { "status": "active",  "paths": ["frontend/src/app/recipes/", "frontend/e2e/recipes/", "backend/src/main/java/app/maevidoo/recipes/", "backend/src/test/java/app/maevidoo/recipes/"] },
     "catalog": { "status": "planned", "paths": [] },
-    "kitchen":   { "status": "planned", "paths": [] },
+    "kitchen":   { "status": "active",  "paths": ["frontend/src/app/kitchen/", "frontend/e2e/kitchen/"] },
     "nutrition": { "status": "planned", "paths": [] }
   },
   "shared": ["frontend/libs/", "frontend/src/app/core/", "frontend/src/app/app*", "frontend/src/*.*", "frontend/src/environments/", "backend/src/main/java/app/maevidoo/common/", "backend/src/main/java/app/maevidoo/MaevidooApplication.java", "backend/src/test/java/app/maevidoo/common/", "backend/src/test/java/app/maevidoo/*.java", "backend/src/main/resources/", "backend/src/test/resources/"],

@@ -155,18 +155,6 @@ export function toDisplayedLines(errors: readonly ErrorInput[], match: Match): E
   }));
 }
 
-/** A quantity as a French reader writes it: "0,5", "1 000 000". */
-export function formatQuantity(quantity: number): string {
-  return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: LIMITS.quantityDecimals }).format(quantity);
-}
-
-/** "200 g farine": quantity and unit left out when absent. */
-export function formatIngredient(ingredient: Ingredient): string {
-  return [ingredient.quantity === null ? '' : formatQuantity(ingredient.quantity), ingredient.unit ?? '', ingredient.name]
-    .filter((part) => part !== '')
-    .join(' ');
-}
-
 /** An empty ingredient row. */
 export const EMPTY_INGREDIENT_LINE: LineIngredient = { quantity: '', unit: '', name: '' };
 

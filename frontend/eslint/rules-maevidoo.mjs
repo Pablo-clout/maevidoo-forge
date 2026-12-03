@@ -54,7 +54,8 @@ const LETTER = /\p{L}/u;
 const READ_ATTRIBUTES = new Set([
   'aria-label', 'aria-description', 'aria-placeholder', 'aria-roledescription', 'aria-valuetext',
   'title', 'alt', 'placeholder', 'label', 'value',
-  'label', 'title', 'text', 'labelCancel', 'labelConfirm', 'accessibleName',
+  'label', 'title', 'text', 'labelCancel', 'labelConfirm', 'labelClose', 'accessibleName',
+  'valueText', 'decreaseLabel', 'increaseLabel',
 ]);
 
 const noHardcodedText = {

@@ -1,0 +1,26 @@
+:host {
+  display: block;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.value {
+  min-width: 7em;
+  text-align: center;
+  font-size: var(--text-sous-title);
+  font-weight: var(--graisse-forte);
+  line-height: var(--line-height-title);
+}
+
+.icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
