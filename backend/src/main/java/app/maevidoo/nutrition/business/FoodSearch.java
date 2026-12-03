@@ -4,44 +4,37 @@ import app.maevidoo.common.api.PageResult;
 import app.maevidoo.common.business.FieldError;
 import app.maevidoo.common.business.InvalidInputException;
 import app.maevidoo.common.business.PageQuery;
-import app.maevidoo.common.business.TextFold;
 import app.maevidoo.nutrition.api.Food;
 import app.maevidoo.nutrition.data.CiqualFood;
 import app.maevidoo.nutrition.data.CiqualTable;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
- * The food search of the choice screen (HTTP contract § Food search): the foods whose folded name holds
- * every word of the query, those starting with the first word first, then the shorter names, then by code.
+ * The food search of the choice screen (HTTP contract § Food search): the words of {@code q} by the key's rule
+ * ({@link NameWords}: articles and brackets dropped, singular); a food is listed when each word is found in its
+ * name, folded and singular ({@code oeufs} finds « Oeuf cru »). Names starting with the first word first, then the
+ * shorter names, then by code.
  */
 @Component
 public class FoodSearch {
 
-    private static final Pattern SPACES = Pattern.compile("[\\s\\p{Zs}]+");
-
-    private final List<Folded> foods;
+    private final List<Searchable> foods;
 
     FoodSearch(CiqualTable table) {
-        this.foods = table.foods().stream().map(f -> new Folded(f, TextFold.fold(f.name()))).toList();
+        this.foods = table.foods().stream().map(f -> new Searchable(f, NameWords.searchText(f.name()))).toList();
     }
 
     /**
      * One page of the foods matching {@code query}. Throws {@link InvalidInputException} with every faulty
-     * parameter at once: {@code q} absent, blank or too long, {@code page}/{@code size} out of range.
+     * parameter at once: {@code q} absent, blank, too long, without a word or with a control character;
+     * {@code page}/{@code size} out of range.
      */
     public PageResult<Food> search(String query, Integer page, Integer size) {
         List<FieldError> errors = new ArrayList<>();
-        String q = null;
-        try {
-            q = NutritionValidator.validateQuery(query);
-        } catch (InvalidInputException e) {
-            errors.addAll(e.errors());
-        }
+        List<String> words = NutritionValidator.validateQuery(query, errors);
         PageQuery pageQuery = null;
         try {
             pageQuery = PageQuery.of(page, size);
@@ -50,12 +43,11 @@ public class FoodSearch {
         }
         NutritionValidator.throwIfAny(errors);
 
-        List<String> words = Arrays.stream(SPACES.split(TextFold.fold(q))).filter(w -> !w.isEmpty()).distinct().toList();
         String first = words.getFirst();
         List<Food> found = foods.stream()
-                .filter(f -> words.stream().allMatch(f.name()::contains))
-                .sorted(Comparator.comparing((Folded f) -> f.name().startsWith(first) ? 0 : 1)
-                        .thenComparingInt(f -> f.name().length())
+                .filter(f -> words.stream().allMatch(f.text()::contains))
+                .sorted(Comparator.comparing((Searchable f) -> f.text().startsWith(first) ? 0 : 1)
+                        .thenComparingInt(f -> f.food().name().length())
                         .thenComparingLong(f -> f.food().number()))
                 .map(f -> new Food(f.food().code(), f.food().name()))
                 .toList();
@@ -66,7 +58,7 @@ public class FoodSearch {
         return new PageResult<>(items, pageQuery.page(), pageQuery.size(), found.size(), totalPages);
     }
 
-    /** A food with its name folded once. */
-    private record Folded(CiqualFood food, String name) {
+    /** A food with its search text ({@link NameWords#searchText}) computed once. */
+    private record Searchable(CiqualFood food, String text) {
     }
 }

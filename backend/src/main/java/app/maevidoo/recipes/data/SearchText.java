@@ -1,6 +1,6 @@
 package app.maevidoo.recipes.data;
 
-import app.maevidoo.common.business.TextFold;
+import app.maevidoo.common.data.TextFold;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;

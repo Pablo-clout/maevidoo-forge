@@ -4,7 +4,7 @@ import app.maevidoo.common.api.PageResult;
 import app.maevidoo.common.business.InputText;
 import app.maevidoo.common.business.PageQuery;
 import app.maevidoo.common.business.StaleVersionException;
-import app.maevidoo.common.business.TextFold;
+import app.maevidoo.common.data.TextFold;
 import app.maevidoo.recipes.api.Recipe;
 import app.maevidoo.recipes.api.RecipeEdit;
 import app.maevidoo.recipes.api.RecipeInput;

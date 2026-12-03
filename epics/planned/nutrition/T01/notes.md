@@ -38,6 +38,9 @@
 - Places concerned (TextFold, found by `grep -rn TextFold backend/src`): RecipeService change · RecipeFilter change · TitleSortKey change · SearchText change · TagEntity change · RecipeRepository change (javadoc link) · RecipeSpecifications change (javadoc link). `RecipeValidator.trim` users: RecipeValidator, RecipeFilter, RecipeService → change (call `InputText.trim`). Tests: none import TextFold or trim → no change.
 - Reuse: `PageQuery`, `PageResult`, `InvalidInputException`/`FieldError`/`FieldCode`, `ErrorHandler` (no new error code: only `invalid_input`), `TextFold`, `InputText` (ex `RecipeValidator.trim`/inner spaces). Limits of an ingredient: same numbers as `RecipeValidator`, restated in `NutritionValidator` (a zone cannot import another).
 
+### Mend
+- Merged `claude/project-thread-vdq9nj` (T02, review, amended contract). Steps: R7 move `TextFold` → `common.data`, `LayerBordersTest` back to BASE, `TextFoldTest` · D1/R4/R6/R12 `NameWords` gains `ofIngredient(name, keepBrackets)`, `accentKey`, `searchText`; `IngredientKey` = matcher key; `FoodSearch` on it · D2/R3 `FoodMatcher`: full name then without brackets; default lookup with accents first, then folded (a folded key two defaults share is dropped), code `-` = no food · D3 `WeightEstimator.estimate(…, fallback)` · R5/R6/R11 `NutritionValidator` (key empty/too long, control chars, lone surrogates) · R10 `MERGE` upsert + one retry in its own transaction · R1/R2/R3/R9 data rows · R8 `IngredientLimitsTest`.
+
 ## Decisions
 <!-- Only real ones — a choice a future reader could not guess from the code. The close keeps three at most. -->
 - [date] decision — why
@@ -77,6 +80,27 @@
   - Two simultaneous first PUTs for the same new name could hit the primary key (500); one cook, not handled.
 - Blocking questions: none
 
+### Mend
+- R1 fixed — defaults: bouillon → 25909 (prêt à consommer), bouillon de volaille/poule/poulet → 25947, de boeuf → 25930, de légumes → 25948 (all « reconstitué »), café → 18004 (prêt à boire), café soluble → 18005, thé → 18020, thé vert/noir, tisane → infusés. `cube` unit kept (10 g); « cube de bouillon » / « bouillon cube » as a name → 11174 déshydraté, piece 10 g.
+- R2 fixed — defaults: lasagne, spaghetti, tagliatelle, macaroni, coquillette, penne, vermicelle → 9810; nouille(s) (chinoises) → 9863; vermicelle de riz → 9900; confiture → 31006 (fruits, aliment moyen); vin → 5210 (aliment moyen); sirop → 18017 (à diluer). `FoodMatcherTest.commonNamesAreNotPreparedDishes` walks 35 common names against « préemballé » / « fait(e) maison ».
+- R3 fixed — `pâté`/`pâtés`/`pâté de campagne` → 8211; `pâte` → code `-` (no food). Needed a default lookup with accents first (`NameWords.accentKey`): `pâte`, `pâtes`, `pâté` all fold to `pate`. Typed without accents (« pates ») it falls to the prefix rule → dry pasta.
+- R4 fixed (and R12) — `/foods` words by `NameWords.ofIngredient` (articles, brackets, plural), foods searched in `NameWords.searchText` (folded, singular, brackets kept); the private spaces regex is gone. « œufs » → 22000 listed, « des oeufs crus » → 22000 first, « farine (T45) » → flours.
+  - disputed: « crème fraîche » and « sucre semoule » still give 0 — no Ciqual 2025 name holds both words (`grep` on the CSV: 0 rows), and the amended contract lists a food only when each word is in its name. Showing the default food of the query on top would be a rule the contract does not have; built: the contract as amended. For the owner: add « the default food of `q` first » to § Food search if wanted.
+- R5 fixed — key > `IngredientChoiceEntity.KEY_LENGTH` (240) → 400 `too_long` on `ingredient` (PUT and DELETE), message `error.nutrition.ingredient.key_too_long`.
+- R6 fixed — `q` with no word left → `required`; a choice name whose key is empty → `required` (`error.nutrition.ingredient.no_word`); composition skips empty keys in the choice lookup.
+- R7 fixed — `app.maevidoo.common.data.TextFold`; `LayerBordersTest` identical to BASE (`git diff 1e767e9` empty); `TextFoldTest` added.
+- R8 fixed — `backend/src/test/java/app/maevidoo/IngredientLimitsTest.java` (reflection: the 7 limits equal `RecipeValidator`'s; `KEY_LENGTH` = 2 × `NAME_MAX`), comments on both sides.
+- R9 fixed — `units.csv`: cuillerée à soupe/café 15/5, cuil. à soupe/café 15/5, cuillère/cuillerée à dessert 10, cuillère/cuillerée alone 10, boîte/boite 400, morceau 20, filet 5.
+- R10 fixed — `IngredientChoiceRepository.upsert` (standard SQL `MERGE`, H2 and PostgreSQL 15+); `choose` is no longer `@Transactional`: each write runs in a `TransactionTemplate`, and a `DataIntegrityViolationException` (both inserted at once) retries once, which updates.
+- R11 fixed — `NutritionValidator.isText`: a control character other than whitespace, or an unpaired surrogate → `format` on `ingredients[i].name`, `ingredients[i].unit`, `ingredient`, `q`. Recipes unchanged.
+- D1 built — choice key = matcher key (contract § Ingredient name key). Existing rows keyed the old way (`oeufs`) would no longer be found — no release yet, so no data migration (for the owner if a dev database matters).
+- D2 built — `FoodMatcher.match`: full name (brackets kept as words) then without brackets, each: defaults (accents, folded) then prefix.
+- D3 built — chosen food without piece weight → piece weight of the automatic match.
+- exposes: unchanged routes; renamed: `app.maevidoo.common.business.TextFold` → `app.maevidoo.common.data.TextFold`.
+- decided for you: a lone `cuillère`/`cuillerée` = 10 g (between café 5 and soupe 15), `boîte` = 400 g (standard 4/4 tin), `morceau` = 20 g, `filet` = 5 g (undo: the rows of `units.csv`).
+- decided for you: `bouillon` alone → pot-au-feu prêt à consommer (25909) (undo: its row in `default-foods.csv`).
+- Left as follow-up: unit `cube` + name `bouillon` counts 10 g of reconstituted stock (≈ 0 salt); a cube is really dehydrated — choosing the food by the unit is a rule nobody asked for (for the owner).
+
 ## Self-check
 <!-- PASS = the author's claim that the work is ready for the end review — not a verdict. The mend appends `### Mend` with the tests run and the reviewer's reproduction, now passing. -->
 ### Build — PASS
@@ -98,6 +122,25 @@
   - AC-7: `NutritionInvalidInputTest` (14 parameterized cases, `list_too_long`, limits accepted, several fields at once, unreadable body)
   - AC-8: packages `nutrition.{api,business,data,service}`; `ZoneBordersTest` (ZONES = recipes, nutrition; `classesAreImported` checks nutrition) and `LayerBordersTest` green in `mvn verify`; `MessagesTest` green (every `error.nutrition.*` key exists); `areas-check` OK; no human-readable French text in Java (keys only; `IllegalStateException` texts for a broken data file are English developer diagnostics)
 - Neighbour flows used in the running app: `spring-boot:run` on port 18081 (in-memory H2): `GET /api/recipes` → 200 empty page; `POST /api/nutrition/composition` (farine g, œufs, lait cl, sucre c. à soupe) → 200, 1 240 kcal; `GET /api/nutrition/foods?q=beurre&size=3` → 3 butters of 62; server stopped by port. Recipe search, sort and validation held by the existing recipes tests, all green after the TextFold/trim move.
+- UI probe: n/a — no UI touched
+
+### Mend
+- Commands: `JAVA_HOME=/opt/jdk25 mvn -q -f backend/pom.xml verify` → rc 0, 193 tests, 0 failures, 0 errors · `node tools/areas-check.mjs` → OK (0 excused) · `git diff 1e767e9 -- LayerBordersTest.java` empty · `docs/api-nutrition.md`, `review.md` untouched.
+- Reproductions now passing:
+  - R1 `FoodMatcherTest.liquidsAreReadyToDrinkOrReconstituted` (bouillon de volaille → 25947 reconstitué, café → 18004, thé → 18020)
+  - R2 `FoodMatcherTest.commonNamesAreNotPreparedDishes` (lasagnes → 9810, nouilles → 9863, confiture → 31006, vin → 5210, sirop → 18017; 35 names, none préemballé/fait maison)
+  - R3 `FoodMatcherTest.pateIsNotPasta` (pâté → 8211, Pâtes → 9810, pâte → none)
+  - R4 `NutritionApiTest.foodSearch` (« œufs » lists 22000, « des oeufs crus » → 22000 first, « farine (T45) » → farines)
+  - R5 `NutritionApiTest.aKeyLongerThanTheColumnIsTooLong` (120 × « 각 » → 400 `too_long`, PUT and DELETE)
+  - R6 `NutritionApiTest.marksOnlyAreRequired` (`q=\u0301\u0301` → 400 `required`; PUT « \u0301 » → 400 `required`, no row)
+  - R7 `LayerBordersTest` (BASE) + `TextFoldTest` green
+  - R8 `IngredientLimitsTest` green
+  - R9 `WeightEstimatorTest.knownUnits` (cuillerées à soupe, cuil. à café, cuillère à dessert, cuillère, boîte, boite, morceaux, filet)
+  - R10 `NutritionApiTest.simultaneousFirstChoicesOfOneName` (8 parallel PUTs → all 200, one row)
+  - R11 `NutritionApiTest.controlCharactersAndLoneSurrogatesAreRefused` (NUL, U+0007, lone U+D800 → `format`; emoji and inner tab accepted)
+  - D1 `IngredientKeyTest` + `aChoiceIsKeptForEveryRecipeUntilForgotten` (« d'oeuf », « Oeuf (bio) » → `chosen`)
+  - D2 `FoodMatcherTest.bracketsAreTriedFirstThenLeftOut` (farine (T45) → 9440, Farine (bio) → 9436, lait (entier) → 19016)
+  - D3 `WeightEstimatorTest.aChosenFoodWithoutPieceWeightTakesTheOneOfTheAutomaticMatch`; API: duck egg chosen, « 2 oeufs » → 100 g `estimated`
 - UI probe: n/a — no UI touched
 
 ## Debug

@@ -1,15 +1,17 @@
 package app.maevidoo.nutrition.business;
 
-import app.maevidoo.common.business.TextFold;
+import app.maevidoo.common.data.TextFold;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * The words a name is compared on, for the food matching and the units: folded by {@link TextFold},
- * text between parentheses left out, split on everything that is not a letter or a digit, and each word
- * without its plural {@code s} or {@code x} ({@code "Pommes de terre (nouvelles)"} → {@code [pomme, de, terre]}).
+ * The words a name is compared on, for the choice key, the food matching, the food search and the units:
+ * folded by {@link TextFold}, text between parentheses left out (unless asked), split on everything that is
+ * not a letter or a digit, and each word without its plural {@code s} or {@code x}
+ * ({@code "Pommes de terre (nouvelles)"} → {@code [pomme, de, terre]}).
  * Both sides of a comparison go through it, so a plural on either side still matches.
  */
 final class NameWords {
@@ -26,19 +28,34 @@ final class NameWords {
     private NameWords() {
     }
 
-    /** The words of a name or a food name. */
+    /** The words of a food name (brackets left out), for the prefix rule of the matching. */
     static List<String> of(String text) {
-        return split(text).stream().map(NameWords::singular).toList();
+        return singular(split(TextFold.fold(text), false));
     }
 
-    /** The words of an ingredient name, without the articles at its head (a name made only of one is kept). */
+    /** The words of an ingredient name: brackets left out, articles at its head dropped (a name made only of one is kept). */
     static List<String> ofIngredient(String name) {
-        List<String> words = split(name);
-        int start = 0;
-        while (start < words.size() - 1 && ARTICLES.contains(words.get(start))) {
-            start++;
-        }
-        return words.subList(start, words.size()).stream().map(NameWords::singular).toList();
+        return ofIngredient(name, false);
+    }
+
+    /** As {@link #ofIngredient(String)}; with {@code keepBrackets} the words in brackets are kept as words. */
+    static List<String> ofIngredient(String name, boolean keepBrackets) {
+        return singular(withoutArticles(split(TextFold.fold(name), keepBrackets)));
+    }
+
+    /**
+     * The default-food key with its accents: lower case, ligatures spelled out, articles at the head dropped,
+     * no plural taken off ({@code "Pâtes"} → {@code "pâtes"}, {@code "du pâté"} → {@code "pâté"}). It tells apart
+     * the names the folded key mixes up ({@code pâte}, {@code pâtes}, {@code pâté} all fold to {@code pate}).
+     */
+    static String accentKey(String name, boolean keepBrackets) {
+        String lower = name.toLowerCase(Locale.ROOT).replace("œ", "oe").replace("æ", "ae");
+        return key(withoutArticles(split(lower, keepBrackets)));
+    }
+
+    /** The text a food is searched in: the words of its name, brackets kept, singular, one space between. */
+    static String searchText(String foodName) {
+        return key(singular(split(TextFold.fold(foodName), true)));
     }
 
     /** The key a unit is looked up by: its words, the dots of an abbreviation removed first ({@code "c.à.s."} → {@code "cas"}). */
@@ -46,14 +63,26 @@ final class NameWords {
         return String.join(SPACE, of(DOTS.matcher(unit).replaceAll("")));
     }
 
-    /** The key a default food is looked up by. */
+    /** Words joined by one space: the key a default food or a choice is looked up by. */
     static String key(List<String> words) {
         return String.join(SPACE, words);
     }
 
-    private static List<String> split(String text) {
-        String folded = PARENTHESES.matcher(TextFold.fold(text)).replaceAll(SPACE);
-        return Arrays.stream(SEPARATORS.split(folded)).filter(w -> !w.isEmpty()).toList();
+    private static List<String> split(String text, boolean keepBrackets) {
+        String kept = keepBrackets ? text : PARENTHESES.matcher(text).replaceAll(SPACE);
+        return Arrays.stream(SEPARATORS.split(kept)).filter(w -> !w.isEmpty()).toList();
+    }
+
+    private static List<String> withoutArticles(List<String> words) {
+        int start = 0;
+        while (start < words.size() - 1 && ARTICLES.contains(words.get(start))) {
+            start++;
+        }
+        return words.subList(start, words.size());
+    }
+
+    private static List<String> singular(List<String> words) {
+        return words.stream().map(NameWords::singular).toList();
     }
 
     private static String singular(String word) {

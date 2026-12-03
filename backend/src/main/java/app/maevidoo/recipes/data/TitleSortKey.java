@@ -1,6 +1,6 @@
 package app.maevidoo.recipes.data;
 
-import app.maevidoo.common.business.TextFold;
+import app.maevidoo.common.data.TextFold;
 
 /**
  * The key the recipe list is sorted on, stored beside the title so that the database can sort

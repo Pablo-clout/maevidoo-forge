@@ -23,6 +23,11 @@ import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
@@ -131,7 +136,7 @@ class NutritionApiTest {
                 {"servings": 2, "ingredients": [
                   {"quantity": 100, "unit": "g", "name": "zzz"},
                   {"quantity": null, "unit": null, "name": "Sel"},
-                  {"quantity": 1, "unit": "boîte", "name": "tomates"},
+                  {"quantity": 1, "unit": "barquette", "name": "tomates"},
                   {"quantity": 1, "unit": null, "name": "farine"},
                   {"quantity": 200, "unit": "", "name": "  sucre  "}]}
                 """)
@@ -177,7 +182,13 @@ class NutritionApiTest {
         composition(eggs)
                 .andExpect(jsonPath("$.ingredients[0].food.code").value("22060"))
                 .andExpect(jsonPath("$.ingredients[0].matchedBy").value("chosen"))
-                .andExpect(jsonPath("$.ingredients[0].weight").value("unknown")); // no piece weight for a duck egg
+                // D3: no piece weight for a duck egg → the piece weight of the automatic match (Oeuf cru, 50 g)
+                .andExpect(jsonPath("$.ingredients[0].weight").value("estimated"))
+                .andExpect(jsonPath("$.ingredients[0].grams").value(100));
+        // D1: one key for « d'oeuf », « Oeuf (bio) », « oeufs »
+        composition("{\"servings\": 1, \"ingredients\": [{\"quantity\": 1, \"unit\": null, \"name\": \"d'oeuf\"},"
+                + " {\"quantity\": 1, \"unit\": null, \"name\": \"Oeuf (bio)\"}]}")
+                .andExpect(jsonPath("$.ingredients[*].matchedBy").value(contains("chosen", "chosen")));
 
         // a second choice replaces the first
         mvc.perform(json(put("/api/nutrition/choices"), "{\"ingredient\": \"oeufs\", \"foodCode\": \"22001\"}"))
@@ -217,6 +228,77 @@ class NutritionApiTest {
         assertThat(jdbc.queryForObject("select count(*) from nutrition_ingredient_choice", Long.class)).isZero();
     }
 
+    // R5: a valid 120-character name whose fold outgrows the key column → 400, not 500
+    @Test
+    void aKeyLongerThanTheColumnIsTooLong() throws Exception {
+        String hangul = "각".repeat(120); // 360 characters under NFD
+        mvc.perform(json(put("/api/nutrition/choices"), "{\"ingredient\": \"" + hangul + "\", \"foodCode\": \"9436\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("ingredient"))
+                .andExpect(jsonPath("$.errors[0].code").value("too_long"));
+        mvc.perform(delete("/api/nutrition/choices").param("ingredient", hangul))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].code").value("too_long"));
+    }
+
+    // R6: a name or a search made of combining marks only has no key → 400 required, not 500 nor key ""
+    @Test
+    void marksOnlyAreRequired() throws Exception {
+        mvc.perform(get("/api/nutrition/foods").param("q", "\u0301\u0301"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("q"))
+                .andExpect(jsonPath("$.errors[0].code").value("required"));
+        mvc.perform(json(put("/api/nutrition/choices"), "{\"ingredient\": \"\u0301\", \"foodCode\": \"9436\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("ingredient"))
+                .andExpect(jsonPath("$.errors[0].code").value("required"));
+        assertThat(jdbc.queryForObject("select count(*) from nutrition_ingredient_choice", Long.class)).isZero();
+    }
+
+    // R11: control characters and lone surrogates → format
+    @Test
+    void controlCharactersAndLoneSurrogatesAreRefused() throws Exception {
+        mvc.perform(json(put("/api/nutrition/choices"), "{\"ingredient\": \"oeuf\\u0000\", \"foodCode\": \"9436\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("ingredient"))
+                .andExpect(jsonPath("$.errors[0].code").value("format"));
+        composition("{\"servings\": 1, \"ingredients\": [{\"quantity\": 1, \"unit\": \"g\\ud800\", \"name\": \"sel\\u0007\"}]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field").value(contains("ingredients[0].name", "ingredients[0].unit")))
+                .andExpect(jsonPath("$.errors[*].code").value(contains("format", "format")));
+        mvc.perform(get("/api/nutrition/foods").param("q", "riz\u0000"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].code").value("format"));
+        // an emoji (a surrogate pair) and an inner tab are text
+        composition("{\"servings\": 1, \"ingredients\": [{\"quantity\": 1, \"unit\": \"g\", \"name\": \"sel 🧂\\tfin\"}]}")
+                .andExpect(status().isOk());
+    }
+
+    // R10: first choices of one new name at the same instant all succeed, one row kept
+    @Test
+    void simultaneousFirstChoicesOfOneName() throws Exception {
+        int requests = 8;
+        ExecutorService pool = Executors.newFixedThreadPool(requests);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<Integer>> statuses = new ArrayList<>();
+            for (int i = 0; i < requests; i++) {
+                statuses.add(pool.submit(() -> {
+                    start.await();
+                    return mvc.perform(json(put("/api/nutrition/choices"),
+                            "{\"ingredient\": \"courge\", \"foodCode\": \"20020\"}")).andReturn().getResponse().getStatus();
+                }));
+            }
+            start.countDown();
+            for (Future<Integer> status : statuses) {
+                assertThat(status.get(30, TimeUnit.SECONDS)).isEqualTo(200);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("select count(*) from nutrition_ingredient_choice", Long.class)).isOne();
+    }
+
     @Test
     void theLongestNameIsAKey() throws Exception {
         String name = "œ".repeat(120); // 240 characters once folded
@@ -250,6 +332,13 @@ class NutritionApiTest {
                 .andExpect(jsonPath("$.items[1].name").value("Barre chocolat au lait avec nougat"));
         mvc.perform(get("/api/nutrition/foods").param("q", "oeuf cru"))
                 .andExpect(jsonPath("$.items[0].name").value("Oeuf cru"));
+        // R4: the words rule of the key — plural, ligature, articles and brackets
+        mvc.perform(get("/api/nutrition/foods").param("q", "œufs"))
+                .andExpect(jsonPath("$.items[*].code").value(org.hamcrest.Matchers.hasItem("22000")));
+        mvc.perform(get("/api/nutrition/foods").param("q", "des oeufs crus"))
+                .andExpect(jsonPath("$.items[0].code").value("22000"));
+        mvc.perform(get("/api/nutrition/foods").param("q", "farine (T45)"))
+                .andExpect(jsonPath("$.items[0].name").value(startsWith("Farine")));
         mvc.perform(get("/api/nutrition/foods").param("q", "crème").param("size", "3").param("page", "1"))
                 .andExpect(jsonPath("$.items", hasSize(3)))
                 .andExpect(jsonPath("$.page").value(1))

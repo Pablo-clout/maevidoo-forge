@@ -32,6 +32,14 @@ c. à c.,5,estimated
 càc,5,estimated
 cc,5,estimated
 cuillère à thé,5,estimated
+cuillerée à soupe,15,estimated
+cuillerée à café,5,estimated
+cuil. à soupe,15,estimated
+cuil. à café,5,estimated
+cuillère à dessert,10,estimated
+cuillerée à dessert,10,estimated
+cuillère,10,estimated
+cuillerée,10,estimated
 pincée,0.5,estimated
 gousse,5,estimated
 bouquet,40,estimated
@@ -50,3 +58,6 @@ sachet,10,estimated
 pot,125,estimated
 cube,10,estimated
 carré,5,estimated
+boîte,400,estimated
+morceau,20,estimated
+filet,5,estimated

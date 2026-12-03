@@ -14,7 +14,8 @@ import jakarta.persistence.Table;
 public class IngredientChoiceEntity {
 
     /**
-     * Length of the key: a name of at most 120 characters, folded ({@code œ} → {@code oe} may double a character).
+     * Length of the key column: 2 × the longest name (120), as a fold may lengthen a name ({@code œ} → {@code oe}).
+     * A longer key (Hangul under NFD: × 3) is refused as {@code too_long} by the nutrition validator, never cut.
      */
     public static final int KEY_LENGTH = 240;
     public static final int CODE_LENGTH = 10;
@@ -41,10 +42,5 @@ public class IngredientChoiceEntity {
 
     public String foodCode() {
         return foodCode;
-    }
-
-    /** Points the choice at another food. */
-    public void choose(String code) {
-        this.foodCode = code;
     }
 }

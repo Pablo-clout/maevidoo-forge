@@ -2,6 +2,8 @@
 # ingredient: written as a cook would, singular; compared folded (case, accents, plural s/x ignored).
 # code: Ciqual 2025 alim_code; food: its name in ciqual-2025.csv (checked by a test), for the reader.
 # The cook can choose another food on the screen; the choice then wins for that name.
+# code "-": the name matches no food on its own (too vague: "pâte" may be pasta, pastry or dough).
+# A name is first looked up with its accents (pâte, pâtes, pâté differ), then folded.
 ingredient,code,food
 farine,9436,Farine de blé tendre ou froment T55 (pour pains)
 farine de blé,9436,Farine de blé tendre ou froment T55 (pour pains)
@@ -152,3 +154,34 @@ crevette,10021,"Crevette, crue"
 pain,7000,Pain (aliment moyen)
 chapelure,7500,Chapelure
 flocons d'avoine,32140,Flocons d'avoine
+bouillon,25909,"Bouillon de viande et légumes type pot-au-feu, prêt à consommer"
+bouillon de volaille,25947,"Bouillon de volaille, déshydraté reconstitué"
+bouillon de poule,25947,"Bouillon de volaille, déshydraté reconstitué"
+bouillon de poulet,25947,"Bouillon de volaille, déshydraté reconstitué"
+bouillon de boeuf,25930,"Bouillon de boeuf, déshydraté reconstitué"
+bouillon de légumes,25948,"Bouillon de légumes, déshydraté reconstitué"
+bouillon cube,11174,"Bouillon de volaille, déshydraté"
+cube de bouillon,11174,"Bouillon de volaille, déshydraté"
+café,18004,"Café, non instantané, sans sucres ajoutés, prêt à boire"
+café soluble,18005,"Café, poudre soluble"
+thé,18020,"Thé infusé, sans sucres ajoutés"
+thé vert,18155,"Thé vert, infusé, sans sucres ajoutés"
+thé noir,18154,"Thé noir, infusé, sans sucres ajoutés"
+tisane,18022,"Tisane infusée ou infusion, sans sucres ajoutés"
+lasagne,9810,"Pâtes sèches, standard, crues"
+spaghetti,9810,"Pâtes sèches, standard, crues"
+tagliatelle,9810,"Pâtes sèches, standard, crues"
+macaroni,9810,"Pâtes sèches, standard, crues"
+coquillette,9810,"Pâtes sèches, standard, crues"
+penne,9810,"Pâtes sèches, standard, crues"
+vermicelle,9810,"Pâtes sèches, standard, crues"
+nouille,9863,"Pâtes ou nouilles asiatiques sèches, au blé et aux oeufs, nature, crues"
+nouilles chinoises,9863,"Pâtes ou nouilles asiatiques sèches, au blé et aux oeufs, nature, crues"
+vermicelle de riz,9900,"Vermicelles de riz sèches, crues"
+confiture,31006,"Confiture ou marmelade ou gelée, tout type de fruits, non allégée en sucres (aliment moyen)"
+vin,5210,Vin (aliment moyen)
+sirop,18017,"Sirop à diluer, sucré"
+pâté,8211,Pâté ou terrine de campagne
+pâtés,8211,Pâté ou terrine de campagne
+pâté de campagne,8211,Pâté ou terrine de campagne
+pâte,-,-

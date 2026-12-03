@@ -1,4 +1,4 @@
-package app.maevidoo.common.business;
+package app.maevidoo.common.data;
 
 import java.text.Normalizer;
 import java.util.Locale;

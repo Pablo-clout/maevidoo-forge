@@ -27,7 +27,8 @@ class NutritionFilesTest {
     void everyFoodCodeExistsWithTheNameWrittenBesideIt() {
         assertNamesMatch(NutritionFiles.DEFAULT_FOODS, List.of("ingredient", "code", "food"), 1);
         assertNamesMatch(NutritionFiles.PIECES, List.of("code", "grams", "food"), 0);
-        assertThat(FILES.defaultFoods()).allSatisfy(d -> assertThat(TABLE.find(d.code())).as(d.ingredient()).isPresent());
+        assertThat(FILES.defaultFoods()).filteredOn(d -> !d.isNone())
+                .allSatisfy(d -> assertThat(TABLE.find(d.code())).as(d.ingredient()).isPresent());
         assertThat(FILES.pieces().keySet()).allSatisfy(code -> assertThat(TABLE.find(code)).as(code).isPresent());
     }
 
@@ -40,6 +41,10 @@ class NutritionFilesTest {
     private static void assertNamesMatch(String path, List<String> header, int codeColumn) {
         Map<String, String> names = TABLE.foods().stream().collect(Collectors.toMap(CiqualFood::code, CiqualFood::name));
         for (List<String> row : CsvFile.read(path, header)) {
+            if (row.get(codeColumn).equals(DefaultFood.NONE)) {
+                assertThat(row.get(2)).as(path + " " + row).isEqualTo(DefaultFood.NONE);
+                continue;
+            }
             assertThat(names.get(row.get(codeColumn))).as(path + " " + row).isEqualTo(row.get(2));
         }
     }

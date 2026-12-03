@@ -46,14 +46,30 @@ public class WeightEstimator {
      * a piece then has no weight). Unrounded: rounding happens at output only.
      */
     public Estimate estimate(BigDecimal quantity, String unit, CiqualFood food) {
+        return estimate(quantity, unit, food, null);
+    }
+
+    /**
+     * As {@link #estimate(BigDecimal, String, CiqualFood)}; a piece of {@code food} with no known weight takes the
+     * piece weight of {@code fallback} (the automatic match of the name, when the food counted is the cook's choice:
+     * HTTP contract § Weights). {@code fallback} may be null.
+     */
+    public Estimate estimate(BigDecimal quantity, String unit, CiqualFood food, CiqualFood fallback) {
         if (quantity == null) {
             return Estimate.UNKNOWN;
         }
         if (unit == null) {
-            BigDecimal piece = food == null ? null : pieces.get(food.code());
+            BigDecimal piece = piece(food);
+            if (piece == null) {
+                piece = piece(fallback);
+            }
             return piece == null ? Estimate.UNKNOWN : new Estimate(quantity.multiply(piece), Weight.ESTIMATED);
         }
         UnitWeight known = units.get(NameWords.unitKey(unit));
         return known == null ? Estimate.UNKNOWN : new Estimate(quantity.multiply(known.grams()), known.weight());
+    }
+
+    private BigDecimal piece(CiqualFood food) {
+        return food == null ? null : pieces.get(food.code());
     }
 }

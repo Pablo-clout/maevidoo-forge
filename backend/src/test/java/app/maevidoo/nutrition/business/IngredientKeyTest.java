@@ -8,10 +8,13 @@ class IngredientKeyTest {
 
     @Test
     void oneKeyForTheSpellingsOfAName() {
-        assertThat(IngredientKey.of("Œufs")).isEqualTo("oeufs");
-        assertThat(IngredientKey.of("oeufs ")).isEqualTo("oeufs");
-        assertThat(IngredientKey.of("œufs")).isEqualTo("oeufs");
+        // D1: the matcher's key — folded, articles and brackets dropped, singular
+        assertThat(IngredientKey.of("Œufs")).isEqualTo("oeuf");
+        assertThat(IngredientKey.of("oeuf ")).isEqualTo("oeuf");
+        assertThat(IngredientKey.of("d'oeufs")).isEqualTo("oeuf");
+        assertThat(IngredientKey.of("œufs (bio)")).isEqualTo("oeuf");
         assertThat(IngredientKey.of("  Crème   fraîche ")).isEqualTo("creme fraiche");
+        assertThat(IngredientKey.of("\u0301\u0301")).isEmpty();
         assertThat(IngredientKey.clean("  Crème   fraîche ")).isEqualTo("Crème fraîche");
     }
 }

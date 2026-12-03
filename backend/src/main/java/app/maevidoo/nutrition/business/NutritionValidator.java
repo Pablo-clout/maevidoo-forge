@@ -6,6 +6,7 @@ import app.maevidoo.common.business.InputText;
 import app.maevidoo.common.business.InvalidInputException;
 import app.maevidoo.nutrition.api.CompositionInput;
 import app.maevidoo.nutrition.api.IngredientLine;
+import app.maevidoo.nutrition.data.IngredientChoiceEntity;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,7 +17,10 @@ import java.util.List;
  */
 public final class NutritionValidator {
 
-    /** The limits of a recipe ({@code docs/api-recipes.md} § Limits): a zone cannot read the other's constants. */
+    /**
+     * The limits of a recipe ({@code docs/api-recipes.md} § Limits): a zone cannot read the other's constants,
+     * so {@code IngredientLimitsTest} holds them equal to {@code RecipeValidator}'s.
+     */
     static final int SERVINGS_MIN = 1;
     static final int SERVINGS_MAX = 100;
     static final int LIST_MAX = 100;
@@ -54,27 +58,71 @@ public final class NutritionValidator {
         return new CompositionInput(servings, lines);
     }
 
-    /** Validates the text of a food search: required, at most {@value #QUERY_MAX} characters; returns it trimmed. */
-    static String validateQuery(String query) {
+    /**
+     * Validates the text of a food search (HTTP contract § Food search): required, at most {@value #QUERY_MAX}
+     * characters, no control character; returns its words by the key's rule (articles and brackets dropped,
+     * singular), distinct — none left is {@code required}. Errors go to {@code errors}; empty list then.
+     */
+    static List<String> validateQuery(String query, List<FieldError> errors) {
         String q = InputText.trim(query);
         if (q == null || q.isEmpty()) {
-            throw invalid(FieldError.of(QUERY, FieldCode.REQUIRED, "error.nutrition.query.required"));
+            errors.add(FieldError.of(QUERY, FieldCode.REQUIRED, "error.nutrition.query.required"));
+            return List.of();
         }
         if (q.length() > QUERY_MAX) {
-            throw invalid(FieldError.of(QUERY, FieldCode.TOO_LONG, "error.nutrition.query.too_long", QUERY_MAX));
+            errors.add(FieldError.of(QUERY, FieldCode.TOO_LONG, "error.nutrition.query.too_long", QUERY_MAX));
+            return List.of();
         }
-        return q;
+        if (!isText(q)) {
+            errors.add(FieldError.of(QUERY, FieldCode.FORMAT, "error.nutrition.query.format"));
+            return List.of();
+        }
+        List<String> words = NameWords.ofIngredient(q).stream().distinct().toList();
+        if (words.isEmpty()) {
+            errors.add(FieldError.of(QUERY, FieldCode.REQUIRED, "error.nutrition.query.required"));
+        }
+        return words;
     }
 
-    /** Validates the ingredient name of a choice: 1..{@value #NAME_MAX} once cleaned; returns it cleaned. */
+    /**
+     * Validates the ingredient name of a choice: 1..{@value #NAME_MAX} once cleaned, no control character, and a key
+     * (HTTP contract § Ingredient name key) neither empty ({@code required}) nor longer than the stored column
+     * ({@code too_long}); returns the name cleaned.
+     */
     static String validateIngredient(String ingredient, List<FieldError> errors) {
         String cleaned = IngredientKey.clean(ingredient);
         if (cleaned == null || cleaned.isEmpty()) {
             errors.add(FieldError.of(INGREDIENT, FieldCode.REQUIRED, "error.nutrition.ingredient.required"));
         } else if (cleaned.length() > NAME_MAX) {
             errors.add(FieldError.of(INGREDIENT, FieldCode.TOO_LONG, "error.nutrition.ingredient.too_long", NAME_MAX));
+        } else if (!isText(cleaned)) {
+            errors.add(FieldError.of(INGREDIENT, FieldCode.FORMAT, "error.nutrition.ingredient.format"));
+        } else {
+            String key = IngredientKey.of(cleaned);
+            if (key.isEmpty()) {
+                errors.add(FieldError.of(INGREDIENT, FieldCode.REQUIRED, "error.nutrition.ingredient.no_word"));
+            } else if (key.length() > IngredientChoiceEntity.KEY_LENGTH) {
+                errors.add(FieldError.of(INGREDIENT, FieldCode.TOO_LONG, "error.nutrition.ingredient.key_too_long"));
+            }
         }
         return cleaned;
+    }
+
+    /**
+     * False when the text holds a control character other than the spaces {@link InputText} reduces (NUL, U+0007…)
+     * or half of a surrogate pair: such a name cannot be shown nor stored as typed.
+     */
+    static boolean isText(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.isHighSurrogate(c) && i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
+                i++;
+            } else if (Character.isSurrogate(c)
+                    || (Character.getType(c) == Character.CONTROL && !Character.isWhitespace(c))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** A food code that is not one of the table. */
@@ -86,10 +134,6 @@ public final class NutritionValidator {
         if (!errors.isEmpty()) {
             throw new InvalidInputException(errors);
         }
-    }
-
-    private static InvalidInputException invalid(FieldError error) {
-        return new InvalidInputException(List.of(error));
     }
 
     private static List<IngredientLine> checkLines(List<IngredientLine> sent, List<FieldError> errors) {
@@ -120,6 +164,9 @@ public final class NutritionValidator {
             errors.add(FieldError.of(prefix + NAME, FieldCode.TOO_LONG, "error.nutrition.ingredient.name.too_long",
                     number, NAME_MAX));
         }
+        if (name != null && !name.isEmpty() && name.length() <= NAME_MAX && !isText(name)) {
+            errors.add(FieldError.of(prefix + NAME, FieldCode.FORMAT, "error.nutrition.ingredient.name.format", number));
+        }
         checkQuantity(sent.quantity(), prefix + QUANTITY, number, errors);
         String unit = InputText.trim(sent.unit());
         if (unit != null && unit.isEmpty()) {
@@ -128,6 +175,8 @@ public final class NutritionValidator {
         if (unit != null && unit.length() > UNIT_MAX) {
             errors.add(FieldError.of(prefix + UNIT, FieldCode.TOO_LONG, "error.nutrition.ingredient.unit.too_long",
                     number, UNIT_MAX));
+        } else if (unit != null && !isText(unit)) {
+            errors.add(FieldError.of(prefix + UNIT, FieldCode.FORMAT, "error.nutrition.ingredient.unit.format", number));
         }
         return new IngredientLine(sent.quantity(), unit, name);
     }

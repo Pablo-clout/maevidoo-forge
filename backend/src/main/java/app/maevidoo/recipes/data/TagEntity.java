@@ -1,6 +1,6 @@
 package app.maevidoo.recipes.data;
 
-import app.maevidoo.common.business.TextFold;
+import app.maevidoo.common.data.TextFold;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 

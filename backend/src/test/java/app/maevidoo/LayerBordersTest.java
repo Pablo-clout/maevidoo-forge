@@ -1,12 +1,8 @@
 package app.maevidoo;
 
-import static com.tngtech.archunit.base.DescribedPredicate.not;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
-import app.maevidoo.common.business.TextFold;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -17,8 +13,7 @@ import org.junit.jupiter.api.Test;
  * held by ArchUnit on the main code:
  * <ul>
  *   <li>{@code api}: the HTTP contract (records, shared enums); uses no other layer, no web nor persistence;</li>
- *   <li>{@code data}: entities and repositories; uses only {@code api}, and {@link TextFold} of {@code common}
- *       (the shared folding rule its sort and search keys are written with);</li>
+ *   <li>{@code data}: entities and repositories; uses only {@code api};</li>
  *   <li>{@code business}: rules and use cases; never the web layer nor Spring Web/HTTP types;</li>
  *   <li>{@code service}: REST controllers, error handler, wiring; never {@code data} directly.</li>
  * </ul>
@@ -55,7 +50,7 @@ class LayerBordersTest {
     @Test
     void dataUsesOnlyApi() {
         noClasses().that().resideInAPackage(DATA)
-                .should().dependOnClassesThat(resideInAnyPackage(BUSINESS, SERVICE).and(not(equivalentTo(TextFold.class))))
+                .should().dependOnClassesThat().resideInAnyPackage(BUSINESS, SERVICE)
                 .orShould().dependOnClassesThat().resideInAnyPackage(WEB)
                 .check(MAIN);
     }

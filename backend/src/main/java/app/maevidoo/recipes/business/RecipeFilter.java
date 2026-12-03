@@ -4,7 +4,7 @@ import app.maevidoo.common.api.FieldCode;
 import app.maevidoo.common.business.FieldError;
 import app.maevidoo.common.business.InputText;
 import app.maevidoo.common.business.InvalidInputException;
-import app.maevidoo.common.business.TextFold;
+import app.maevidoo.common.data.TextFold;
 import app.maevidoo.recipes.api.RecipeCategory;
 import java.util.ArrayList;
 import java.util.Arrays;
