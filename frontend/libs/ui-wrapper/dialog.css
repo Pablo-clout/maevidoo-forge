@@ -23,6 +23,19 @@
 .title {
   padding: var(--space-6) var(--gutter) var(--space-3);
   font-size: var(--text-sous-title);
+  flex: none;
+}
+
+/* a long title (a name typed by the person) takes two lines at most; the dialog's accessible name
+   (aria-labelledby) still reads all of it. The clamp is on the text, not on the padded heading,
+   so no third line shows in the padding. */
+.title__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .body {

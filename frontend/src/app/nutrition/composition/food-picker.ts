@@ -48,11 +48,13 @@ import { Food, IngredientComposition, MatchedBy } from '../state/composition';
             </p>
             @if (ingredient.matchedBy === chosen) {
               <div>
-                <ui-button variant="subtle" [busy]="saving()" (press)="automatic.emit()">{{
+                <ui-button size="compact" [busy]="saving() && savingCode() === null" [disabled]="saving() && savingCode() !== null" (press)="automatic.emit()">{{
                   'nutrition.picker.automatic' | transloco
                 }}</ui-button>
               </div>
             }
+            <!-- says that the choice is being saved (the tapped food is busy meanwhile) -->
+            <p class="picker__saving" role="status">{{ saving() ? ('nutrition.picker.saving' | transloco) : '' }}</p>
           </div>
           @if (failed()) {
             <div class="failure">
@@ -96,17 +98,19 @@ import { Food, IngredientComposition, MatchedBy } from '../state/composition';
               <p class="picker__empty">{{ 'nutrition.picker.blank' | transloco }}</p>
             }
           }
-          @if (statusFoods() !== 'error' && foods().length > 0) {
-            <ul class="foods" [attr.aria-label]="'nutrition.picker.results' | transloco">
-              @for (food of foods(); track food.code) {
+          @if (listed().length > 0) {
+            <ul class="foods" [attr.aria-label]="'nutrition.picker.results' | transloco" [attr.aria-busy]="searching()">
+              @for (item of listed(); track item.food.code) {
                 <li>
+                  <!-- a result of the search running is not pressable: it may belong to the previous text -->
                   <ui-button
                     variant="card"
                     [fullWidth]="true"
-                    [pressed]="food.code === ingredient.food?.code"
-                    [busy]="saving()"
-                    (press)="choose.emit(food)"
-                    >{{ food.name }}</ui-button
+                    [pressed]="item.current"
+                    [busy]="saving() && savingCode() === item.food.code"
+                    [disabled]="(saving() && savingCode() !== item.food.code) || (searching() && !item.current)"
+                    (press)="choose.emit(item.food)"
+                    ><span class="food__name">{{ item.food.name }}</span></ui-button
                   >
                 </li>
               }
@@ -126,6 +130,8 @@ export class FoodPicker {
   readonly statusFoods = input<Status>('idle');
   /** A choice is being sent: the buttons ignore presses meanwhile. */
   readonly saving = input(false);
+  /** The code of the food being saved (busy); null when going back to the automatic choice. */
+  readonly savingCode = input<string | null>(null);
   /** The last choice sent failed. */
   readonly failed = input(false);
   readonly queryChange = output<string>();
@@ -137,6 +143,17 @@ export class FoodPicker {
 
   protected readonly chosen = MatchedBy.Chosen;
   protected readonly open = computed(() => this.ingredient() !== null);
+  protected readonly searching = computed(() => this.statusFoods() === 'loading');
+  /**
+   * The foods listed: the one counted now first (pressed), whatever the search shows, then the foods
+   * found (none after a failed search).
+   */
+  protected readonly listed = computed(() => {
+    const current = this.ingredient()?.food ?? null;
+    const found = this.statusFoods() === 'error' ? [] : this.foods();
+    const others = found.filter((f) => f.code !== current?.code).map((food) => ({ food, current: false }));
+    return current ? [{ food: current, current: true }, ...others] : others;
+  });
   private readonly field = viewChild<UiFieldText>('field');
   private readonly injector = inject(Injector);
 

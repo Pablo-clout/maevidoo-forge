@@ -37,7 +37,7 @@ import { UiMessage } from './message';
     <ui-link to="/recipes" [query]="{ tag: 'quick' }" variant="chip" [current]="true">quick</ui-link>
     <ui-button variant="main" [busy]="busy()" (press)="presses = presses + 1">Save</ui-button>
     <ui-button size="large" (press)="panelOpen.set(true)">Ingredients</ui-button>
-    <ui-button [pressed]="perServing()" (press)="perServing.set(true)">Per serving</ui-button>
+    <ui-button size="compact" [pressed]="perServing()" (press)="perServing.set(true)">Per serving</ui-button>
     <ui-button variant="card" [pressed]="!perServing()" (press)="perServing.set(false)">Whole recipe</ui-button>
     <ui-dialog [open]="panelOpen()" title="Ingredients" labelClose="Close" (dismiss)="closings = closings + 1; panelOpen.set(false)">
       <p>200 g flour</p>
@@ -254,6 +254,7 @@ describe('ui-wrapper', () => {
     expect(button(root, 'Per serving').isPressed()).toBe(true);
     expect(button(root, 'Whole recipe').isPressed()).toBe(false);
     expect(button(root, 'Whole recipe').element.classList).toContain('button--card');
+    expect(button(root, 'Per serving').element.classList).toContain('button--compact');
     button(root, 'Whole recipe').press();
     await fixture.whenStable();
     expect(button(root, 'Per serving').isPressed()).toBe(false);

@@ -38,6 +38,23 @@
 - Places concerned (UiButton change): every `ui-button` use — no change (new inputs are optional, defaults keep today's markup: no aria-pressed attribute, variants unchanged).
 - Reuse: ui-wrapper (UiDialog, UiFieldText search, UiButton, UiLink, UiMessage, UiLoading), `core/format/ingredient.ts` formatIngredient/formatQuantity, `core/navigation` (FocusArrival, TitleDocument, FOCUS_BY_SCREEN), `@app/shared-state/core` (Resource, LastWins, AppError, HttpStatus), kitchen's structure copied (not imported: zone border).
 
+### Mend
+- Merged `claude/project-thread-vdq9nj` (T01's backend, review, amended contract) first.
+- S1: `FoodPageDto.items` (contract `Page` = `{ items, page, size, totalItems, totalPages }`); repository spec and simulation answer that shape.
+- S2: e2e simulation rebuilt on the real data subset (codes, names, values of `ciqual-2025.csv`, `default-foods.csv`, `pieces.csv`, `units.csv`) and the amended contract (key = words without articles/brackets/plural; search words plural-tolerant; matching default → prefix raw/shortest/code; unit weight kept on a line without food; piece fallback to the automatic match; `ChoiceResult.ingredient` cleaned).
+- S3: container clears the foods on open and close (`facade.search('')`); the list is busy (buttons refuse presses, `aria-busy`) while a search loads.
+- S4: the current food is pinned first in the picker's list, pressed, whatever the search shows.
+- S5 + S13: pressed style limited to `secondary` (tint + main border) and `card`; new `compact` button size (48 px, narrow side padding) for the toggle so both halves stay on one row at 320; `card` padding = `link--card`.
+- S6: the tapped food is busy, the others refuse presses, « Enregistrement… » announced (role status).
+- S7: « Revenir au choix automatique » as a `secondary` `compact` button (its box on the content edge, one line at 320).
+- S8: `button--card` border `--colour-border` (≥ 3:1), no token changed.
+- S9: `ui-dialog` title text clamped to 2 lines (on an inner span, so no third line shows in the padding; the full title stays the dialog's accessible name).
+- S10: an exact weight equal to the line (« 250 g farine ») is not printed again.
+- S11: grams always with one decimal; no hyphenation in the nutrition blocks; the « dont acides gras saturés » wrap accepted (its value stays on the right).
+- S12: after « Réessayer » on a failed computation the focus goes to the h1.
+- flow #5 (trivial): a counted food with no quantity reads « non compté (quantité manquante) ».
+- Files: nutrition/state/composition/data/*, nutrition/composition/*, nutrition/screens.testing.ts, fr.json, libs/ui-wrapper/button.ts|button.css|dialog.css|ui-wrapper.spec.ts, e2e/nutrition/*.
+
 ## Decisions
 <!-- Only real ones — a choice a future reader could not guess from the code. The close keeps three at most. -->
 - [date] decision — why
@@ -66,6 +83,25 @@
 - Left as follow-up: the probe's `wrapped-label` Medium on card buttons (see Self-check) — an exemption for card buttons, like the one it grants card links, belongs to the visual-qa pack.
 - Blocking questions: none.
 
+### Mend
+- read: epics/planned/nutrition/T02/review.md (S1–S13, For the owner), docs/api-nutrition.md as amended (§ Ingredient name key, § Food search, § Weights, § Matching), backend/src/main/resources/nutrition/*.csv, backend nutrition code (NameWords, IngredientKey, FoodSearch, FoodMatcher, WeightEstimator, NutritionService, common PageResult) — after merging `claude/project-thread-vdq9nj`.
+- S1 fixed: `FoodPageDto.items`; repository spec flushes `{ items, page, size, totalItems, totalPages }`; the simulation answers it.
+- S2 fixed: simulation on real lines of the data files (9436 T55, 9440 T45, 9435 T65 with saturated fat "-", 9532 seigle T85, 19033 lait, 22000 « Oeuf cru » 50 g a piece, 11017 sel; default-foods; a subset of units.csv) and the amended rules (key = words without articles/brackets/plural; search words plural-tolerant, ordered as FoodSearch; matching default → prefix raw/shortest/code; a line with no food keeps its unit weight with `grams: null`; piece fallback to the automatic match; `ChoiceResult.ingredient` cleaned, not folded).
+- S3 fixed: the container calls `facade.search('')` on open (before the new search) and on close; results of a running search are disabled and the list `aria-busy`.
+- S4 fixed: the food counted now is pinned first, pressed, even after a failed or narrowed search. The raw name stays the prefilled search (the amended backend search tolerates plurals/articles/brackets).
+- S5 fixed: pressed = tint + main border on `secondary`/`card` only; toggle uses new `size="compact"` (48 px, 8 px side padding) and `flex: 1 1 auto`: one row at 320.
+- S6 fixed: `savingCode` → the tapped food busy, the others disabled; `<p role="status">` reads « Enregistrement… ».
+- S7 fixed: secondary compact button, box at the content edge (x = 16 at 320).
+- S8 fixed: `button--card` border `--colour-border` (#8a847a on white ≈ 3.6:1); no token changed.
+- S9 fixed: clamp in `ui-dialog` (shared wrapper: the kitchen panel's short title is unchanged).
+- S10 fixed: an exact weight equal to a line in g/gr/gramme is not repeated; « 0,25 kg » still shows « 250 g ».
+- S11 fixed: grams always one decimal (« 2,0 g »); `hyphens: manual` on the screen, the card texts and the projected message paragraphs; « dont acides gras saturés » wrap accepted (value stays right).
+- S12 fixed: `recompute()` → load + focus on the h1.
+- S13 fixed: card padding `--space-4` as `link--card`; pressed style scoped (see S5).
+- flow #5 (trivial, done): a counted food on a line with no quantity reads « non compté (quantité manquante) »; a line with no food still reads « non compté ».
+- decided for you: weights « ≈ 150 g » / « 250 g » use no-break spaces in fr.json so the right-aligned weight never splits while « non compté (quantité manquante) » may wrap (undo: plain spaces + `white-space: nowrap`).
+- Left as follow-up: the probe's `wrapped-label` Medium on multi-line card buttons (by design, see Build).
+
 ## Self-check
 ### Build — PASS
 - Plan written before the first code edit: yes
@@ -90,6 +126,27 @@
   - 390: 0 High; 3 Medium in the content states; error/missing 0; overflow none; 0 page errors.
   - 1280: 0 High; 3 Medium in the content states; error/missing 0; overflow none; 0 page errors.
   - Every Medium is `wrapped-label` on a `button--card` (an ingredient: line / food / weight on three lines by design; a long Ciqual food name at 320 px) — kept: a card is a block of text, the exemption the probe already makes for card links. Lows kept: `off-scale-spacing` 18px (the auto margins that right-align a value and a weight), `stretched-control` at 1280 (cards span the 720 px column, as the recipe list's cards), `style-drift` (a card whose food name wraps). Fixed after the first run: the "of which" value dropping to the left at 320 px, the weight not right-aligned.
+
+### Mend — PASS
+- Commands (final): `npm --prefix frontend test` → 26 files, 201 passed · `npm --prefix frontend run lint` → All files pass linting · `npm --prefix frontend run e2e -- --trace off` → 20 passed · `node tools/areas-check.mjs` → OK, 242 files, 0 imports between zones.
+- Reproductions now passing:
+  - S1: repository spec « GET /api/nutrition/foods?q= » flushes `items`; e2e journey searches « T65 » against the contract's Page and saves 9435; scratch mock `curl /api/nutrition/foods?q=oeufs` → `{"items":[{"code":"22000","name":"Oeuf cru"}],…}`.
+  - S2: e2e values computed from the real lines: 331 kcal per serving / 1 323 whole; T65 → 328 kcal and an asterisk on saturated fat; seigle T85 → 1 310; egg « Oeuf cru » ≈ 150 g.
+  - S3: spec « the food counted now is first…; results of a search still running cannot be pressed » (search('') on open and close, disabled + aria-busy while loading, press ignored); spec « pressing an ingredient… » sees `[[''], ['farine']]`.
+  - S4: same spec — pinned first and pressed, still there after a failed search; e2e: first food button = T55 pressed, then [T55, T65] after typing « T65 ».
+  - S5/S13: ui-wrapper spec (compact class, toggle pressed); probe 320: both toggles on one row (screenshot loaded-320), tinted, no main fill.
+  - S6: spec « saving: the tapped food is busy, the others refuse presses, "Saving…" is announced ».
+  - S7: probe 320 chosen-picker: the button box starts at the content edge, one line (no wrapped-label on it after `compact`).
+  - S8, S9: probe screenshots (card border visible; a 120-character name gives a 2-line title ending « … », accessible name 137 characters).
+  - S10: spec ingredient rows (« 250 g farine » without weight) and « an exact weight is written when the line does not say it in grams » (0,25 kg → 250 g); e2e asserts the farine card text.
+  - S11: spec `g(200)` = « 200,0 g »; probe 320: « Fibres 2,0 g », no split words.
+  - S12: spec « "Retry" after a failed computation puts the focus on the heading » (red with the old binding, green now); e2e asserts the h1 focused after « Réessayer ».
+  - flow #5: spec « sel » row = « non compté (quantité manquante) »; e2e asserts it.
+- UI probe (scratch mock serving the new simulation + `ng serve --port 4302`, both stopped), states loaded · whole · longest · picker · picker empty · save error · computation error · chosen picker · long-title picker:
+  - 320: 0 High everywhere; Medium 1 (content states), 2 (chosen picker), 3 (picker, save error); error 0/0/0; overflow none; 0 page errors.
+  - 390: 0 High; Medium 1–3; error 0; overflow none; 0 page errors.
+  - 1280: 0 High; Medium 1–3; error 0; overflow none; 0 page errors.
+  - Every remaining Medium is `wrapped-label` on a `button--card` (« 3 œufs / Oeuf cru / ≈ 150 g », long Ciqual names) — kept as in Build. Fixed during the mend: a 1 px overflow at 320 from « non compté (quantité manquante) » (now wraps), « Revenir au choix automatique » on two lines, a third title line showing in the dialog padding.
 
 ## Debug
 <!-- Only when /forge-debug ran. -->

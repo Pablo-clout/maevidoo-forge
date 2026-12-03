@@ -27,7 +27,9 @@ const ingredientButton = (root: HTMLElement, rank: number) => {
   return element;
 };
 const nutrient = (key: string) => text(`nutrition.nutrients.${key}`);
-const g = (value: number) => text('nutrition.units.g', { value: fr(value) });
+/** Grams as the screen writes them: always one decimal (S11). */
+const g = (value: number) =>
+  text('nutrition.units.g', { value: clean(new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value)) });
 
 describe('Nutrition screen', () => {
   // AC-2
@@ -84,13 +86,15 @@ describe('Nutrition screen', () => {
     expect(clean(root.querySelector('.source')?.textContent)).toBe(text('nutrition.source'));
     expect(text('nutrition.source')).toContain('Anses. 2025. Table de composition nutritionnelle des aliments Ciqual');
     expect(ingredients(root)).toEqual([
-      ['250 g farine', 'Farine de blé tendre ou froment T55', text('nutrition.weight.exact', { grams: '250' })],
-      ['3 œufs', `Œuf, cru · ${text('nutrition.chosen')}`, text('nutrition.weight.estimated', { grams: '150' })],
-      ['sel', 'Sel blanc alimentaire', text('nutrition.weight.uncounted')],
+      ['250 g farine', 'Farine de blé tendre ou froment T55', ''], // the line already says 250 g (S10)
+      ['3 œufs', `Œuf, cru · ${text('nutrition.chosen')}`, clean(text('nutrition.weight.estimated', { grams: '150' }))],
+      ['sel', 'Sel blanc alimentaire', text('nutrition.weight.noQuantity')], // a food, no quantity (flow #5)
       ['1 pincée poudre de perlimpinpin', text('nutrition.noFood'), text('nutrition.weight.uncounted')],
     ]);
-    expect(text('nutrition.weight.estimated', { grams: '150' })).toBe('≈ 150 g');
+    expect(text('nutrition.weight.estimated', { grams: '150' })).toBe('≈\u00a0150\u00a0g'); // never broken
     expect(text('nutrition.weight.uncounted')).toBe('non compté');
+    expect(text('nutrition.weight.noQuantity')).toContain('quantité manquante');
+    expect(g(200)).toBe('200,0 g');
   });
 
   // AC-3
@@ -112,7 +116,7 @@ describe('Nutrition screen', () => {
     expect(p.isOpen()).toBe(true);
     expect(p.title()).toBe(text('nutrition.picker.title', { name: 'farine' }));
     expect(p.text()).toContain(text('nutrition.picker.current', { food: 'Farine de blé tendre ou froment T55' }));
-    expect(facade.callsOf('search')).toEqual([['farine']]);
+    expect(facade.callsOf('search')).toEqual([[''], ['farine']]); // the foods of another ingredient dropped first (S3)
     const search = field(p.element, text('nutrition.picker.search'));
     expect(search.value()).toBe('farine');
     expect(search.kind()).toBe('search');
@@ -120,7 +124,7 @@ describe('Nutrition screen', () => {
     expect(aButton(p.element, text('nutrition.picker.automatic'))).toBe(false); // automatic match: nothing to undo
 
     search.type('farine de blé');
-    await vi.waitFor(() => expect(facade.callsOf('search')).toEqual([['farine'], ['farine de blé']]));
+    await vi.waitFor(() => expect(facade.callsOf('search')).toEqual([[''], ['farine'], ['farine de blé']]));
   });
 
   // AC-4
@@ -235,7 +239,7 @@ describe('Nutrition screen', () => {
     facade.statusChoice.set('loading');
     await stable();
     const food = button(p.element, 'Farine T80');
-    expect(food.isBusy()).toBe(true);
+    expect(food.isDisabled()).toBe(true);
     food.press();
     expect(facade.callsOf('save')).toEqual([]);
   });
@@ -295,6 +299,95 @@ describe('Nutrition screen', () => {
     expect(clean(root.querySelector('h1')?.textContent)).toBe(text('nutrition.error'));
     button(root, text('common.retry')).press();
     expect(facade.callsOf('select')).toEqual([[7], [7]]);
+  });
+
+  // S3, S4
+  it('the food counted now is first and pressed; results of a search still running cannot be pressed', async () => {
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, {
+      ...loaded,
+      statusFoods: 'success',
+      foods: [
+        { code: '9440', name: 'Farine T45' },
+        { code: '9410', name: 'Farine de blé tendre ou froment T55' },
+      ],
+    });
+    ingredientButton(root, 0).click();
+    await stable();
+    const p = panel(root);
+    const names = () => [...p.element.querySelectorAll('ul.foods ui-button')].map((b) => clean(b.textContent));
+    expect(names()).toEqual(['Farine de blé tendre ou froment T55', 'Farine T45']);
+    expect(button(p.element, 'Farine de blé tendre ou froment T55').isPressed()).toBe(true);
+    facade.foods.set([{ code: '9530', name: 'Farine de seigle' }]);
+    facade.statusFoods.set('loading');
+    await stable();
+    expect(names()).toEqual(['Farine de blé tendre ou froment T55', 'Farine de seigle']);
+    expect(p.element.querySelector('ul.foods')?.getAttribute('aria-busy')).toBe('true');
+    expect(button(p.element, 'Farine de seigle').isDisabled()).toBe(true);
+    button(p.element, 'Farine de seigle').press();
+    expect(facade.callsOf('save')).toEqual([]);
+    facade.statusFoods.set('error');
+    await stable();
+    expect(names()).toEqual(['Farine de blé tendre ou froment T55']); // still there after a failed search
+    p.close().press();
+    await stable();
+    expect(facade.callsOf('search').at(-1)).toEqual(['']); // closing drops the foods
+  });
+
+  // S6
+  it('saving: the tapped food is busy, the others refuse presses, "Saving…" is announced', async () => {
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, {
+      ...loaded,
+      statusFoods: 'success',
+      foods: [
+        { code: '9440', name: 'Farine T45' },
+        { code: '9530', name: 'Farine de seigle' },
+      ],
+    });
+    let finish!: (done: boolean) => void;
+    facade.save = (choice) => {
+      facade.calls.push({ intent: 'save', args: [choice] });
+      facade.statusChoice.set('loading');
+      return new Promise<boolean>((ok) => (finish = ok));
+    };
+    ingredientButton(root, 0).click();
+    await stable();
+    const p = panel(root);
+    const status = () => clean(p.element.querySelector('.picker__saving')?.textContent);
+    expect(status()).toBe('');
+    button(p.element, 'Farine T45').press();
+    await stable();
+    expect(button(p.element, 'Farine T45').isBusy()).toBe(true);
+    expect(button(p.element, 'Farine de seigle').isDisabled()).toBe(true);
+    expect(p.element.querySelector('.picker__saving')?.getAttribute('role')).toBe('status');
+    expect(status()).toBe(text('nutrition.picker.saving'));
+    facade.statusChoice.set('success');
+    finish(true);
+    await vi.waitFor(() => expect(p.isOpen()).toBe(false));
+  });
+
+  // S12
+  it('"Retry" after a failed computation puts the focus on the heading, never on the page', async () => {
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, {
+      ...loaded,
+      statusComposition: 'error',
+      errorComposition: appError(500),
+    });
+    const retry = button(root, text('common.retry'));
+    retry.element.focus();
+    retry.press();
+    facade.statusComposition.set('loading');
+    await stable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('h1')));
+  });
+
+  // S10
+  it('an exact weight is written when the line does not say it in grams', async () => {
+    const { root } = await open('/nutrition/7', NutritionContainer, {
+      ...loaded,
+      recipe: recipe({ ingredients: [{ quantity: 0.25, unit: 'kg', name: 'farine' }] }),
+      composition: composition({ ingredients: [composition().ingredients[0]] }),
+    });
+    expect(ingredients(root)).toEqual([['0,25 kg farine', 'Farine de blé tendre ou froment T55', clean(text('nutrition.weight.exact', { grams: '250' }))]]);
   });
 
   it('leaving the screen forgets the recipe', async () => {

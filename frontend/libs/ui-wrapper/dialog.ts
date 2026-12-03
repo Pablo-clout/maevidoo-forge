@@ -18,7 +18,7 @@ let next = 0;
   imports: [UiButton],
   template: `
     <dialog #dialog class="dialog" [attr.aria-labelledby]="id + '-title'" (cancel)="escape($event)">
-      <h2 class="title" [id]="id + '-title'">{{ title() }}</h2>
+      <h2 class="title" [id]="id + '-title'"><span class="title__text">{{ title() }}</span></h2>
       <div class="body"><ng-content /></div>
       <div class="actions">
         <ui-button #closing size="large" [fullWidth]="true" (press)="dismiss.emit()">{{ labelClose() }}</ui-button>

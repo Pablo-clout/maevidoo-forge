@@ -3,6 +3,8 @@
   display: flex;
   flex-direction: column;
   flex: 1 0 auto;
+  /* short French words are never split (the wrappers' buttons hyphenate their labels) */
+  hyphens: manual;
 }
 
 .top,
@@ -52,11 +54,16 @@
 }
 
 /* the two views of the values: side by side, each half of the row */
-/* side by side while both labels fit on one line (from about 360 px), one under the other below */
+/* the two views side by side, each as wide as its label needs (one row from 320 px; they stack only
+   when the system text is enlarged) */
 .toggle {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.toggle ui-button {
+  flex: 1 1 auto;
 }
 
 .caption {
@@ -122,6 +129,13 @@
   display: block;
 }
 
+/* the wrappers' buttons hyphenate their labels: not these names */
+.ingredient__line,
+.ingredient__count,
+.food__name {
+  hyphens: manual;
+}
+
 .ingredient__line {
   font-weight: var(--graisse-forte);
 }
@@ -141,8 +155,9 @@
 }
 
 .ingredient__weight {
+  /* "≈ 150 g" never breaks (no-break spaces in fr.json); "non compté (quantité manquante)" may */
   margin-left: auto;
-  white-space: nowrap;
+  text-align: end;
 }
 
 .picker,
@@ -154,6 +169,11 @@
 
 .picker__current {
   gap: var(--space-2);
+}
+
+/* projected into ui-message, which hyphenates its text */
+ui-message p {
+  hyphens: manual;
 }
 
 .picker__empty {
