@@ -1,10 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { AppError, FieldErrorOf, appError } from '@app/shared-state/core';
-import { Recipe, RecipeSummary, RecipeInput } from '../model/recipes.model';
-import { RecipeDto, RecipeResumeDto, RecipeInputDto } from './recipes.dto';
+import { Recipe, RecipePage, RecipeSummary, RecipeInput } from '../model/recipes.model';
+import { RecipeDto, RecipePageDto, RecipeResumeDto, RecipeInputDto } from './recipes.dto';
 
 export function toResume(dto: RecipeResumeDto): RecipeSummary {
   return { id: dto.id, title: dto.title, servings: dto.servings, editedAt: dto.editedAt };
+}
+
+export function toPage(dto: RecipePageDto): RecipePage {
+  return { items: dto.items.map(toResume), page: dto.page, hasMore: dto.page + 1 < dto.totalPages };
 }
 
 export function toRecipe(dto: RecipeDto): Recipe {

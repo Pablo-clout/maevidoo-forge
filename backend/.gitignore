@@ -1,2 +1,3 @@
-data/
+# H2 dev database (backend/data), not the Java "data" packages
+/data/
 target/

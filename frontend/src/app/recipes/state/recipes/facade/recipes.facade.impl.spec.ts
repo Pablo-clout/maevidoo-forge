@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { AppError, appError } from '@app/shared-state/core';
 import { RecipesRepository } from '../data/recipes.repository';
-import { Recipe, RecipeInput } from '../model/recipes.model';
+import { Recipe, RecipeInput, RecipePage } from '../model/recipes.model';
 import { RecipesStore } from '../store/recipes.store';
-import { RecipesFacade } from './recipes.facade';
+import { ListPage, RecipesFacade } from './recipes.facade';
 import { RecipesFacadeImpl } from './recipes.facade.impl';
 
 const recipe: Recipe = {
@@ -11,6 +11,13 @@ const recipe: Recipe = {
   ingredients: [{ quantity: 200, unit: 'g', name: 'farine' }], steps: [{ text: 'Mélanger.' }],
 };
 const input: RecipeInput = { title: 'Crêpes', servings: 4, ingredients: recipe.ingredients, steps: recipe.steps };
+
+/** A page of the list holding recipes with these ids. */
+const page = (number: number, hasMore: boolean, ...ids: number[]): RecipePage => ({
+  items: ids.map((id) => ({ id, title: `R${id}`, servings: 4, editedAt: '' })),
+  page: number,
+  hasMore,
+});
 
 /** A promise the test settles by hand. */
 function deferred<T>() {
@@ -32,29 +39,74 @@ describe('RecipesFacadeImpl', () => {
     facade = TestBed.inject(RecipesFacade);
   });
 
-  it('load: loading, then the list in the API order', async () => {
-    const d = deferred<unknown[]>();
+  it('load: loading, then the first page in the API order', async () => {
+    const d = deferred<RecipePage>();
     repository.list.mockReturnValue(d.promise);
     facade.load();
+    expect(repository.list.mock.calls[0][0]).toBe(0);
     expect(facade.statusList()).toBe('loading');
-    d.resolve([{ id: 2, title: 'B', servings: 1, editedAt: '' }, { id: 1, title: 'A', servings: 4, editedAt: '' }]);
+    d.resolve(page(0, false, 2, 1));
     await d.promise;
     expect(facade.statusList()).toBe('success');
     expect(facade.list().map((r) => r.id)).toEqual([2, 1]);
+    expect(facade.hasMore()).toBe(false);
   });
 
   it('load: an error, and the latest request wins', async () => {
-    const first = deferred<unknown[]>();
-    const second = deferred<unknown[]>();
+    const first = deferred<RecipePage>();
+    const second = deferred<RecipePage>();
     repository.list.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     facade.load();
     facade.load();
-    expect((repository.list.mock.calls[0][0] as AbortSignal).aborted).toBe(true);
+    expect((repository.list.mock.calls[0][1] as AbortSignal).aborted).toBe(true);
     second.reject(appError(0));
-    first.resolve([{ id: 1, title: 'A', servings: 4, editedAt: '' }]);
+    first.resolve(page(0, false, 1));
     await Promise.allSettled([first.promise, second.promise]);
     expect(facade.statusList()).toBe('error');
     expect(facade.list()).toEqual([]);
+  });
+
+  it('load next: asks for the following page and adds it at the end, until none is left', async () => {
+    repository.list.mockResolvedValueOnce(page(0, true, 1, 2));
+    facade.load();
+    await vi.waitFor(() => expect(facade.hasMore()).toBe(true));
+
+    const d = deferred<RecipePage>();
+    repository.list.mockReturnValueOnce(d.promise);
+    facade.load(ListPage.Next);
+    facade.load(ListPage.Next); // ignored: the page is already on its way
+    expect(repository.list).toHaveBeenCalledTimes(2);
+    expect(repository.list.mock.calls[1][0]).toBe(1);
+    expect(facade.statusMore()).toBe('loading');
+    expect(facade.statusList()).toBe('success');
+    d.resolve(page(1, false, 3));
+    await d.promise;
+    expect(facade.list().map((r) => r.id)).toEqual([1, 2, 3]);
+    expect(facade.statusMore()).toBe('success');
+    expect(facade.hasMore()).toBe(false);
+
+    facade.load(ListPage.Next); // none left
+    expect(repository.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('load next: a failure keeps the recipes shown; loading the first page again drops it', async () => {
+    repository.list.mockResolvedValueOnce(page(0, true, 1));
+    facade.load();
+    await vi.waitFor(() => expect(facade.hasMore()).toBe(true));
+    repository.list.mockRejectedValueOnce(appError(0));
+    facade.load(ListPage.Next);
+    await vi.waitFor(() => expect(facade.statusMore()).toBe('error'));
+    expect(facade.list().map((r) => r.id)).toEqual([1]);
+    expect(facade.statusList()).toBe('success');
+
+    const late = deferred<RecipePage>();
+    repository.list.mockReturnValueOnce(late.promise).mockResolvedValueOnce(page(0, false, 5));
+    facade.load(ListPage.Next);
+    facade.load();
+    expect((repository.list.mock.calls[2][1] as AbortSignal).aborted).toBe(true);
+    late.resolve(page(1, false, 9));
+    await vi.waitFor(() => expect(facade.list().map((r) => r.id)).toEqual([5]));
+    expect(facade.statusMore()).toBe('idle');
   });
 
   it('select: the recipe, a 404, and a non-numeric id without a request', async () => {
@@ -97,7 +149,7 @@ describe('RecipesFacadeImpl', () => {
   });
 
   it('remove: 204 and 404 both mean gone; 500 is a failure; one request while one runs', async () => {
-    repository.list.mockResolvedValue([{ id: 7, title: 'A', servings: 4, editedAt: '' }]);
+    repository.list.mockResolvedValue(page(0, false, 7));
     facade.load();
     await vi.waitFor(() => expect(facade.list()).toHaveLength(1));
 

@@ -23,6 +23,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.exc.InputCoercionException;
 import tools.jackson.core.exc.StreamReadException;
@@ -69,6 +70,13 @@ class ErrorHandler {
                     List.of(FieldError.of(field, FieldCode.FORMAT, FORMAT_MESSAGE_KEY)));
         }
         return response(HttpStatus.BAD_REQUEST, CommonErrorCode.UNREADABLE_REQUEST, null);
+    }
+
+    /** A query parameter that is not of its type ({@code ?page=abc}): a {@code format} error on this parameter. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ErrorBody> parameterFormat(MethodArgumentTypeMismatchException ex) {
+        return response(HttpStatus.BAD_REQUEST, CommonErrorCode.INVALID_INPUT,
+                List.of(FieldError.of(ex.getName(), FieldCode.FORMAT, FORMAT_MESSAGE_KEY)));
     }
 
     @ExceptionHandler(Exception.class)

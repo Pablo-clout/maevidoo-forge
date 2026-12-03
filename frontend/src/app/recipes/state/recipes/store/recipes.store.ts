@@ -1,11 +1,21 @@
 import { computed } from '@angular/core';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 import { AppError, Resource, failed, isLoading, resource, succeeded } from '@app/shared-state/core';
-import { Recipe, RecipeSummary } from '../model/recipes.model';
+import { Recipe, RecipePage, RecipeSummary } from '../model/recipes.model';
 
-/** One status per resource: the list, the recipe opened, the last save, the last removal. */
+/** The pages of the list loaded so far, and the number of the next one (null when none is left). */
+export interface RecipeListing {
+  readonly items: readonly RecipeSummary[];
+  readonly nextPage: number | null;
+}
+
+/**
+ * One status per resource: the list (its first page), the next page asked for, the recipe opened,
+ * the last save, the last removal.
+ */
 export interface RecipesState {
-  list: Resource<readonly RecipeSummary[]>;
+  list: Resource<RecipeListing>;
+  more: Resource<null>;
   recipe: Resource<Recipe | null>;
   save: Resource<Recipe | null>;
   delete: Resource<null>;
@@ -14,16 +24,29 @@ export interface RecipesState {
 type Key = keyof RecipesState;
 
 const initial: RecipesState = {
-  list: resource<readonly RecipeSummary[]>([]),
+  list: resource<RecipeListing>({ items: [], nextPage: null }),
+  more: resource<null>(null),
   recipe: resource<Recipe | null>(null),
   save: resource<Recipe | null>(null),
   delete: resource<null>(null),
 };
 
+function listing(shown: readonly RecipeSummary[], page: RecipePage): RecipeListing {
+  const ids = new Set(shown.map((r) => r.id));
+  return {
+    items: [...shown, ...page.items.filter((r) => !ids.has(r.id))],
+    nextPage: page.hasMore ? page.page + 1 : null,
+  };
+}
+
 /** Reactive state of the recipes domain — the only file that knows the state library. */
 export const RecipesStore = signalStore(
   withState(initial),
   withComputed((store) => ({
+    /** The recipes of the pages loaded, in the API's order. */
+    listItems: computed(() => store.list().value.items),
+    /** Whether a page of the list is left to load. */
+    hasMore: computed(() => store.list().value.nextPage !== null),
     /** The recipe opened, once loaded. */
     openRecipe: computed(() => store.recipe().value),
   })),
@@ -40,13 +63,23 @@ export const RecipesStore = signalStore(
     fail<K extends Key>(key: K, error: AppError): void {
       patchState(store, (state) => ({ [key]: failed(state[key] as Resource<unknown>, error) }) as Partial<RecipesState>);
     },
+    /** The first page replaces the list (and forgets a next page that failed). */
+    firstPage(page: RecipePage): void {
+      patchState(store, { list: succeeded(listing([], page)), more: initial.more });
+    },
+    /** A next page is added at the end; a recipe already shown (the list moved meanwhile) is not repeated. */
+    nextPage(page: RecipePage): void {
+      patchState(store, (state) => ({ list: succeeded(listing(state.list.value.items, page)), more: succeeded(null) }));
+    },
     /** Forgets the recipe opened and the outcome of the last save and removal. */
     forgetRecipe(): void {
       patchState(store, { recipe: initial.recipe, save: initial.save, delete: initial.delete });
     },
     /** Removes a recipe from the list without reloading it. */
     removeFromList(id: number): void {
-      patchState(store, (state) => ({ list: { ...state.list, value: state.list.value.filter((r) => r.id !== id) } }));
+      patchState(store, (state) => ({
+        list: { ...state.list, value: { ...state.list.value, items: state.list.value.items.filter((r) => r.id !== id) } },
+      }));
     },
     reset(): void {
       patchState(store, initial);

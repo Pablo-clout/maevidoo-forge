@@ -9,6 +9,18 @@ export interface RecipeSummary {
   readonly editedAt: string;
 }
 
+/** One page of the recipe list, as the API sends it. */
+export interface RecipePage {
+  readonly items: readonly RecipeSummary[];
+  /** Number of this page, from 0. */
+  readonly page: number;
+  /** Whether a page follows this one. */
+  readonly hasMore: boolean;
+}
+
+/** Recipes asked for per page of the list (the API accepts 1 to 100). */
+export const LIST_PAGE_SIZE = 20;
+
 /** An ingredient: `name` is required; `quantity` and `unit` may be absent (null). */
 export interface Ingredient {
   readonly quantity: number | null;

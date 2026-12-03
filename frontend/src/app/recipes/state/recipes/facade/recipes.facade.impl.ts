@@ -3,7 +3,9 @@ import { AppError, HttpStatus, LastWins, appError } from '@app/shared-state/core
 import { RecipesRepository } from '../data/recipes.repository';
 import { ApiErrorCode, Recipe, RecipeInput } from '../model/recipes.model';
 import { RecipesStore } from '../store/recipes.store';
-import { TargetEdit, RecipesFacade } from './recipes.facade';
+import { ListPage, TargetEdit, RecipesFacade } from './recipes.facade';
+
+const FIRST_PAGE = 0;
 
 /** Coordination of the recipes domain: calls the repository, hands the outcome to the store. */
 @Injectable()
@@ -11,6 +13,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
   private readonly store = inject(RecipesStore);
   private readonly repository = inject(RecipesRepository);
   private readonly requestList = new LastWins();
+  private readonly requestMore = new LastWins();
   private readonly requestRecipe = new LastWins();
   /**
    * Bumped by `select` and `reset` (a screen opening): a save or removal started before it is
@@ -20,8 +23,10 @@ export class RecipesFacadeImpl extends RecipesFacade {
   private saveInProgress: number | null = null;
   private deleteInProgress: number | null = null;
 
-  readonly list = computed(() => this.store.list().value);
+  readonly list = this.store.listItems;
   readonly statusList = computed(() => this.store.list().status);
+  readonly hasMore = this.store.hasMore;
+  readonly statusMore = computed(() => this.store.more().status);
   readonly recipe = this.store.openRecipe;
   readonly statusRecipe = computed(() => this.store.recipe().status);
   readonly errorRecipe = computed(() => this.store.recipe().error);
@@ -30,12 +35,29 @@ export class RecipesFacadeImpl extends RecipesFacade {
   readonly statusDelete = computed(() => this.store.delete().status);
   readonly errorDelete = computed(() => this.store.delete().error);
 
-  load(): void {
+  load(page: ListPage = ListPage.First): void {
+    if (page === ListPage.Next) {
+      this.loadNext();
+      return;
+    }
+    this.requestMore.cancel();
     const signal = this.requestList.next();
     this.store.start('list');
-    this.repository.list(signal).then(
-      (recipes) => !signal.aborted && this.store.succeed('list', recipes),
+    this.repository.list(FIRST_PAGE, signal).then(
+      (first) => !signal.aborted && this.store.firstPage(first),
       (error: AppError) => !signal.aborted && this.store.fail('list', error),
+    );
+  }
+
+  private loadNext(): void {
+    const next = this.store.list().value.nextPage;
+    const busy = this.store.list().status === 'loading' || this.store.more().status === 'loading';
+    if (next === null || busy) return;
+    const signal = this.requestMore.next();
+    this.store.start('more');
+    this.repository.list(next, signal).then(
+      (page) => !signal.aborted && this.store.nextPage(page),
+      (error: AppError) => !signal.aborted && this.store.fail('more', error),
     );
   }
 
@@ -101,6 +123,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
   reset(): void {
     this.generation++;
     this.requestList.cancel();
+    this.requestMore.cancel();
     this.requestRecipe.cancel();
     this.store.reset();
   }

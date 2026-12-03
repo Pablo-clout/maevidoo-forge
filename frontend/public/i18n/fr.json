@@ -25,7 +25,10 @@
     "error": "Impossible de charger vos recettes. Vérifiez la connexion.",
     "empty": "Aucune recette pour l'instant.",
     "addFirst": "Ajouter ma première recette",
-    "deleted": "Recette supprimée"
+    "deleted": "Recette supprimée",
+    "more": "Voir plus de recettes",
+    "moreLoading": "Chargement…",
+    "moreError": "Impossible de charger la suite de vos recettes. Réessayez."
   },
   "detail": {
     "loading": "Chargement de la recette…",

@@ -3,6 +3,7 @@ package app.maevidoo.recipes.service;
 import static app.maevidoo.recipes.service.RecipeApiTest.body;
 import static app.maevidoo.recipes.service.RecipeApiTest.json;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
@@ -52,7 +53,7 @@ class RecipeUnexpectedErrorTest {
 
     @Test
     void unexpectedErrorGives500Generic() throws Exception {
-        when(recipes.findSummaries()).thenThrow(new IllegalStateException("secret: connection lost to jdbc:h2"));
+        when(recipes.findSummaries(any())).thenThrow(new IllegalStateException("secret: connection lost to jdbc:h2"));
         MvcResult result = mvc.perform(get("/api/recipes"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))

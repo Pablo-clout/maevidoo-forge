@@ -70,3 +70,28 @@ test('leaving a form with unsaved changes asks first', async ({ page }) => {
   await expect(page).toHaveURL(/\/recipes\/new$/);
   await expect(page.getByLabel(fr.form.title)).toHaveValue('Tarte');
 });
+
+test('a long list comes in pages: "See more recipes" adds the next one', async ({ page }) => {
+  const at = new Date().toISOString();
+  const start = Array.from({ length: 25 }, (_, i) => ({
+    id: i + 1,
+    title: `Recette ${String(i + 1).padStart(2, '0')}`,
+    servings: 2,
+    ingredients: [{ quantity: null, unit: null, name: 'sel' }],
+    steps: [{ text: 'Cuire.' }],
+    version: 0,
+    createdAt: at,
+    editedAt: at,
+  }));
+  await simulateApi(page, start);
+
+  await page.goto('/recipes');
+  const cards = page.getByRole('listitem');
+  await expect(cards).toHaveCount(20);
+  await expect(cards.last()).toContainText('Recette 20');
+
+  await page.getByRole('button', { name: fr.list.more }).click();
+  await expect(cards).toHaveCount(25);
+  await expect(cards.last()).toContainText('Recette 25');
+  await expect(page.getByRole('button', { name: fr.list.more })).toHaveCount(0);
+});

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { LIST_PAGE_SIZE } from '../model/recipes.model';
 import { RecipesRepository } from './recipes.repository';
 
 describe('RecipesRepository', () => {
@@ -30,11 +31,24 @@ describe('RecipesRepository', () => {
     await expect(read).rejects.toEqual({ status: 404, code: 'recipe_not_found', fields: [] });
 
     const controller = new AbortController();
-    const list = repository.list(controller.signal);
-    const req = http.expectOne('/api/recipes');
+    const list = repository.list(0, controller.signal);
+    const req = http.expectOne('/api/recipes?page=0&size=20');
     controller.abort();
     expect(req.cancelled).toBe(true);
     await expect(list).rejects.toMatchObject({ status: 0 });
+  });
+
+  it('GET asks for one page and tells whether another follows', async () => {
+    const list = repository.list(1);
+    const req = http.expectOne((r) => r.url === '/api/recipes');
+    expect(req.request.params.get('page')).toBe('1');
+    expect(req.request.params.get('size')).toBe(String(LIST_PAGE_SIZE));
+    req.flush({ items: [{ id: 4, title: 'Daube', servings: 6, editedAt: 'x' }], page: 1, size: 20, totalItems: 41, totalPages: 3 });
+    expect(await list).toEqual({ items: [{ id: 4, title: 'Daube', servings: 6, editedAt: 'x' }], page: 1, hasMore: true });
+
+    const last = repository.list(2);
+    http.expectOne('/api/recipes?page=2&size=20').flush({ items: [], page: 2, size: 20, totalItems: 41, totalPages: 3 });
+    expect((await last).hasMore).toBe(false);
   });
 
   it('DELETE resolves on 204', async () => {
