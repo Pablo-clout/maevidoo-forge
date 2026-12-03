@@ -23,6 +23,12 @@
   gap: var(--space-3);
 }
 
+/* Two short actions on one row at every width: they shrink rather than stack */
+:host(.one-row) .buttons {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
 /* Too tall to stick (large text, keyboard open): it sits at the end of the page. */
 :host(.in-flow) {
   position: static;

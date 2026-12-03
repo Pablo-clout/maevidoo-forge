@@ -1,6 +1,18 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DOCUMENT, computed, inject, input, output, viewChild } from '@angular/core';
-import { UiBarActions, UiButton, UiDialog, UiLink, UiMessage, UiStepper } from '@app/ui-wrapper';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DOCUMENT,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { UiBarActions, UiButton, UiDialog, UiLink, UiStepper } from '@app/ui-wrapper';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { formatIngredient } from '../../core/format/ingredient';
 import { CookingRecipe, INGREDIENTS_SCREEN, SERVINGS_LIMITS, scaleIngredients } from '../state/cooking';
@@ -24,8 +36,8 @@ export const NavigationKey = {
 @Component({
   selector: 'app-cook-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, UiBarActions, UiButton, UiDialog, UiLink, UiMessage, UiStepper, TranslocoPipe],
-  host: { '(document:keydown)': 'onKey($event)' },
+  imports: [NgTemplateOutlet, UiBarActions, UiButton, UiDialog, UiLink, UiStepper, TranslocoPipe],
+  host: { class: 'cook-frame', '(document:keydown)': 'onKey($event)' },
   template: `
     <header class="top">
       <ui-link [to]="['/recipes', recipe().id]" variant="back">{{ 'cook.quit' | transloco }}</ui-link>
@@ -33,38 +45,47 @@ export const NavigationKey = {
         <ui-button #ingredientsButton (press)="openPanel.emit()">{{ 'cook.ingredients' | transloco }}</ui-button>
       }
     </header>
-    <div class="content swipe" (pointerdown)="swipeStart($event)" (pointerup)="swipeEnd($event)" (pointercancel)="swipeCancel()">
-      <h1 class="title" tabindex="-1">{{ recipe().title }}</h1>
-      @if (screenMaySleep()) {
-        <ui-message variant="info" announcement="status"
-          ><p>{{ 'cook.screenMaySleep' | transloco }}</p></ui-message
-        >
-      }
-      <!-- says where the person is after each change of screen -->
-      <p class="visuellement-cache" role="status">
-        {{ position() | transloco: { number: screen(), total: total() } }}
-      </p>
-      @if (onIngredients()) {
-        <section class="screen" aria-labelledby="cook-ingredients">
-          <h2 id="cook-ingredients" class="label">{{ 'cook.ingredients' | transloco }}</h2>
-          <ng-container *ngTemplateOutlet="ingredientsBlock" />
-        </section>
-      } @else {
-        <section class="screen" aria-labelledby="cook-step">
-          <h2 id="cook-step" class="label">
-            {{ 'cook.step' | transloco: { number: screen(), total: total() } }}
-          </h2>
-          <p class="step-text">{{ stepText() }}</p>
-        </section>
-      }
+    <!-- only the step scrolls: "Quit", "Ingredients" and the bottom buttons always stay in view -->
+    <div
+      #scroller
+      class="scroller swipe"
+      tabindex="0"
+      aria-labelledby="cook-title"
+      (pointerdown)="swipeStart($event)"
+      (pointerup)="swipeEnd($event)"
+      (pointercancel)="swipeCancel()"
+    >
+      <div class="content">
+        <h1 id="cook-title" class="title" tabindex="-1">{{ recipe().title }}</h1>
+        <!-- says where the person is after each change of screen -->
+        <p class="visuellement-cache" role="status">
+          {{ position() | transloco: { number: screen(), total: total() } }}
+        </p>
+        @if (onIngredients()) {
+          <section class="screen" aria-labelledby="cook-ingredients">
+            <h2 id="cook-ingredients" class="label">{{ 'cook.ingredients' | transloco }}</h2>
+            <ng-container *ngTemplateOutlet="ingredientsBlock" />
+          </section>
+        } @else {
+          <section class="screen" aria-labelledby="cook-step">
+            <h2 id="cook-step" class="label">
+              {{ 'cook.step' | transloco: { number: screen(), total: total() } }}
+            </h2>
+            <p class="step-text">{{ stepText() }}</p>
+          </section>
+        }
+        @if (screenMaySleep()) {
+          <p class="sleep-note" role="status">{{ 'cook.screenMaySleep' | transloco }}</p>
+        }
+      </div>
     </div>
-    <ui-bar-actions>
+    <ui-bar-actions [oneRow]="true">
       @if (!onIngredients()) {
-        <ui-button #previousButton size="large" [fullWidth]="true" (press)="previous.emit()">{{
+        <ui-button #previousButton class="nav-button" size="large" [fullWidth]="true" (press)="previous.emit()">{{
           'cook.previous' | transloco
         }}</ui-button>
       }
-      <ui-button #nextButton size="large" variant="main" [fullWidth]="true" (press)="onLast() ? finish.emit() : next.emit()">{{
+      <ui-button #nextButton class="nav-button" size="large" variant="main" [fullWidth]="true" (press)="onLast() ? finish.emit() : next.emit()">{{
         (onLast() ? 'cook.finish' : 'cook.next') | transloco
       }}</ui-button>
     </ui-bar-actions>
@@ -140,7 +161,17 @@ export class CookView {
 
   private readonly nextButton = viewChild.required<UiButton>('nextButton');
   private readonly ingredientsButton = viewChild<UiButton>('ingredientsButton');
+  private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
   private swipe: { x: number; y: number; id: number } | null = null;
+
+  constructor() {
+    // effect: a new screen starts at its top (the step scrolls inside its own region, which the
+    // router's scroll restoration does not reach).
+    effect(() => {
+      this.screen();
+      untracked(() => (this.scroller().nativeElement.scrollTop = 0));
+    });
+  }
 
   protected readonly total = computed(() => this.recipe().steps.length);
   /** Where the person is: "Ingredients" or "Step 2 of 5" (a Transloco key). */

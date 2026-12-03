@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { button, chipsField, field, loadingVisible, dialog, link, messages, panel, selectField, stepper } from './testing';
+import { UiBarActions } from './action-bar';
 import { UiButton } from './button';
 import { UiFieldText } from './text-field';
 import { UiFieldSelect } from './select-field';
@@ -289,4 +290,19 @@ describe('ui-wrapper', () => {
     s.decrease().press();
     expect(host.servings()).toBe(1);
   });
+
+  it('action bar: one row on request', async () => {
+    TestBed.configureTestingModule({ imports: [OneRowHost] });
+    const fixture = TestBed.createComponent(OneRowHost);
+    await fixture.whenStable();
+    const bars = (fixture.nativeElement as HTMLElement).querySelectorAll('ui-bar-actions');
+    expect(bars[0].classList).toContain('one-row');
+    expect(bars[1].classList).not.toContain('one-row');
+  });
 });
+
+@Component({
+  imports: [UiBarActions, UiButton],
+  template: `<ui-bar-actions [oneRow]="true"><ui-button>A</ui-button></ui-bar-actions><ui-bar-actions><ui-button>B</ui-button></ui-bar-actions>`,
+})
+class OneRowHost {}

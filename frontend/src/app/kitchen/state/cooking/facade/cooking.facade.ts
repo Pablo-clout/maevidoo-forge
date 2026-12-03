@@ -17,7 +17,8 @@ export abstract class CookingFacade {
 
   /**
    * Opens the kitchen mode of a recipe: reads it (a new call replaces the one in flight; an id that
-   * is not a whole number is reported as not found, 404) and keeps the screen on until `reset`.
+   * is not a whole number is reported as not found, 404) and, once it is loaded, keeps the screen on
+   * until `reset` or the next `select`.
    */
   abstract select(id: number): void;
   /** Leaves the kitchen mode: forgets the recipe, abandons a read in flight, lets the screen sleep. */

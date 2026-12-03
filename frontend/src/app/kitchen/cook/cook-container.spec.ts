@@ -11,6 +11,7 @@ const h1 = (root: HTMLElement) => root.querySelector('h1')?.textContent?.trim();
 const h2 = (root: HTMLElement) => root.querySelector('section h2')?.textContent?.trim();
 const stepText = (root: HTMLElement) => root.querySelector('.step-text')?.textContent;
 const lines = (root: Element) => [...root.querySelectorAll('ul.ingredients li')].map((li) => li.textContent?.trim());
+const sleepNote = (root: HTMLElement) => root.querySelector('.sleep-note')?.textContent?.trim();
 const live = (root: HTMLElement) => root.querySelector('p[role="status"]')?.textContent?.trim();
 
 /** Presses a key on the page, as a keyboard would. */
@@ -256,6 +257,7 @@ describe('Kitchen mode', () => {
     });
     expect(h1(root)).toBe(text('cook.error'));
     expect(link(root, text('cook.quit')).href()).toBe('/recipes/7');
+    expect(link(root, text('cook.backToList')).href()).toBe('/recipes');
     button(root, text('common.retry')).press();
     expect(facade.callsOf('select')).toEqual([[7], [7]]);
   });
@@ -266,11 +268,12 @@ describe('Kitchen mode', () => {
       ...loaded,
       screenWake: 'unavailable',
     });
-    expect(textsMessages(root)).toEqual([text('cook.screenMaySleep')]);
+    expect(sleepNote(root)).toBe(text('cook.screenMaySleep'));
+    expect(textsMessages(root)).toEqual([]); // a muted line, not a feedback box
     button(root, text('cook.next')).press();
     await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
     const held = await reopen('/cook/7', { ...loaded, screenWake: 'held' });
-    expect(textsMessages(held)).toEqual([]);
+    expect(sleepNote(held)).toBeUndefined();
   });
 
   // AC-5
@@ -279,6 +282,18 @@ describe('Kitchen mode', () => {
     expect(facade.callsOf('reset')).toEqual([]);
     await router.navigateByUrl('/recipes/7');
     expect(facade.callsOf('reset')).toEqual([[]]);
+  });
+
+  // AC-9
+  it('the document title stays the recipe’s after a change of step or servings', async () => {
+    const { root, router, stable } = await open('/cook/7', CookContainer, loaded);
+    button(root, text('cook.next')).press();
+    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
+    await stable();
+    expect(TestBed.inject(Title).getTitle()).toBe('Crêpes');
+    await router.navigateByUrl('/cook/7?step=1&servings=6');
+    await stable();
+    expect(TestBed.inject(Title).getTitle()).toBe('Crêpes');
   });
 
   it('the focus goes to the heading on arrival', async () => {

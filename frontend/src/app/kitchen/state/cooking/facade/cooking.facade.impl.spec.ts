@@ -48,13 +48,14 @@ describe('CookingFacadeImpl', () => {
     facade.select(7);
     expect(repository.read.mock.calls[0][0]).toBe(7);
     expect(facade.statusRecipe()).toBe('loading');
-    expect(screen.hold).toHaveBeenCalledTimes(1);
-    screen.hold.mock.calls[0][0](ScreenWake.Unavailable);
-    expect(facade.screenWake()).toBe('unavailable');
+    expect(screen.hold).not.toHaveBeenCalled(); // not over the loading screen
     d.resolve(recipe(7));
     await d.promise;
     expect(facade.statusRecipe()).toBe('success');
     expect(facade.recipe()?.title).toBe('R7');
+    expect(screen.hold).toHaveBeenCalledTimes(1);
+    screen.hold.mock.calls[0][0](ScreenWake.Unavailable);
+    expect(facade.screenWake()).toBe('unavailable');
   });
 
   it('select: a failure keeps its error; an id that is not a whole number is not found, without a request', async () => {
@@ -65,6 +66,8 @@ describe('CookingFacadeImpl', () => {
     facade.select(Number.NaN);
     expect(repository.read).toHaveBeenCalledTimes(1);
     expect(facade.errorRecipe()).toEqual(appError(404, 'recipe_not_found'));
+    expect(screen.hold).not.toHaveBeenCalled(); // never over an error or missing screen
+    expect(screen.release).toHaveBeenCalledTimes(2); // each select lets go of a lock held before
   });
 
   it('select twice: the latest wins, the first answer is dropped', async () => {
@@ -84,6 +87,7 @@ describe('CookingFacadeImpl', () => {
     const d = deferred<CookingRecipe>();
     repository.read.mockReturnValue(d.promise);
     facade.select(7);
+    screen.release.mockClear();
     facade.reset();
     expect(screen.release).toHaveBeenCalledTimes(1);
     d.resolve(recipe(7));

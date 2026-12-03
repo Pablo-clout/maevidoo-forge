@@ -108,3 +108,13 @@
   gap: var(--space-2);
   list-style: none;
 }
+
+/* The card's one main action ("Cook") takes the larger share of the bottom bar. */
+ui-bar-actions .main-action {
+  flex: 2 1 12rem;
+}
+
+.delete {
+  padding-top: var(--space-6);
+  border-top: var(--border) solid var(--colour-separator);
+}

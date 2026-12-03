@@ -1,0 +1,3485 @@
+# Review package dbb8ece..7522120
+
+## Commits
+7522120 kitchen/T01: kitchen mode — follow a recipe step by step, large, screen kept on
+
+## Files changed
+ areas.json                                         |   2 +-
+ .../kitchen/T01/evidence/ingredients-1280x800.png  | Bin 0 -> 87235 bytes
+ .../kitchen/T01/evidence/ingredients-360x740.png   | Bin 0 -> 66945 bytes
+ .../kitchen/T01/evidence/panel-1280x800.png        | Bin 0 -> 236258 bytes
+ .../planned/kitchen/T01/evidence/panel-360x740.png | Bin 0 -> 140165 bytes
+ .../kitchen/T01/evidence/step-long-1280x800.png    | Bin 0 -> 411024 bytes
+ .../kitchen/T01/evidence/step-long-360x740.png     | Bin 0 -> 215137 bytes
+ .../T01/evidence/step-long-scrolled-1280x800.png   | Bin 0 -> 480355 bytes
+ .../T01/evidence/step-long-scrolled-360x740.png    | Bin 0 -> 236055 bytes
+ .../kitchen/T01/evidence/step-short-1280x800.png   | Bin 0 -> 86864 bytes
+ .../kitchen/T01/evidence/step-short-360x740.png    | Bin 0 -> 65087 bytes
+ epics/planned/kitchen/T01/notes.md                 |  69 +++++
+ frontend/e2e/kitchen/api-simulated.ts              | 107 ++++++++
+ frontend/e2e/kitchen/journey.spec.ts               | 131 +++++++++
+ frontend/e2e/kitchen/layout.spec.ts                | 104 ++++++++
+ frontend/eslint/rules-maevidoo.mjs                 |   3 +-
+ frontend/libs/styles/tokens.css                    |   6 +-
+ frontend/libs/ui-wrapper/button.css                |   5 +
+ frontend/libs/ui-wrapper/button.ts                 |   6 +-
+ frontend/libs/ui-wrapper/confirm-dialog.ts         |  15 +-
+ frontend/libs/ui-wrapper/dialog.css                |  55 ++++
+ frontend/libs/ui-wrapper/dialog.ts                 |  64 +++++
+ frontend/libs/ui-wrapper/index.ts                  |   4 +-
+ frontend/libs/ui-wrapper/modal.ts                  |  24 ++
+ frontend/libs/ui-wrapper/stepper.css               |  26 ++
+ frontend/libs/ui-wrapper/stepper.ts                |  46 ++++
+ frontend/libs/ui-wrapper/testing/index.ts          |  55 ++++
+ frontend/libs/ui-wrapper/ui-wrapper.spec.ts        |  66 ++++-
+ frontend/public/i18n/fr.json                       |  26 +-
+ frontend/src/app/app.routes.ts                     |   1 +
+ frontend/src/app/core/format/ingredient.spec.ts    |  16 ++
+ frontend/src/app/core/format/ingredient.ts         |  26 ++
+ .../src/app/kitchen/cook/cook-container.spec.ts    | 295 +++++++++++++++++++++
+ frontend/src/app/kitchen/cook/cook-container.ts    | 146 ++++++++++
+ frontend/src/app/kitchen/cook/cook-states.ts       |  56 ++++
+ frontend/src/app/kitchen/cook/cook-view.ts         | 200 ++++++++++++++
+ frontend/src/app/kitchen/cook/cook.css             |  91 +++++++
+ frontend/src/app/kitchen/kitchen.routes.ts         |  21 ++
+ frontend/src/app/kitchen/screens.testing.ts        |  58 ++++
+ .../app/kitchen/state/cooking/cooking.providers.ts |  22 ++
+ .../app/kitchen/state/cooking/data/cooking.dto.ts  |  20 ++
+ .../kitchen/state/cooking/data/cooking.mapper.ts   |  28 ++
+ .../state/cooking/data/cooking.repository.spec.ts  |  67 +++++
+ .../state/cooking/data/cooking.repository.ts       |  27 ++
+ .../kitchen/state/cooking/data/screen-wake.spec.ts | 149 +++++++++++
+ .../app/kitchen/state/cooking/data/screen-wake.ts  |  98 +++++++
+ .../cooking/facade/cooking.facade.impl.spec.ts     |  95 +++++++
+ .../state/cooking/facade/cooking.facade.impl.ts    |  41 +++
+ .../kitchen/state/cooking/facade/cooking.facade.ts |  25 ++
+ frontend/src/app/kitchen/state/cooking/index.ts    |   7 +
+ .../kitchen/state/cooking/model/cooking.model.ts   |  48 ++++
+ .../state/cooking/model/cooking.validators.spec.ts |  58 ++++
+ .../state/cooking/model/cooking.validators.ts      |  44 +++
+ .../state/cooking/store/cooking.store.spec.ts      |  42 +++
+ .../kitchen/state/cooking/store/cooking.store.ts   |  42 +++
+ .../state/cooking/testing/cooking.facade.mock.ts   |  46 ++++
+ .../app/recipes/detail/detail-container.spec.ts    |   5 +
+ frontend/src/app/recipes/detail/detail-view.ts     |   9 +-
+ frontend/src/app/recipes/form/messages.ts          |   3 +-
+ .../state/recipes/model/recipes.validators.spec.ts |   9 +-
+ .../state/recipes/model/recipes.validators.ts      |  12 -
+ 61 files changed, 2577 insertions(+), 44 deletions(-)
+
+## Diff (10 lines of context)
+diff --git a/areas.json b/areas.json
+index e9f7334..4c32cd1 100644
+--- a/areas.json
++++ b/areas.json
+@@ -1,10 +1,10 @@
+ {
+   "zones": {
+     "recipes":  { "status": "active",  "paths": ["frontend/src/app/recipes/", "frontend/e2e/recipes/", "backend/src/main/java/app/maevidoo/recipes/", "backend/src/test/java/app/maevidoo/recipes/"] },
+     "catalog": { "status": "planned", "paths": [] },
+-    "kitchen":   { "status": "planned", "paths": [] },
++    "kitchen":   { "status": "active",  "paths": ["frontend/src/app/kitchen/", "frontend/e2e/kitchen/"] },
+     "nutrition": { "status": "planned", "paths": [] }
+   },
+   "shared": ["frontend/libs/", "frontend/src/app/core/", "frontend/src/app/app*", "frontend/src/*.*", "frontend/src/environments/", "backend/src/main/java/app/maevidoo/common/", "backend/src/main/java/app/maevidoo/MaevidooApplication.java", "backend/src/test/java/app/maevidoo/common/", "backend/src/test/java/app/maevidoo/*.java", "backend/src/main/resources/", "backend/src/test/resources/"],
+   "exceptions": []
+ }
+diff --git a/epics/planned/kitchen/T01/evidence/ingredients-1280x800.png b/epics/planned/kitchen/T01/evidence/ingredients-1280x800.png
+new file mode 100644
+index 0000000..35c2b2f
+Binary files /dev/null and b/epics/planned/kitchen/T01/evidence/ingredients-1280x800.png differ
+diff --git a/epics/planned/kitchen/T01/evidence/ingredients-360x740.png b/epics/planned/kitchen/T01/evidence/ingredients-360x740.png
+new file mode 100644
+index 0000000..ef11a3f
+Binary files /dev/null and b/epics/planned/kitchen/T01/evidence/ingredients-360x740.png differ
+diff --git a/epics/planned/kitchen/T01/evidence/panel-1280x800.png b/epics/planned/kitchen/T01/evidence/panel-1280x800.png
+new file mode 100644
+index 0000000..65f6cc4
+Binary files /dev/null and b/epics/planned/kitchen/T01/evidence/panel-1280x800.png differ
+diff --git a/epics/planned/kitchen/T01/evidence/panel-360x740.png b/epics/planned/kitchen/T01/evidence/panel-360x740.png
+new file mode 100644
+index 0000000..180eedc
+Binary files /dev/null and b/epics/planned/kitchen/T01/evidence/panel-360x740.png differ
+diff --git a/epics/planned/kitchen/T01/evidence/step-long-1280x800.png b/epics/planned/kitchen/T01/evidence/step-long-1280x800.png
+new file mode 100644
+index 0000000..b1b226d
+Binary files /dev/null and b/epics/planned/kitchen/T01/evidence/step-long-1280x800.png differ
+diff --git a/epics/planned/kitchen/T01/evidence/step-long-360x740.png b/epics/planned/kitchen/T01/evidence/step-long-360x740.png
+new file mode 100644
+index 0000000..907447b
+Binary files /dev/null and b/epics/planned/kitchen/T01/evidence/step-long-360x740.png differ
+diff --git a/epics/planned/kitchen/T01/evidence/step-long-scrolled-1280x800.png b/epics/planned/kitchen/T01/evidence/step-long-scrolled-1280x800.png
+new file mode 100644
+index 0000000..8b5c5dc
+Binary files /dev/null and b/epics/planned/kitchen/T01/evidence/step-long-scrolled-1280x800.png differ
+diff --git a/epics/planned/kitchen/T01/evidence/step-long-scrolled-360x740.png b/epics/planned/kitchen/T01/evidence/step-long-scrolled-360x740.png
+new file mode 100644
+index 0000000..d652659
+Binary files /dev/null and b/epics/planned/kitchen/T01/evidence/step-long-scrolled-360x740.png differ
+diff --git a/epics/planned/kitchen/T01/evidence/step-short-1280x800.png b/epics/planned/kitchen/T01/evidence/step-short-1280x800.png
+new file mode 100644
+index 0000000..b0fefc5
+Binary files /dev/null and b/epics/planned/kitchen/T01/evidence/step-short-1280x800.png differ
+diff --git a/epics/planned/kitchen/T01/evidence/step-short-360x740.png b/epics/planned/kitchen/T01/evidence/step-short-360x740.png
+new file mode 100644
+index 0000000..2e6ddf8
+Binary files /dev/null and b/epics/planned/kitchen/T01/evidence/step-short-360x740.png differ
+diff --git a/epics/planned/kitchen/T01/notes.md b/epics/planned/kitchen/T01/notes.md
+index dbef27a..afe67e6 100644
+--- a/epics/planned/kitchen/T01/notes.md
++++ b/epics/planned/kitchen/T01/notes.md
+@@ -12,10 +12,79 @@
+   - frontend/e2e/recipes/ — e2e avec API simulée (api-simulated.ts)
+   - areas.json, tools/areas-check.mjs, frontend/eslint.config.* (règle maevidoo/borders-zones)
+ - Already exists? / reuse candidates: formatIngredient (recipes.validators.ts:164), loading-states.ts, ui-wrapper.
+ - Existing flows on the screen or module touched: fiche → Modifier ; fiche → Supprimer (confirmation) ; fiche → étiquette (liste filtrée) ; états chargement / erreur / introuvable de la fiche.
+ - Recommended location for new work: frontend/src/app/kitchen/ (+ frontend/e2e/kitchen/)
+ - Questions for Align: ingrédients en mode cuisine ; ajustement des portions (cartes posées, options recommandées construites).
+ 
+ ## Product lenses
+ - class: standard
+ - loaded: vision § 2 (une main, lisible de loin, écran allumé, ne rien perdre → étape dans l'adresse)
++
++## Plan
++Written before the first product-code edit (2026-12-03). Lessons: `docs/lessons.md` absent — none. Code ledger: `docs/code-ledger/` absent — skipped. Baseline: `npm --prefix frontend test -- --include='src/app/recipes/**'` → 9 files, 103 tests green.
++
++Approach, in small steps (each with its tests, run before the next):
++1. **Shared formatting** — move `formatQuantity` / `formatIngredient` from `recipes.validators.ts` to `frontend/src/app/core/format/ingredient.ts` (shared code; a structural `IngredientLine` type so it imports no area). Its spec moves with it.
++2. **Wrappers** (`libs/ui-wrapper`) — `UiButton` gets `size="large"` (56 px, new token `--target-large`); new `UiDialog` (modal panel: title, projected content, close button; Escape closes; focus back to the opener); new `UiStepper` (− value + with SVG icons, bounds, `aria-live` value). Tests in `ui-wrapper.spec.ts`, harness functions in `testing/index.ts`.
++3. **Kitchen domain** `frontend/src/app/kitchen/state/cooking/` after the reference template: model (`CookingRecipe`, `ScreenWake` codes, servings limits; pure `scaleIngredients`, `stepFrom`, `servingsFrom`), data (dto, mapper, repository `read(id)` = `GET /api/recipes/{id}`, and `screen-wake.ts` — the one door to `navigator.wakeLock`), store (recipe resource + screen-wake state), facade (`select(id)` opens the recipe and keeps the screen on; `reset()` forgets and releases), testing mock, providers, index.
++4. **Screen** `frontend/src/app/kitchen/cook/` — container (route `:id`, `step` / `servings` query inputs, URL writes with `replaceUrl`, finish/quit navigation, focus) + view (ingredients screen, one step per screen, bottom bar Précédent/Suivant|Terminer 56 px, swipe, ←/→ keys, Ingrédients panel, wake-lock message) + states (loading / missing / error). `kitchen.routes.ts`, mount at `cook` in `app.routes.ts`.
++5. **Recipes card** — « Cuisiner » as the main link of `detail-view.ts` (string route `/cook/:id`), « Modifier » secondary.
++6. **Map & texts** — `areas.json` kitchen active with its paths; `fr.json` section `cook` + `titles.cook`.
++7. **E2E** `frontend/e2e/kitchen/` (own minimal API simulation: the kitchen area may not import `e2e/recipes/`), screenshots 360×740 / 1280×800 into `evidence/`.
++
++Places concerned (`grep -rn "formatQuantity\|formatIngredient" frontend/src frontend/libs frontend/e2e` → 3 files + the spec):
++- `recipes/state/recipes/model/recipes.validators.ts` — change (definitions removed)
++- `recipes/state/recipes/model/recipes.validators.spec.ts` — change (its `formatting` test moves to the shared spec)
++- `recipes/detail/detail-view.ts` — change (imports the shared function)
++- `recipes/form/messages.ts` — change (imports the shared `formatQuantity`)
++- `recipes/state/recipes/index.ts` — no change (`export *` of validators; nothing else exported the two names)
++- the recipes model may not import shared code (`MODEL_BOUNDARY` forbids `@app/`, `../../`), so the shared function cannot live in shared-state/core's model and be re-exported: callers import it directly.
++
++Reuse decision: `loading-states.ts` + `HeaderScreen` of recipes are imitated, not shared — `LoadingStates` imports `HeaderScreen`, whose « Mes recettes » link and layout belong to the recipes area; moving both to shared code is a refactor of recipes the task does not ask. The kitchen states component is ~40 lines of markup with its own `cook.*` keys. `UiButton`, `UiLink`, `UiBarActions`, `UiMessage`, `UiLoading`, `LastWins`, `Resource`, `AppError`, `TitleDocument`, `FocusArrival` (+ `FOCUS_BY_SCREEN`) are reused as they are.
++
++## Code handoff
++read: docs/vision.md § 2, § 5 · forge/packs/angular/rules/architecture.md · forge/packs/angular/rules/coding-standard.md · forge/packs/core/rules/areas.md § 2, § 3 · areas.json · forge/packs/core/skills/forge-ui-detail/principles.md · forge/packs/core/skills/forge-ui-detail/anatomy.md (cards page, button, dialog, message) · frontend/src/app/recipes/detail/ (detail-container.ts, detail-view.ts, loading-states.ts) · frontend/src/app/recipes/state/recipes/ (every layer) · frontend/libs/ui-wrapper/index.ts (+ every wrapper) · frontend/libs/styles/tokens.css · not read: forge/packs/angular/rules/pwa.md, visual-qa rules — left out by § Load (no PWA, no mockup).
++loaded during the work: tools/areas-check.mjs, frontend/eslint.config.mjs, frontend/eslint/rules-maevidoo.mjs — how the border and the text rule are drawn; frontend/e2e/recipes/api-simulated.ts — how the API is simulated.
++
++exposes:
++- shared `frontend/src/app/core/format/ingredient.ts`: `formatQuantity`, `formatIngredient`, `IngredientLine`, `QUANTITY_DECIMALS` (recipes card, recipe form messages and kitchen use it; removed from `recipes.validators.ts`).
++- `@app/ui-wrapper`: `UiButton` `size="large"` (56 px, token `--target-large`), `UiDialog` (modal panel, close button at the bottom, Escape, focus back to the opener), `UiStepper` (− value +, bounds, `aria-live`), harness `panel()`, `stepper()`; shared `modal.ts` (open/close of a native modal, now also used by `UiDialogConfirmation`).
++- kitchen domain `kitchen/state/cooking` (index): `CookingFacade` (`recipe`, `statusRecipe`, `errorRecipe`, `screenWake`; `select(id)`, `reset()`), `ScreenWake`, `SERVINGS_LIMITS`, `screenFrom`, `servingsFrom`, `scaleQuantity`, `scaleIngredients`, `provideCookingDomain[Mock]`. Screen Wake Lock: only in `kitchen/state/cooking/data/screen-wake.ts`.
++- route `/cook/:id?step=&servings=` (`kitchen.routes.ts`, mounted in `app.routes.ts`); `/cook` alone → `/recipes`.
++- tokens `--text-step` (26 px) / `--text-step-wide` (32 px ≥ 600 px).
++
++What changed: kitchen area created and activated (`areas.json`), « Cuisiner » is the card's main link (« Modifier » becomes secondary), `fr.json` section `cook` + `titles.cook` + `detail.cook`, e2e `frontend/e2e/kitchen/` (own minimal API simulation + Screen Wake Lock simulation; screenshots when `EVIDENCE=<folder>`), lint rule `no-hardcoded-text` knows the new wrapper text inputs (`labelClose`, `valueText`, `decreaseLabel`, `increaseLabel`).
++
++- assumption: step and servings changes **replace** the history entry (`replaceUrl`): one entry per visit, so Back leaves the kitchen mode and Back after « Quitter »/« Terminer » returns to the exact place (AC-6 holds both ways).
++- assumption: on the last step only the « Terminer » button leaves; → and a left swipe do nothing there (an accidental swipe must not end the recipe).
++- assumption: an unreadable `?step=` (letters, negative, decimal, empty) opens the ingredients screen (0); beyond the last step opens the last step.
++- assumption: a positive quantity scaled down never shows 0 — it stays at 0,001 (the smallest writable quantity).
++- assumption: the focus goes to the h1 on arrival only; on a change of step it stays on the pressed button (or moves to « Suivant » when its button disappeared), and a hidden `role=status` line announces « Étape n sur N ».
++- assumption: the panel content is rendered only while open (the stepper and the list are never in the page twice).
++- assumption: « Recette prévue pour N portions » is shown under the stepper when the servings differ from the recipe (small addition for clarity, keys in `cook.servings.original`).
++- reuse decision: the opening states are imitated (`kitchen/cook/cook-states.ts`), not shared — see § Plan. The kitchen mapper has its own 8-line `toAppError` (status + code; no field errors): the shared core may not import the HTTP client, so the recipes one cannot be moved there.
++- follow-up: there is no wrapper showcase route in the repo (architecture.md § 6 asks for one) — the new wrappers have specs and harness only.
++- not run: the forge UI probe (`run-ui-probe.mjs`) — replaced by Playwright measurements in `e2e/kitchen/layout.spec.ts` (overflow 320→1280, 56 px buttons in the lower half, step font ≥ 1.4× body) and the screenshots looked at by hand.
++
++## Self-check
++Plan written before the first product-code edit: yes.
++Commands (final run, on the finished work):
++- `npm --prefix frontend test` → 20 files, 157 tests passed
++- `npm --prefix frontend run lint` → All files pass linting
++- `npm --prefix frontend run build` → bundle complete (kitchen lazy chunks `kitchen-routes`, `cook-container`)
++- `npm --prefix frontend run e2e -- --trace off` → 12 passed (8 kitchen + 4 recipes)
++- `node tools/areas-check.mjs` → OK — 171 files; 0 excused imports; zone mounts 2
++- tests bite: screen-wake re-ask on `visibilitychange` broken on purpose → 3 specs red; restored.
++
++- AC-1: `detail-container.spec.ts` (link « Cuisiner » → `/cook/7`, `link--main`; « Modifier » secondary); e2e journey clicks it from `/recipes/1`; cold open by address in e2e test 2. Card seen at 360 px: Supprimer | Modifier, then Cuisiner full width at the bottom.
++- AC-2: `cook-container.spec.ts` « opens… ingredients screen », « one step per screen »; e2e journey (title, h2 Ingrédients, list « 250 g farine », « Étape 1 sur 3 »).
++- AC-3: container specs: Next/Previous, « Terminer » on the last step → `/recipes/7`, ←/→ keys within bounds, swipe (short / vertical moves ignored), focus kept; e2e: buttons, ArrowRight/ArrowLeft, mouse swipe, Terminer.
++- AC-4: container spec « Ingredients on a step opens them in a panel » (Escape and « Fermer », focus back on « Ingrédients », same step, → ignored while open); wrapper spec « panel »; e2e Escape + focus + step kept.
++- AC-5: `screen-wake.spec.ts` with a simulated API: present (asked once), absent, refused, `visibilitychange` re-ask, page opened hidden, release, late grant released; facade spec (hold on select, release on reset); container specs (message when unavailable, mode still works, `reset` on leave); e2e with granted / absent / refused locks (1 request, 1 release on Terminer, « L'écran peut se mettre en veille » shown).
++- AC-6: `cooking.validators.spec.ts` (`screenFrom`); container spec « the place is in the address »; e2e reload keeps step + servings, `goBack()` after Terminer returns to step 3, `?step=42` → last step.
++- AC-7: `e2e/kitchen/layout.spec.ts` at 360×740 and 1280×800 + widths 320/400/600/800/1024/1280 with a 2000-char step: no horizontal overflow, bar buttons ≥ 56 px, inside the viewport and in its lower half even after scrolling, step font ≥ 1.4× body (26 px vs 18 px phone, 32 px desktop). Screenshots in `evidence/` (ingredients, step-short, step-long, step-long-scrolled, panel × 2 sizes) — looked at: nothing cut; first panel capture showed the stepper touching the list → gap added, recaptured.
++- AC-8: container specs: « Quitter » → `/recipes/7` on a step and while loading, loading after 300 ms, 404 / NaN id → « Cette recette n'existe plus » + « Revenir à mes recettes », 500 → « Impossible d'ouvrir la recette. » + Réessayer (select again) + Quitter; e2e missing + failure → Retry → recipe.
++- AC-9: all texts in `fr.json` (`cook.*`, `titles.cook`, `detail.cook`); lint `maevidoo/no-hardcoded-text` green (new wrapper text inputs added to its list); specs read texts through `text()` from fr.json; document title = recipe title (container spec, e2e `toHaveTitle`).
++- AC-10: `areas.json` kitchen `active` with `frontend/src/app/kitchen/`, `frontend/e2e/kitchen/`; areas-check OK (0 border imports); lint (`maevidoo/borders-zones`) green; recipes links to `/cook/:id` by a string; kitchen e2e has its own API simulation.
++- AC-11: `cooking.validators.spec.ts` (`servingsFrom` bounds/unreadable, `scaleQuantity` proportion, 3 decimals, float noise, never 0, `scaleIngredients` leaves quantity-less lines and does not mutate); wrapper spec « stepper » (bounds, `aria-live`); container specs (address `?servings=`, own servings leave it, panel stepper, 1 and 100 disabled, unreadable/101 → recipe's, singular, step text unchanged, facade recipe unchanged); e2e 4→6 servings « 375 g farine / 0,75 l lait / 4,5 œufs / sel », panel − → « 312,5 g farine ».
++Neighbour flows: recipes e2e (create/open/edit/delete, leave-form guard, paging, filters) green before (baseline recipes specs 103/103) and after (e2e 4/4, recipes specs 102 — the moved formatting test now lives in `core/format/ingredient.spec.ts`).
+diff --git a/frontend/e2e/kitchen/api-simulated.ts b/frontend/e2e/kitchen/api-simulated.ts
+new file mode 100644
+index 0000000..59de5d9
+--- /dev/null
++++ b/frontend/e2e/kitchen/api-simulated.ts
+@@ -0,0 +1,107 @@
++import { Page } from '@playwright/test';
++
++// In-browser simulation of `GET /api/recipes/{id}` — the one call the kitchen mode and the recipe card
++// make — after the contract of docs/api-recipes.md. (The kitchen area does not import the recipes
++// area's fuller simulation: areas.json borders hold for the e2e folders too.)
++
++export interface Recipe {
++  id: number;
++  title: string;
++  servings: number;
++  category: string;
++  ingredients: { quantity: number | null; unit: string | null; name: string }[];
++  steps: { text: string }[];
++  tags: string[];
++  version: number;
++  createdAt: string;
++  editedAt: string;
++}
++
++/** A recipe as the API returns it. */
++export function recipe(partial: Partial<Recipe> = {}): Recipe {
++  return {
++    id: 1,
++    title: 'Crêpes de la Chandeleur',
++    servings: 4,
++    category: 'dessert',
++    ingredients: [
++      { quantity: 250, unit: 'g', name: 'farine' },
++      { quantity: 0.5, unit: 'l', name: 'lait' },
++      { quantity: 3, unit: null, name: 'œufs' },
++      { quantity: null, unit: null, name: 'sel' },
++    ],
++    steps: [
++      { text: 'Mélanger la farine et le sel.' },
++      { text: 'Ajouter les œufs puis le lait petit à petit.\nLaisser reposer une heure.' },
++      { text: 'Cuire à la poêle, une louche à la fois.' },
++    ],
++    tags: [],
++    version: 0,
++    createdAt: '2026-12-01T09:00:00Z',
++    editedAt: '2026-12-01T09:00:00Z',
++    ...partial,
++  };
++}
++
++/**
++ * Installs the simulated API on `page`. `failing` = the API answers 500 (until set back to false);
++ * an unknown id answers 404 `recipe_not_found`.
++ */
++export async function simulateApi(page: Page, start: Recipe[] = []) {
++  const recipes = new Map<number, Recipe>(start.map((r) => [r.id, r]));
++  const state = { failing: false, requests: [] as string[] };
++  await page.route('**/api/recipes/**', async (route) => {
++    const request = route.request();
++    const path = new URL(request.url()).pathname;
++    state.requests.push(`${request.method()} ${path}`);
++    const problem = (status: number, code: string) =>
++      route.fulfill({
++        status,
++        contentType: 'application/problem+json',
++        body: JSON.stringify({ type: 'about:blank', title: code, status, code }),
++      });
++    if (state.failing) return problem(500, 'internal_error');
++    const raw = /^\/api\/recipes\/(\d+)$/.exec(path)?.[1];
++    const found = raw ? recipes.get(Number(raw)) : undefined;
++    if (request.method() !== 'GET') return problem(400, 'unreadable_request');
++    if (!found) return problem(404, 'recipe_not_found');
++    return route.fulfill({ json: found });
++  });
++  return { recipes, state };
++}
++
++/**
++ * Replaces the browser's Screen Wake Lock before the app starts: `granted` (a lock that is held),
++ * `refused` (the request is rejected) or `absent` (no API at all). `window.__wakeLocks` counts the
++ * requests and the releases.
++ */
++export async function simulateWakeLock(page: Page, mode: 'granted' | 'refused' | 'absent'): Promise<void> {
++  await page.addInitScript((mode) => {
++    const counts = { requests: 0, releases: 0 };
++    (window as unknown as { __wakeLocks: typeof counts }).__wakeLocks = counts;
++    if (mode === 'absent') {
++      Object.defineProperty(Navigator.prototype, 'wakeLock', {
++        get: () => undefined,
++        configurable: true,
++      });
++      return;
++    }
++    const api = {
++      request: async () => {
++        counts.requests++;
++        if (mode === 'refused') throw new DOMException('Refused', 'NotAllowedError');
++        const sentinel = new EventTarget() as EventTarget & {
++          release(): Promise<void>;
++          released: boolean;
++        };
++        sentinel.released = false;
++        sentinel.release = async () => {
++          counts.releases++;
++          sentinel.released = true;
++        };
++        return sentinel;
++      },
++    };
++    Object.defineProperty(Navigator.prototype, 'wakeLock', { get: () => api, configurable: true });
++  }, mode);
++}
+diff --git a/frontend/e2e/kitchen/journey.spec.ts b/frontend/e2e/kitchen/journey.spec.ts
+new file mode 100644
+index 0000000..9538b61
+--- /dev/null
++++ b/frontend/e2e/kitchen/journey.spec.ts
+@@ -0,0 +1,131 @@
++import { expect, test } from '@playwright/test';
++import fr from '../../public/i18n/fr.json' with { type: 'json' };
++import { recipe, simulateApi, simulateWakeLock } from './api-simulated';
++
++// The kitchen mode at 360 px: from the recipe card to the last step and back.
++const servingsText = (n: number) => (n < 2 ? fr.common.servings.one : fr.common.servings.other).replace('{{number}}', String(n));
++const stepLabel = (n: number, total: number) => fr.cook.step.replace('{{number}}', String(n)).replace('{{total}}', String(total));
++const wakeLocks = (page: import('@playwright/test').Page) =>
++  page.evaluate(() => (window as unknown as { __wakeLocks: { requests: number; releases: number } }).__wakeLocks);
++
++test('card → cook → ingredients, servings, steps, panel, keys, swipe → finish', async ({ page }) => {
++  await simulateWakeLock(page, 'granted');
++  await simulateApi(page, [recipe()]);
++
++  // AC-1: "Cook" is the card's main action
++  await page.goto('/recipes/1');
++  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Crêpes de la Chandeleur');
++  await page.getByRole('link', { name: fr.detail.cook }).click();
++  await expect(page).toHaveURL(/\/cook\/1$/);
++
++  // AC-2: the ingredients screen first
++  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Crêpes de la Chandeleur');
++  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
++  await expect(page).toHaveTitle('Crêpes de la Chandeleur');
++  await expect(page.getByRole('heading', { level: 2, name: fr.cook.ingredients })).toBeVisible();
++  await expect(page.getByRole('listitem')).toHaveText(['250 g farine', '0,5 l lait', '3 œufs', 'sel']);
++  await expect(page.getByRole('button', { name: fr.cook.previous })).toHaveCount(0);
++  expect((await wakeLocks(page)).requests).toBe(1); // AC-5
++
++  // AC-11: servings + / −, in the address, announced
++  const servings = page.getByRole('group', { name: fr.cook.servings.label });
++  await servings.getByRole('button', { name: fr.cook.servings.more }).click();
++  await servings.getByRole('button', { name: fr.cook.servings.more }).click();
++  await expect(page).toHaveURL(/\/cook\/1\?servings=6$/);
++  await expect(servings.locator('output')).toHaveText(servingsText(6));
++  await expect(page.getByRole('listitem')).toHaveText(['375 g farine', '0,75 l lait', '4,5 œufs', 'sel']);
++
++  // AC-2, AC-3: one step per screen, Next
++  await page.getByRole('button', { name: fr.cook.next }).click();
++  await expect(page).toHaveURL(/step=1/);
++  await expect(page.getByRole('heading', { level: 2 })).toHaveText(stepLabel(1, 3));
++  await expect(page.getByText('Mélanger la farine et le sel.')).toBeVisible();
++
++  // AC-6: a reload keeps the place and the servings
++  await page.reload();
++  await expect(page.getByRole('heading', { level: 2 })).toHaveText(stepLabel(1, 3));
++  await expect(page).toHaveURL(/servings=6/);
++
++  // AC-3: the → key, then a swipe to the left
++  await page.keyboard.press('ArrowRight');
++  await expect(page.getByRole('heading', { level: 2 })).toHaveText(stepLabel(2, 3));
++  await page.keyboard.press('ArrowLeft');
++  await expect(page.getByRole('heading', { level: 2 })).toHaveText(stepLabel(1, 3));
++  const box = (await page.locator('.swipe').boundingBox())!;
++  await page.mouse.move(box.x + box.width - 30, box.y + 120);
++  await page.mouse.down();
++  await page.mouse.move(box.x + 30, box.y + 130, { steps: 5 });
++  await page.mouse.up();
++  await expect(page.getByRole('heading', { level: 2 })).toHaveText(stepLabel(2, 3));
++
++  // AC-4: the ingredients panel, without leaving the step
++  const opener = page.getByRole('button', { name: fr.cook.ingredients });
++  await opener.click();
++  const panel = page.getByRole('dialog', { name: fr.cook.ingredients });
++  await expect(panel).toBeVisible();
++  await expect(panel.getByRole('listitem')).toHaveText(['375 g farine', '0,75 l lait', '4,5 œufs', 'sel']);
++  await panel.getByRole('button', { name: fr.cook.servings.less }).click();
++  await expect(panel.getByRole('listitem').first()).toHaveText('312,5 g farine');
++  await page.keyboard.press('Escape');
++  await expect(panel).toBeHidden();
++  await expect(opener).toBeFocused();
++  await expect(page.getByRole('heading', { level: 2 })).toHaveText(stepLabel(2, 3));
++
++  // AC-3: the last step, "Finish" back to the card
++  await page.getByRole('button', { name: fr.cook.next }).click();
++  await expect(page.getByRole('heading', { level: 2 })).toHaveText(stepLabel(3, 3));
++  await expect(page.getByRole('button', { name: fr.cook.next })).toHaveCount(0);
++  await page.getByRole('button', { name: fr.cook.finish }).click();
++  await expect(page).toHaveURL(/\/recipes\/1$/);
++  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Crêpes de la Chandeleur');
++  expect((await wakeLocks(page)).releases).toBe(1); // AC-5: released on leave
++
++  // AC-6: back in the history comes back to the place
++  await page.goBack();
++  await expect(page).toHaveURL(/\/cook\/1\?.*step=3/);
++  await expect(page.getByRole('heading', { level: 2 })).toHaveText(stepLabel(3, 3));
++});
++
++test('opened cold by its address; out-of-range step; "Quit" back to the card', async ({ page }) => {
++  await simulateWakeLock(page, 'granted');
++  await simulateApi(page, [recipe()]);
++  await page.goto('/cook/1?step=42&servings=abc');
++  await expect(page.getByRole('heading', { level: 2 })).toHaveText(stepLabel(3, 3));
++  await page.getByRole('button', { name: fr.cook.ingredients }).click();
++  await expect(page.getByRole('dialog').locator('output')).toHaveText(servingsText(4));
++  await page.getByRole('dialog').getByRole('button', { name: fr.cook.closeIngredients }).click();
++  await page.getByRole('link', { name: fr.cook.quit }).click();
++  await expect(page).toHaveURL(/\/recipes\/1$/);
++});
++
++test('AC-5: no Screen Wake Lock → a discreet message, the kitchen mode works on', async ({ page }) => {
++  await simulateWakeLock(page, 'absent');
++  await simulateApi(page, [recipe()]);
++  await page.goto('/cook/1');
++  await expect(page.getByRole('status').filter({ hasText: fr.cook.screenMaySleep })).toBeVisible();
++  await page.getByRole('button', { name: fr.cook.next }).click();
++  await expect(page.getByRole('heading', { level: 2 })).toHaveText(stepLabel(1, 3));
++});
++
++test('AC-5: a refused lock says so too', async ({ page }) => {
++  await simulateWakeLock(page, 'refused');
++  await simulateApi(page, [recipe()]);
++  await page.goto('/cook/1');
++  await expect(page.getByText(fr.cook.screenMaySleep)).toBeVisible();
++});
++
++test('AC-8: missing recipe, and a failure with "Retry"', async ({ page }) => {
++  await simulateWakeLock(page, 'granted');
++  const api = await simulateApi(page, [recipe()]);
++  await page.goto('/cook/99');
++  await expect(page.getByRole('heading', { level: 1 })).toHaveText(fr.cook.missing);
++  await expect(page.getByRole('link', { name: fr.cook.backToList })).toBeVisible();
++
++  api.state.failing = true;
++  await page.goto('/cook/1');
++  await expect(page.getByRole('heading', { level: 1 })).toHaveText(fr.cook.error);
++  await expect(page.getByRole('link', { name: fr.cook.quit })).toBeVisible();
++  api.state.failing = false;
++  await page.getByRole('button', { name: fr.common.retry }).click();
++  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Crêpes de la Chandeleur');
++});
+diff --git a/frontend/e2e/kitchen/layout.spec.ts b/frontend/e2e/kitchen/layout.spec.ts
+new file mode 100644
+index 0000000..063fa63
+--- /dev/null
++++ b/frontend/e2e/kitchen/layout.spec.ts
+@@ -0,0 +1,104 @@
++import { Page, expect, test } from '@playwright/test';
++import fr from '../../public/i18n/fr.json' with { type: 'json' };
++import { recipe, simulateApi, simulateWakeLock } from './api-simulated';
++
++// AC-7: read at arm's length on a phone — large step text, 56 px buttons, nothing overflows from
++// 320 to 1280 px, even with a 2000-character step. With EVIDENCE=<folder>, the screens are also
++// captured there (360×740 and 1280×800).
++const EVIDENCE = process.env['EVIDENCE'];
++
++const LONG_STEP = Array.from({ length: 40 }, (_, i) => `Phrase ${i + 1} de l'étape longue, à lire de loin.`)
++  .join(' ')
++  .padEnd(2000, ' x')
++  .slice(0, 2000);
++
++async function capture(page: Page, name: string): Promise<void> {
++  if (!EVIDENCE) return;
++  const { width, height } = page.viewportSize()!;
++  await page.screenshot({ path: `${EVIDENCE}/${name}-${width}x${height}.png` });
++}
++
++/** Nothing sideways: the page is never wider than the screen. */
++async function expectNoOverflow(page: Page): Promise<void> {
++  const { scroll, client } = await page.evaluate(() => ({
++    scroll: document.documentElement.scrollWidth,
++    client: document.documentElement.clientWidth,
++  }));
++  expect(scroll).toBeLessThanOrEqual(client);
++}
++
++/** The bottom buttons are inside the screen, at least 56 px high. */
++async function expectBarButtons(page: Page): Promise<void> {
++  const height = page.viewportSize()!.height;
++  for (const button of await page.locator('ui-bar-actions button').all()) {
++    const box = (await button.boundingBox())!;
++    expect(box.height).toBeGreaterThanOrEqual(56);
++    expect(box.y + box.height).toBeLessThanOrEqual(height);
++    expect(box.y).toBeGreaterThan(height / 2); // within reach of the thumb
++  }
++}
++
++for (const viewport of [
++  { width: 360, height: 740 },
++  { width: 1280, height: 800 },
++]) {
++  test(`AC-7 at ${viewport.width}×${viewport.height}: ingredients, short step, long step, panel`, async ({ page }) => {
++    await page.setViewportSize(viewport);
++    await simulateWakeLock(page, 'granted');
++    await simulateApi(page, [
++      recipe({
++        steps: [{ text: 'Mélanger la farine et le sel.' }, { text: LONG_STEP }, { text: 'Servir.' }],
++      }),
++    ]);
++
++    await page.goto('/cook/1');
++    await expect(page.getByRole('listitem').first()).toBeVisible();
++    await expectNoOverflow(page);
++    await expectBarButtons(page);
++    await capture(page, 'ingredients');
++
++    await page.goto('/cook/1?step=1');
++    await expect(page.locator('.step-text')).toHaveText('Mélanger la farine et le sel.');
++    const sizes = await page.evaluate(() => ({
++      step: parseFloat(getComputedStyle(document.querySelector('.step-text')!).fontSize),
++      body: parseFloat(getComputedStyle(document.body).fontSize),
++    }));
++    expect(sizes.step).toBeGreaterThanOrEqual(sizes.body * 1.4);
++    await expectNoOverflow(page);
++    await expectBarButtons(page);
++    await capture(page, 'step-short');
++
++    await page.goto('/cook/1?step=2');
++    await expect(page.locator('.step-text')).toHaveText(LONG_STEP);
++    await expectNoOverflow(page);
++    await expectBarButtons(page); // the text scrolls, the buttons stay in view
++    await capture(page, 'step-long');
++    await page.mouse.wheel(0, 600);
++    await expectBarButtons(page);
++    await capture(page, 'step-long-scrolled');
++
++    await page.getByRole('button', { name: fr.cook.ingredients }).click();
++    await expect(page.getByRole('dialog')).toBeVisible();
++    await expectNoOverflow(page);
++    const close = (await page.getByRole('dialog').getByRole('button', { name: fr.cook.closeIngredients }).boundingBox())!;
++    expect(close.y + close.height).toBeLessThanOrEqual(viewport.height);
++    await capture(page, 'panel');
++  });
++}
++
++test('AC-7: nothing overflows from 320 to 1280 px with a 2000-character step', async ({ page }) => {
++  await simulateWakeLock(page, 'absent');
++  await simulateApi(page, [
++    recipe({
++      title: 'Une recette au titre très long pour voir comment il passe à la ligne',
++      steps: [{ text: LONG_STEP }],
++    }),
++  ]);
++  for (const width of [320, 400, 600, 800, 1024, 1280]) {
++    await page.setViewportSize({ width, height: 740 });
++    await page.goto('/cook/1?step=1');
++    await expect(page.locator('.step-text')).toHaveText(LONG_STEP);
++    await expectNoOverflow(page);
++    await expectBarButtons(page);
++  }
++});
+diff --git a/frontend/eslint/rules-maevidoo.mjs b/frontend/eslint/rules-maevidoo.mjs
+index da3c6b0..5dc523d 100644
+--- a/frontend/eslint/rules-maevidoo.mjs
++++ b/frontend/eslint/rules-maevidoo.mjs
+@@ -47,21 +47,22 @@ const bordersZones = {
+       ImportExpression: check,
+     };
+   },
+ };
+ 
+ const LETTER = /\p{L}/u;
+ /** Attributes whose value is read or heard by a person — native ones, and the text inputs of libs/ui-wrapper. */
+ const READ_ATTRIBUTES = new Set([
+   'aria-label', 'aria-description', 'aria-placeholder', 'aria-roledescription', 'aria-valuetext',
+   'title', 'alt', 'placeholder', 'label', 'value',
+-  'label', 'title', 'text', 'labelCancel', 'labelConfirm', 'accessibleName',
++  'label', 'title', 'text', 'labelCancel', 'labelConfirm', 'labelClose', 'accessibleName',
++  'valueText', 'decreaseLabel', 'increaseLabel',
+ ]);
+ 
+ const noHardcodedText = {
+   meta: {
+     type: 'problem',
+     docs: { description: 'No visible text written in a template: a Transloco key from public/i18n/fr.json.' },
+     schema: [],
+     messages: {
+       text:
+         'Hardcoded text in the template: « {{text}} ». Add it to public/i18n/fr.json and show it by its key ({{ \'key\' | transloco }}).',
+diff --git a/frontend/libs/styles/tokens.css b/frontend/libs/styles/tokens.css
+index cfad563..fead7e2 100644
+--- a/frontend/libs/styles/tokens.css
++++ b/frontend/libs/styles/tokens.css
+@@ -12,20 +12,23 @@
+   --space-6: 1.5rem;
+   --space-8: 2rem;
+   --space-12: 3rem;
+ 
+   /* Type: body 18px, line height 1.5 */
+   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+   --text-body: 1.125rem;
+   --text-small: 1.125rem;
+   --text-title: 1.75rem;
+   --text-sous-title: 1.375rem;
++  /* Read at arm's length (kitchen mode): a step's text, 26px on phone, 32px from tablet up */
++  --text-step: 1.625rem;
++  --text-step-wide: 2rem;
+   --line-height: 1.5;
+   --line-height-title: 1.25;
+   --graisse-forte: 650;
+ 
+   /* Colours (contrast ≥ 4.5:1 on their background) */
+   --colour-background: #fbfaf7;
+   --colour-surface: #ffffff;
+   --colour-text: #1f1d1a;
+   --colour-text-doux: #57534c;
+   --colour-border: #8a847a;
+@@ -37,18 +40,19 @@
+   --colour-danger-background: #fbeceb;
+   --colour-info-background: #e8f1ed;
+   --colour-focus: #1a56b0;
+ 
+   /* Shapes */
+   --radius: 0.5rem;
+   --border: 1px;
+   --border-forte: 2px;
+   --ring-focus: 3px;
+ 
+-  /* Touch target (AC-8): 48px */
++  /* Touch target (AC-8): 48px; 56px for the buttons pressed with a wet or busy hand (kitchen mode) */
+   --target: 3rem;
++  --target-large: 3.5rem;
+ 
+   /* Layout */
+   --gutter: 1rem;
+   --column: 45rem;
+   --shadow-bar: 0 -1px 0 var(--colour-separator);
+ }
+diff --git a/frontend/libs/ui-wrapper/button.css b/frontend/libs/ui-wrapper/button.css
+index 0787f7f..2aafecc 100644
+--- a/frontend/libs/ui-wrapper/button.css
++++ b/frontend/libs/ui-wrapper/button.css
+@@ -24,20 +24,25 @@
+   border: var(--border-forte) solid transparent;
+   border-radius: var(--radius);
+   font: inherit;
+   font-size: var(--text-body);
+   font-weight: var(--graisse-forte);
+   line-height: var(--line-height-title);
+   text-align: center;
+   cursor: pointer;
+ }
+ 
++.button--large {
++  min-height: var(--target-large);
++  min-width: var(--target-large);
++}
++
+ .button--main {
+   background: var(--colour-main);
+   color: var(--colour-on-main);
+ }
+ 
+ .button--main:hover {
+   background: var(--colour-main-hover);
+ }
+ 
+ .button--secondary {
+diff --git a/frontend/libs/ui-wrapper/button.ts b/frontend/libs/ui-wrapper/button.ts
+index 3fed4fa..fbcc3ce 100644
+--- a/frontend/libs/ui-wrapper/button.ts
++++ b/frontend/libs/ui-wrapper/button.ts
+@@ -1,40 +1,44 @@
+ import { ChangeDetectionStrategy, Component, ElementRef, input, output, viewChild } from '@angular/core';
+ 
+ /** Look of a button: one `main` per view; `danger` for a destructive action. */
+ export type ButtonVariant = 'main' | 'secondary' | 'danger' | 'subtle';
+ 
++/** Height of a button: `regular` (48 px target) or `large` (56 px, pressed often with a busy hand). */
++export type ButtonSize = 'regular' | 'large';
++
+ /**
+  * Button wrapper over a native `<button>` (no component framework). The label is projected.
+  * `busy` (busy) and `disabled` use `aria-disabled` rather than `disabled`, so a focused button
+  * keeps its focus while the action runs; presses are ignored meanwhile (no double send).
+  * Use `accessibleName` when the visible label alone does not say what the button acts on.
+  */
+ @Component({
+   selector: 'ui-button',
+   changeDetection: ChangeDetectionStrategy.OnPush,
+   host: { '[class.full-width]': 'fullWidth()' },
+   template: `<button
+     #button
+     type="button"
+-    [class]="'button button--' + variant()"
++    [class]="'button button--' + variant() + ' button--' + size()"
+     [attr.aria-label]="accessibleName() ?? null"
+     [attr.aria-disabled]="disabled() || busy() ? 'true' : null"
+     [attr.aria-busy]="busy() ? 'true' : null"
+     (click)="onClick($event)"
+   >
+     <ng-content />
+   </button>`,
+   styleUrl: './button.css',
+ })
+ export class UiButton {
+   readonly variant = input<ButtonVariant>('secondary');
++  readonly size = input<ButtonSize>('regular');
+   readonly disabled = input(false);
+   readonly busy = input(false);
+   readonly accessibleName = input<string>();
+   readonly fullWidth = input(false);
+   /** Emitted on a press, never while `disabled` or `busy`. */
+   readonly press = output<void>();
+ 
+   private readonly button = viewChild.required<ElementRef<HTMLButtonElement>>('button');
+ 
+   /** Moves the keyboard focus to the button. */
+diff --git a/frontend/libs/ui-wrapper/confirm-dialog.ts b/frontend/libs/ui-wrapper/confirm-dialog.ts
+index 53056fc..4b8e177 100644
+--- a/frontend/libs/ui-wrapper/confirm-dialog.ts
++++ b/frontend/libs/ui-wrapper/confirm-dialog.ts
+@@ -2,20 +2,21 @@ import {
+   ChangeDetectionStrategy,
+   Component,
+   ElementRef,
+   effect,
+   input,
+   output,
+   untracked,
+   viewChild,
+ } from '@angular/core';
+ import { UiButton, ButtonVariant } from './button';
++import { closeModal, openModal } from './modal';
+ 
+ let next = 0;
+ 
+ /**
+  * Confirmation dialog over a native modal `<dialog>`: the rest of the page is inert while it is
+  * open, so focus stays inside. It opens with the focus on the cancel button; Escape cancels;
+  * on close the focus goes back to the element that had it before (the opener).
+  * Open and close it with `open`; it never closes itself — the parent sets `open` to false.
+  */
+ @Component({
+@@ -67,33 +68,25 @@ export class UiDialogConfirmation {
+ 
+   constructor() {
+     // effect: keeps the native <dialog> (a DOM state Angular does not bind) in step with `open`.
+     effect(() => {
+       const open = this.open();
+       untracked(() => (open ? this.openDialog() : this.close()));
+     });
+   }
+ 
+   private openDialog(): void {
+-    const dialog = this.dialog().nativeElement;
+-    if (dialog.open) return;
+-    this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+-    if (typeof dialog.showModal === 'function') dialog.showModal();
+-    else dialog.setAttribute('open', '');
+-    this.cancellation().focus();
++    const opener = openModal(this.dialog().nativeElement, () => this.cancellation().focus());
++    if (opener) this.opener = opener;
+   }
+ 
+   private close(): void {
+-    const dialog = this.dialog().nativeElement;
+-    if (!dialog.open) return;
+-    if (typeof dialog.close === 'function') dialog.close();
+-    else dialog.removeAttribute('open');
+-    if (this.opener?.isConnected) this.opener.focus();
++    closeModal(this.dialog().nativeElement, this.opener);
+     this.opener = null;
+   }
+ 
+   protected escape(event: Event): void {
+     // The parent decides: Escape means "cancel", the dialog stays open until `open` is false.
+     event.preventDefault();
+     this.dismiss.emit();
+   }
+ }
+diff --git a/frontend/libs/ui-wrapper/dialog.css b/frontend/libs/ui-wrapper/dialog.css
+new file mode 100644
+index 0000000..6d018ce
+--- /dev/null
++++ b/frontend/libs/ui-wrapper/dialog.css
+@@ -0,0 +1,55 @@
++.dialog {
++  /* phone: a sheet along the bottom edge, the close button under the thumb */
++  width: 100vw;
++  max-width: 100vw;
++  max-height: calc(100dvh - var(--space-8));
++  margin: auto auto 0;
++  padding: 0;
++  border: none;
++  border-radius: var(--radius) var(--radius) 0 0;
++  background: var(--colour-surface);
++  color: var(--colour-text);
++}
++
++.dialog[open] {
++  display: flex;
++  flex-direction: column;
++}
++
++.dialog::backdrop {
++  background: rgb(31 29 26 / 0.55);
++}
++
++.title {
++  padding: var(--space-6) var(--gutter) var(--space-3);
++  font-size: var(--text-sous-title);
++}
++
++.body {
++  flex: 1 1 auto;
++  min-height: 0;
++  overflow-y: auto;
++  padding: var(--space-3) var(--gutter);
++}
++
++.actions {
++  display: flex;
++  padding: var(--space-3) var(--gutter) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
++  box-shadow: var(--shadow-bar);
++}
++
++@media (min-width: 600px) {
++  .dialog {
++    width: min(36rem, calc(100vw - 2 * var(--space-6)));
++    max-height: calc(100dvh - 2 * var(--space-6));
++    margin: auto;
++    border-radius: var(--radius);
++  }
++
++  .title,
++  .body,
++  .actions {
++    padding-left: var(--space-6);
++    padding-right: var(--space-6);
++  }
++}
+diff --git a/frontend/libs/ui-wrapper/dialog.ts b/frontend/libs/ui-wrapper/dialog.ts
+new file mode 100644
+index 0000000..150a748
+--- /dev/null
++++ b/frontend/libs/ui-wrapper/dialog.ts
+@@ -0,0 +1,64 @@
++import { ChangeDetectionStrategy, Component, ElementRef, effect, input, output, untracked, viewChild } from '@angular/core';
++import { UiButton } from './button';
++import { closeModal, openModal } from './modal';
++
++let next = 0;
++
++/**
++ * A modal panel over a native `<dialog>` that shows projected content (a list to look at, a few
++ * controls) without leaving the screen: a title, the content (it scrolls when long), and one large
++ * close button at the bottom, within reach of the thumb. The rest of the page is inert while it is
++ * open. It opens with the focus on the close button; Escape or the button emits `dismiss`; on close
++ * the focus goes back to the element that opened it. It never closes itself — the parent sets `open`
++ * to false. For a yes/no question, use `ui-dialog-confirmation`.
++ */
++@Component({
++  selector: 'ui-dialog',
++  changeDetection: ChangeDetectionStrategy.OnPush,
++  imports: [UiButton],
++  template: `
++    <dialog #dialog class="dialog" [attr.aria-labelledby]="id + '-title'" (cancel)="escape($event)">
++      <h2 class="title" [id]="id + '-title'">{{ title() }}</h2>
++      <div class="body"><ng-content /></div>
++      <div class="actions">
++        <ui-button #closing size="large" [fullWidth]="true" (press)="dismiss.emit()">{{ labelClose() }}</ui-button>
++      </div>
++    </dialog>
++  `,
++  styleUrl: './dialog.css',
++})
++export class UiDialog {
++  readonly open = input(false);
++  readonly title = input.required<string>();
++  readonly labelClose = input.required<string>();
++  /** The close button was pressed, or Escape. */
++  readonly dismiss = output<void>();
++
++  protected readonly id = `ui-panel-${++next}`;
++  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
++  private readonly closing = viewChild.required<UiButton>('closing');
++  private opener: HTMLElement | null = null;
++
++  constructor() {
++    // effect: keeps the native <dialog> (a DOM state Angular does not bind) in step with `open`.
++    effect(() => {
++      const open = this.open();
++      untracked(() => {
++        const dialog = this.dialog().nativeElement;
++        if (open) {
++          const opener = openModal(dialog, () => this.closing().focus());
++          if (opener) this.opener = opener;
++        } else {
++          closeModal(dialog, this.opener);
++          this.opener = null;
++        }
++      });
++    });
++  }
++
++  protected escape(event: Event): void {
++    // The parent decides: the panel stays open until `open` is false.
++    event.preventDefault();
++    this.dismiss.emit();
++  }
++}
+diff --git a/frontend/libs/ui-wrapper/index.ts b/frontend/libs/ui-wrapper/index.ts
+index d30b4f7..b98525c 100644
+--- a/frontend/libs/ui-wrapper/index.ts
++++ b/frontend/libs/ui-wrapper/index.ts
+@@ -1,11 +1,13 @@
+ // @app/ui-wrapper — the project's UI vocabulary over native elements (no component framework yet).
+ // Feature templates use these for every control that has one.
+ export { UiBarActions } from './action-bar';
+-export { UiButton, type ButtonVariant } from './button';
++export { UiButton, type ButtonSize, type ButtonVariant } from './button';
+ export { UiFieldText, type ModeInput } from './text-field';
+ export { UiFieldSelect, type SelectOption } from './select-field';
+ export { UiFieldChips } from './chips-field';
+ export { UiLoading } from './loading';
+ export { UiDialogConfirmation } from './confirm-dialog';
++export { UiDialog } from './dialog';
++export { UiStepper } from './stepper';
+ export { UiLink, type LinkQuery, type LinkVariant } from './link';
+ export { UiMessage, type MessageVariant } from './message';
+diff --git a/frontend/libs/ui-wrapper/modal.ts b/frontend/libs/ui-wrapper/modal.ts
+new file mode 100644
+index 0000000..8c9866b
+--- /dev/null
++++ b/frontend/libs/ui-wrapper/modal.ts
+@@ -0,0 +1,24 @@
++// Opening and closing a native modal `<dialog>` the same way in every dialog wrapper: the rest of the
++// page is inert while it is open; on close the focus goes back to the element that opened it.
++
++/**
++ * Opens `dialog` as a modal (unless it is open already), moves the focus to `focus`, and returns the
++ * element that had the focus before — give it back to `closeModal`.
++ */
++export function openModal(dialog: HTMLDialogElement, focus: () => void): HTMLElement | null {
++  if (dialog.open) return null;
++  const doc = dialog.ownerDocument;
++  const opener = doc.activeElement instanceof HTMLElement ? doc.activeElement : null;
++  if (typeof dialog.showModal === 'function') dialog.showModal();
++  else dialog.setAttribute('open', '');
++  focus();
++  return opener;
++}
++
++/** Closes `dialog` (when open) and puts the focus back on `opener` when it is still on the page. */
++export function closeModal(dialog: HTMLDialogElement, opener: HTMLElement | null): void {
++  if (!dialog.open) return;
++  if (typeof dialog.close === 'function') dialog.close();
++  else dialog.removeAttribute('open');
++  if (opener?.isConnected) opener.focus();
++}
+diff --git a/frontend/libs/ui-wrapper/stepper.css b/frontend/libs/ui-wrapper/stepper.css
+new file mode 100644
+index 0000000..2462704
+--- /dev/null
++++ b/frontend/libs/ui-wrapper/stepper.css
+@@ -0,0 +1,26 @@
++:host {
++  display: block;
++}
++
++.stepper {
++  display: flex;
++  align-items: center;
++  gap: var(--space-3);
++}
++
++.value {
++  min-width: 7em;
++  text-align: center;
++  font-size: var(--text-sous-title);
++  font-weight: var(--graisse-forte);
++  line-height: var(--line-height-title);
++}
++
++.icon {
++  width: 1.5rem;
++  height: 1.5rem;
++  fill: none;
++  stroke: currentColor;
++  stroke-width: 2.5;
++  stroke-linecap: round;
++}
+diff --git a/frontend/libs/ui-wrapper/stepper.ts b/frontend/libs/ui-wrapper/stepper.ts
+new file mode 100644
+index 0000000..483935e
+--- /dev/null
++++ b/frontend/libs/ui-wrapper/stepper.ts
+@@ -0,0 +1,46 @@
++import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
++import { UiButton } from './button';
++
++/**
++ * A number chosen with two large − / + buttons (no typing: one finger, one hand), between `min` and
++ * `max`. `valueText` is what is shown and read out for the value ("6 portions"); each change is
++ * announced politely. A button at its bound stays focusable and says it is unavailable.
++ */
++@Component({
++  selector: 'ui-stepper',
++  changeDetection: ChangeDetectionStrategy.OnPush,
++  imports: [UiButton],
++  template: `<div class="stepper" role="group" [attr.aria-label]="label()">
++    <ui-button size="large" [accessibleName]="decreaseLabel()" [disabled]="atMin()" (press)="step(-1)">
++      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
++        <path d="M5 12h14" />
++      </svg>
++    </ui-button>
++    <output class="value" aria-live="polite">{{ valueText() }}</output>
++    <ui-button size="large" [accessibleName]="increaseLabel()" [disabled]="atMax()" (press)="step(1)">
++      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
++        <path d="M5 12h14M12 5v14" />
++      </svg>
++    </ui-button>
++  </div>`,
++  styleUrl: './stepper.css',
++})
++export class UiStepper {
++  readonly value = model.required<number>();
++  readonly min = input(1);
++  readonly max = input(100);
++  /** Name of the group ("Portions"). */
++  readonly label = input.required<string>();
++  /** The value as shown and announced ("6 portions"). */
++  readonly valueText = input.required<string>();
++  readonly decreaseLabel = input.required<string>();
++  readonly increaseLabel = input.required<string>();
++
++  protected readonly atMin = computed(() => this.value() <= this.min());
++  protected readonly atMax = computed(() => this.value() >= this.max());
++
++  protected step(delta: number): void {
++    const next = Math.min(this.max(), Math.max(this.min(), this.value() + delta));
++    if (next !== this.value()) this.value.set(next);
++  }
++}
+diff --git a/frontend/libs/ui-wrapper/testing/index.ts b/frontend/libs/ui-wrapper/testing/index.ts
+index 6bd095a..5e6fd1b 100644
+--- a/frontend/libs/ui-wrapper/testing/index.ts
++++ b/frontend/libs/ui-wrapper/testing/index.ts
+@@ -303,10 +303,65 @@ export function chipsField(root: Element, label: string): ChipsHarness {
+     },
+     activeOption() {
+       const id = control.getAttribute('aria-activedescendant');
+       return id ? text(host.querySelector(`[id="${id}"]`)) : null;
+     },
+     hint: () => (host.querySelector('.hint') ? text(host.querySelector('.hint')) : null),
+     error: () => (host.querySelector('.error') ? text(host.querySelector('.error')) : null),
+     hasFocus: () => control.ownerDocument.activeElement === control,
+   };
+ }
++
++/** A modal panel (`ui-dialog`). */
++export interface PanelHarness {
++  readonly element: HTMLDialogElement;
++  isOpen(): boolean;
++  title(): string;
++  /** The text of the projected content. */
++  text(): string;
++  /** The close button. */
++  close(): ButtonHarness;
++  /** Presses Escape (the dialog's `cancel` event). */
++  escape(): void;
++}
++
++/** The modal panel under `root` (the `rank`-th one). */
++export function panel(root: Element, rank = 0): PanelHarness {
++  const element = root.querySelectorAll('ui-dialog dialog')[rank] as HTMLDialogElement | undefined;
++  if (!element) throw new Error('No panel');
++  const closing = element.querySelector(':scope > .actions ui-button');
++  if (!closing) throw new Error('Panel without a close button');
++  return {
++    element,
++    isOpen: () => element.hasAttribute('open'),
++    title: () => text(element.querySelector('h2')),
++    text: () => text(element.querySelector('.body')),
++    close: () => buttonHarness(closing),
++    escape: () => element.dispatchEvent(new Event('cancel', { cancelable: true })),
++  };
++}
++
++/** A − / + number chooser (`ui-stepper`). */
++export interface StepperHarness {
++  /** The value as shown ("6 portions"). */
++  value(): string;
++  /** Whether the value is announced when it changes. */
++  isAnnounced(): boolean;
++  decrease(): ButtonHarness;
++  increase(): ButtonHarness;
++}
++
++/** The stepper named `label` (its group name) under `root`, dialogs included. */
++export function stepper(root: Element, label: string): StepperHarness {
++  const group = [...root.querySelectorAll('ui-stepper [role="group"]')].find(
++    (g) => g.getAttribute('aria-label') === label,
++  );
++  if (!group) throw new Error(`No stepper « ${label} »`);
++  const [less, more] = [...group.querySelectorAll('ui-button')];
++  const output = group.querySelector('output');
++  return {
++    value: () => text(output),
++    isAnnounced: () => output?.getAttribute('aria-live') === 'polite',
++    decrease: () => buttonHarness(less),
++    increase: () => buttonHarness(more),
++  };
++}
+diff --git a/frontend/libs/ui-wrapper/ui-wrapper.spec.ts b/frontend/libs/ui-wrapper/ui-wrapper.spec.ts
+index 93892b1..537d13f 100644
+--- a/frontend/libs/ui-wrapper/ui-wrapper.spec.ts
++++ b/frontend/libs/ui-wrapper/ui-wrapper.spec.ts
+@@ -1,45 +1,52 @@
+ import { Component, signal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { provideRouter } from '@angular/router';
+-import { button, chipsField, field, loadingVisible, dialog, link, messages, selectField } from './testing';
++import { button, chipsField, field, loadingVisible, dialog, link, messages, panel, selectField, stepper } from './testing';
+ import { UiButton } from './button';
+ import { UiFieldText } from './text-field';
+ import { UiFieldSelect } from './select-field';
+ import { UiFieldChips } from './chips-field';
+ import { UiLoading } from './loading';
+ import { UiDialogConfirmation } from './confirm-dialog';
++import { UiDialog } from './dialog';
++import { UiStepper } from './stepper';
+ import { UiLink } from './link';
+ import { UiMessage } from './message';
+ 
+ @Component({
+-  imports: [UiButton, UiFieldText, UiFieldSelect, UiFieldChips, UiLoading, UiDialogConfirmation, UiLink, UiMessage],
++  imports: [UiButton, UiFieldText, UiFieldSelect, UiFieldChips, UiLoading, UiDialogConfirmation, UiDialog, UiStepper, UiLink, UiMessage],
+   template: `
+     <ui-field-text label="Title" [(value)]="title" [error]="error()" />
+     <ui-field-text label="Quantity" inputMode="decimal" />
+     <ui-field-text label="Step" [multiline]="true" />
+     <ui-field-text label="Tags" hint="Separated by commas" [error]="error()" />
+     <ui-field-text label="Search" [search]="true" />
+     <ui-field-chips
+       label="Tags"
+       [(values)]="tags"
+       [suggestions]="suggestions()"
+       [allowNew]="true"
+       [removeLabel]="removeLabel"
+       [newLabel]="newLabel"
+       [normalize]="normalize"
+       (typed)="typed.push($event)"
+     />
+     <ui-field-chips label="Filter" [(values)]="filter" [suggestions]="suggestions()" [removeLabel]="removeLabel" />
+     <ui-field-select label="Category" [options]="options" [(value)]="category" />
+     <ui-link to="/recipes" [query]="{ tag: 'quick' }" variant="chip" [current]="true">quick</ui-link>
+     <ui-button variant="main" [busy]="busy()" (press)="presses = presses + 1">Save</ui-button>
++    <ui-button size="large" (press)="panelOpen.set(true)">Ingredients</ui-button>
++    <ui-dialog [open]="panelOpen()" title="Ingredients" labelClose="Close" (dismiss)="closings = closings + 1; panelOpen.set(false)">
++      <p>200 g flour</p>
++      <ui-stepper label="Servings" [(value)]="servings" [valueText]="servings() + ' servings'" decreaseLabel="One less" increaseLabel="One more" [max]="5" />
++    </ui-dialog>
+     <ui-button accessibleName="Remove l'ingredient 3" (press)="open.set(true)">Remove</ui-button>
+     <ui-link to="/recipes" variant="back">My recipes</ui-link>
+     <ui-message variant="error" announcement="alert">Failure</ui-message>
+     @if (load()) {
+       <ui-loading label="Loading" />
+     }
+     <ui-dialog-confirmation
+       [open]="open()"
+       title="Delete ?"
+       text="Permanently."
+@@ -60,22 +67,25 @@ class Host {
+   readonly filter = signal<readonly string[]>([]);
+   readonly suggestions = signal<readonly string[]>([]);
+   readonly typed: string[] = [];
+   readonly removeLabel = (value: string) => `Remove ${value}`;
+   readonly newLabel = (text: string) => `Add "${text}"`;
+   readonly normalize = (text: string) => text.trim().toLowerCase();
+   readonly options = [
+     { value: 'starter', label: 'Starter' },
+     { value: 'main', label: 'Main' },
+   ];
++  readonly panelOpen = signal(false);
++  readonly servings = signal(4);
+   presses = 0;
+   cancellations = 0;
++  closings = 0;
+ }
+ 
+ describe('ui-wrapper', () => {
+   async function raise() {
+     TestBed.configureTestingModule({ imports: [Host], providers: [provideRouter([])] });
+     const fixture = TestBed.createComponent(Host);
+     document.body.appendChild(fixture.nativeElement);
+     await fixture.whenStable();
+     return { fixture, host: fixture.componentInstance, root: fixture.nativeElement as HTMLElement };
+   }
+@@ -220,11 +230,63 @@ describe('ui-wrapper', () => {
+     vi.useFakeTimers();
+     host.load.set(true);
+     fixture.detectChanges();
+     vi.advanceTimersByTime(299);
+     fixture.detectChanges();
+     expect(loadingVisible(root)).toBe(false);
+     vi.advanceTimersByTime(1);
+     fixture.detectChanges();
+     expect(loadingVisible(root)).toBe(true);
+   });
++  it('button: a large size for the buttons pressed often', async () => {
++    const { root } = await raise();
++    expect(button(root, 'Ingredients').element.classList).toContain('button--large');
++    expect(button(root, 'Save').element.classList).toContain('button--regular');
++  });
++
++  it('panel: opens with focus on close, Escape or close dismiss, focus returns to the opener', async () => {
++    const { fixture, host, root } = await raise();
++    const p = panel(root);
++    expect(p.isOpen()).toBe(false);
++    const opener = button(root, 'Ingredients');
++    opener.element.focus();
++    opener.press();
++    await fixture.whenStable();
++    expect(p.isOpen()).toBe(true);
++    expect(p.title()).toBe('Ingredients');
++    expect(p.text()).toContain('200 g flour');
++    expect(p.element.getAttribute('aria-labelledby')).toBe(p.element.querySelector('h2')?.id);
++    expect(p.close().hasFocus()).toBe(true);
++    p.escape();
++    await fixture.whenStable();
++    expect(host.closings).toBe(1);
++    expect(p.isOpen()).toBe(false);
++    expect(opener.hasFocus()).toBe(true);
++    opener.press();
++    await fixture.whenStable();
++    p.close().press();
++    await fixture.whenStable();
++    expect(host.closings).toBe(2);
++    expect(p.isOpen()).toBe(false);
++    expect(opener.hasFocus()).toBe(true);
++  });
++
++  it('stepper: − and + change the value within its bounds, announced politely', async () => {
++    const { fixture, host, root } = await raise();
++    const s = stepper(root, 'Servings');
++    expect(s.value()).toBe('4 servings');
++    expect(s.isAnnounced()).toBe(true);
++    expect(s.decrease().name).toBe('One less');
++    s.increase().press();
++    await fixture.whenStable();
++    expect(host.servings()).toBe(5);
++    expect(s.value()).toBe('5 servings');
++    expect(s.increase().isDisabled()).toBe(true);
++    s.increase().press();
++    expect(host.servings()).toBe(5);
++    host.servings.set(1);
++    await fixture.whenStable();
++    expect(s.decrease().isDisabled()).toBe(true);
++    s.decrease().press();
++    expect(host.servings()).toBe(1);
++  });
+ });
+diff --git a/frontend/public/i18n/fr.json b/frontend/public/i18n/fr.json
+index d6d324b..a5771da 100644
+--- a/frontend/public/i18n/fr.json
++++ b/frontend/public/i18n/fr.json
+@@ -1,21 +1,22 @@
+ {
+   "app": {
+     "name": "Maevidoo",
+     "goToContent": "Aller au contenu"
+   },
+   "titles": {
+     "list": "Mes recettes",
+     "new": "Nouvelle recette",
+     "recipe": "Recette",
+     "edit": "Modifier — {{title}}",
+-    "editLoading": "Modifier la recette"
++    "editLoading": "Modifier la recette",
++    "cook": "Mode cuisine"
+   },
+   "common": {
+     "myRecipes": "Mes recettes",
+     "retry": "Réessayer",
+     "servings": {
+       "one": "{{number}} portion",
+       "other": "{{number}} portions"
+     }
+   },
+   "list": {
+@@ -48,21 +49,22 @@
+     "steps": "Étapes",
+     "edit": "Modifier",
+     "deleteButton": "Supprimer",
+     "delete": {
+       "title": "Supprimer « {{title}} » ?",
+       "text": "Elle sera supprimée définitivement.",
+       "cancel": "Annuler",
+       "confirm": "Supprimer",
+       "failure": "La recette n'a pas pu être supprimée. Réessayez."
+     },
+-    "tags": "Étiquettes"
++    "tags": "Étiquettes",
++    "cook": "Cuisiner"
+   },
+   "form": {
+     "titleNew": "Nouvelle recette",
+     "titleEdit": "Modifier la recette",
+     "title": "Titre",
+     "servings": "Portions",
+     "category": "Catégorie",
+     "ingredients": "Ingrédients",
+     "ingredient": "Ingrédient {{number}}",
+     "quantity": "Quantité",
+@@ -127,12 +129,32 @@
+     }
+   },
+   "categories": {
+     "starter": "Entrée",
+     "main": "Plat",
+     "side": "Accompagnement",
+     "dessert": "Dessert",
+     "breakfast": "Petit-déjeuner",
+     "drink": "Boisson",
+     "other": "Autre"
++  },
++  "cook": {
++    "quit": "Quitter",
++    "loading": "Chargement de la recette…",
++    "error": "Impossible d'ouvrir la recette.",
++    "missing": "Cette recette n'existe plus",
++    "backToList": "Revenir à mes recettes",
++    "ingredients": "Ingrédients",
++    "closeIngredients": "Fermer",
++    "step": "Étape {{number}} sur {{total}}",
++    "previous": "Précédent",
++    "next": "Suivant",
++    "finish": "Terminer",
++    "screenMaySleep": "L'écran peut se mettre en veille",
++    "servings": {
++      "label": "Portions",
++      "less": "Une portion de moins",
++      "more": "Une portion de plus",
++      "original": "Recette prévue pour {{servings}}"
++    }
+   }
+ }
+diff --git a/frontend/src/app/app.routes.ts b/frontend/src/app/app.routes.ts
+index 006b49c..7d2db46 100644
+--- a/frontend/src/app/app.routes.ts
++++ b/frontend/src/app/app.routes.ts
+@@ -1,10 +1,11 @@
+ import { Routes } from '@angular/router';
+ 
+ // Route table: each area is mounted by a lazy import of its own routes (the area provides its
+ // domains there). This dynamic import is the only place the shared code names an area
+ // (tools/areas-check.mjs → ROUTES_TABLE).
+ export const routes: Routes = [
+   { path: '', pathMatch: 'full', redirectTo: 'recipes' },
+   { path: 'recipes', loadChildren: () => import('./recipes/recipes.routes').then((m) => m.RECIPES_ROUTES) },
++  { path: 'cook', loadChildren: () => import('./kitchen/kitchen.routes').then((m) => m.KITCHEN_ROUTES) },
+   { path: '**', redirectTo: 'recipes' },
+ ];
+diff --git a/frontend/src/app/core/format/ingredient.spec.ts b/frontend/src/app/core/format/ingredient.spec.ts
+new file mode 100644
+index 0000000..05ade0d
+--- /dev/null
++++ b/frontend/src/app/core/format/ingredient.spec.ts
+@@ -0,0 +1,16 @@
++import { formatIngredient, formatQuantity } from './ingredient';
++
++describe('ingredient formatting', () => {
++  it('writes "200 g farine", leaves out what is absent, French decimals', () => {
++    expect(formatIngredient({ quantity: 200, unit: 'g', name: 'farine' })).toBe('200 g farine');
++    expect(formatIngredient({ quantity: null, unit: null, name: 'sel' })).toBe('sel');
++    expect(formatIngredient({ quantity: 0.5, unit: null, name: 'citron' })).toBe('0,5 citron');
++    expect(formatIngredient({ quantity: null, unit: 'pincée', name: 'sel' })).toBe('pincée sel');
++  });
++
++  it('groups thousands and keeps 3 decimals at most', () => {
++    expect(formatQuantity(1_000_000).replace(/\s/g, ' ')).toBe('1 000 000');
++    expect(formatQuantity(0.3333333)).toBe('0,333');
++    expect(formatQuantity(0.001)).toBe('0,001');
++  });
++});
+diff --git a/frontend/src/app/core/format/ingredient.ts b/frontend/src/app/core/format/ingredient.ts
+new file mode 100644
+index 0000000..35c9fa5
+--- /dev/null
++++ b/frontend/src/app/core/format/ingredient.ts
+@@ -0,0 +1,26 @@
++// How a quantity and an ingredient line are written for a French reader — one implementation, used
++// by every area that shows ingredients (the recipe card, the kitchen). Pure functions, no Angular.
++
++/** Decimals a quantity may carry (the API's limit, docs/api-recipes.md). */
++export const QUANTITY_DECIMALS = 3;
++
++/** An ingredient line as shown: `name` is required; `quantity` and `unit` may be absent (null). */
++export interface IngredientLine {
++  readonly quantity: number | null;
++  readonly unit: string | null;
++  readonly name: string;
++}
++
++const NUMBER_FORMAT = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: QUANTITY_DECIMALS });
++
++/** A quantity as a French reader writes it: "0,5", "1 000 000" (3 decimals at most). */
++export function formatQuantity(quantity: number): string {
++  return NUMBER_FORMAT.format(quantity);
++}
++
++/** "200 g farine": quantity and unit left out when absent. */
++export function formatIngredient(ingredient: IngredientLine): string {
++  return [ingredient.quantity === null ? '' : formatQuantity(ingredient.quantity), ingredient.unit ?? '', ingredient.name]
++    .filter((part) => part !== '')
++    .join(' ');
++}
+diff --git a/frontend/src/app/kitchen/cook/cook-container.spec.ts b/frontend/src/app/kitchen/cook/cook-container.spec.ts
+new file mode 100644
+index 0000000..ed78bc4
+--- /dev/null
++++ b/frontend/src/app/kitchen/cook/cook-container.spec.ts
+@@ -0,0 +1,295 @@
++import { TestBed } from '@angular/core/testing';
++import { Title } from '@angular/platform-browser';
++import { appError } from '@app/shared-state/core';
++import { aButton, button, link, loadingVisible, panel, stepper, textsMessages } from '@app/ui-wrapper/testing';
++import { text } from '../../core/i18n/transloco-test';
++import { open, recipe } from '../screens.testing';
++import { CookContainer } from './cook-container';
++
++const loaded = { statusRecipe: 'success' as const, recipe: recipe() };
++const h1 = (root: HTMLElement) => root.querySelector('h1')?.textContent?.trim();
++const h2 = (root: HTMLElement) => root.querySelector('section h2')?.textContent?.trim();
++const stepText = (root: HTMLElement) => root.querySelector('.step-text')?.textContent;
++const lines = (root: Element) => [...root.querySelectorAll('ul.ingredients li')].map((li) => li.textContent?.trim());
++const live = (root: HTMLElement) => root.querySelector('p[role="status"]')?.textContent?.trim();
++
++/** Presses a key on the page, as a keyboard would. */
++function key(name: string): KeyboardEvent {
++  const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
++  document.body.dispatchEvent(event);
++  return event;
++}
++
++/** A finger move on the screen's content, from (x, y) by (dx, dy). */
++function swipe(root: HTMLElement, dx: number, dy = 0): void {
++  const area = root.querySelector('.swipe') as HTMLElement;
++  const at = (type: string, x: number, y: number) =>
++    area.dispatchEvent(
++      Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }), {
++        pointerId: 1,
++        isPrimary: true,
++      }),
++    );
++  at('pointerdown', 200, 300);
++  at('pointerup', 200 + dx, 300 + dy);
++}
++
++describe('Kitchen mode', () => {
++  // AC-1, AC-2, AC-9
++  it('opens the recipe of the address on its ingredients screen; the document title is the recipe', async () => {
++    const { facade, root } = await open('/cook/7', CookContainer, loaded);
++    expect(facade.callsOf('select')).toEqual([[7]]);
++    expect(h1(root)).toBe('Crêpes');
++    expect(h2(root)).toBe(text('cook.ingredients'));
++    expect(stepper(root, text('cook.servings.label')).value()).toBe(text('common.servings.other', { number: 4 }));
++    expect(lines(root)).toEqual(['200 g farine', '0,5 citron', 'sel']);
++    expect(TestBed.inject(Title).getTitle()).toBe('Crêpes');
++    expect(aButton(root, text('cook.previous'))).toBe(false);
++    expect(aButton(root, text('cook.ingredients'))).toBe(false);
++    expect(button(root, text('cook.next'))).toBeTruthy();
++  });
++
++  // AC-2, AC-3
++  it('one step per screen: "Step n of N", its text; Next and Previous move through the address', async () => {
++    const { root, router, stable } = await open('/cook/7?step=1', CookContainer, loaded);
++    expect(h2(root)).toBe(text('cook.step', { number: 1, total: 3 }));
++    expect(stepText(root)).toBe('Mélanger.\nLaisser reposer.');
++    button(root, text('cook.next')).press();
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=2'));
++    await stable();
++    expect(stepText(root)).toBe('Cuire.');
++    expect(live(root)).toBe(text('cook.step', { number: 2, total: 3 }));
++    button(root, text('cook.previous')).press();
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
++    button(root, text('cook.previous')).press();
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=0'));
++    await stable();
++    expect(h2(root)).toBe(text('cook.ingredients'));
++    expect(aButton(root, text('cook.previous'))).toBe(false);
++  });
++
++  // AC-3
++  it('the last step: the next button reads "Finish" and goes back to the recipe card', async () => {
++    const { root, router } = await open('/cook/7?step=3', CookContainer, loaded);
++    expect(stepText(root)).toBe('Servir chaud.');
++    expect(aButton(root, text('cook.next'))).toBe(false);
++    button(root, text('cook.finish')).press();
++    await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
++  });
++
++  // AC-3
++  it('the ← / → keys move between screens, within the bounds', async () => {
++    const { root, router, stable } = await open('/cook/7?step=0', CookContainer, loaded);
++    expect(key('ArrowLeft').defaultPrevented).toBe(false); // no screen before the ingredients
++    expect(key('ArrowRight').defaultPrevented).toBe(true);
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
++    key('ArrowLeft');
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=0'));
++    await router.navigateByUrl('/cook/7?step=3');
++    await stable();
++    expect(key('ArrowRight').defaultPrevented).toBe(false); // the last step: only "Finish" leaves
++    expect(router.url).toBe('/cook/7?step=3');
++    expect(stepText(root)).toBe('Servir chaud.');
++  });
++
++  // AC-3
++  it('a sideways swipe moves between screens; a short or mostly vertical move does not', async () => {
++    const { root, router, stable } = await open('/cook/7?step=1', CookContainer, loaded);
++    swipe(root, -30);
++    swipe(root, -80, 120);
++    await stable();
++    expect(router.url).toBe('/cook/7?step=1');
++    swipe(root, -120);
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=2'));
++    await stable();
++    swipe(root, 120);
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
++  });
++
++  // AC-3
++  it('the focus is never lost when its button goes away (Previous on reaching the ingredients)', async () => {
++    const { root, router, stable } = await open('/cook/7?step=1', CookContainer, loaded);
++    const previous = button(root, text('cook.previous'));
++    previous.element.focus();
++    previous.press();
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=0'));
++    await stable();
++    expect(button(root, text('cook.next')).hasFocus()).toBe(true);
++  });
++
++  // AC-4
++  it('"Ingredients" on a step opens them in a panel; closing it (button or Escape) gives the focus back, same step', async () => {
++    const { root, router, stable } = await open('/cook/7?step=2', CookContainer, loaded);
++    const opener = button(root, text('cook.ingredients'));
++    opener.element.focus();
++    opener.press();
++    await stable();
++    const p = panel(root);
++    expect(p.isOpen()).toBe(true);
++    expect(p.title()).toBe(text('cook.ingredients'));
++    expect(lines(p.element)).toEqual(['200 g farine', '0,5 citron', 'sel']);
++    expect(p.close().name).toBe(text('cook.closeIngredients'));
++    key('ArrowRight'); // the panel is open: the step does not change behind it
++    p.escape();
++    await stable();
++    expect(p.isOpen()).toBe(false);
++    expect(opener.hasFocus()).toBe(true);
++    opener.press();
++    await stable();
++    p.close().press();
++    await stable();
++    expect(p.isOpen()).toBe(false);
++    expect(opener.hasFocus()).toBe(true);
++    expect(router.url).toBe('/cook/7?step=2');
++    expect(stepText(root)).toBe('Cuire.');
++  });
++
++  // AC-11
++  it('servings − / +: quantities in proportion, in the address; the recipe’s own servings leave it', async () => {
++    const { facade, root, router, stable } = await open('/cook/7', CookContainer, loaded);
++    const servings = () => stepper(root, text('cook.servings.label'));
++    expect(servings().isAnnounced()).toBe(true);
++    servings().increase().press();
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7?servings=5'));
++    servings().increase().press();
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7?servings=6'));
++    await stable();
++    expect(servings().value()).toBe(text('common.servings.other', { number: 6 }));
++    expect(lines(root)).toEqual(['300 g farine', '0,75 citron', 'sel']);
++    expect(root.querySelector('.original')?.textContent?.trim()).toBe(
++      text('cook.servings.original', { servings: text('common.servings.other', { number: 4 }) }),
++    );
++    expect(facade.recipe()?.ingredients[0].quantity).toBe(200); // the recipe is not changed
++    await router.navigateByUrl('/cook/7?servings=5');
++    await stable();
++    servings().decrease().press();
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7'));
++    await stable();
++    expect(root.querySelector('.original')).toBeNull();
++  });
++
++  // AC-11
++  it('servings in the panel too; 3 decimals at most; bounds 1 and 100; an unreadable value is the recipe’s', async () => {
++    const { root, router, stable } = await open('/cook/7?step=1&servings=3', CookContainer, loaded);
++    button(root, text('cook.ingredients')).press();
++    await stable();
++    const p = panel(root);
++    expect(lines(p.element)).toEqual(['150 g farine', '0,375 citron', 'sel']);
++    stepper(p.element, text('cook.servings.label')).decrease().press();
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1&servings=2'));
++    await router.navigateByUrl('/cook/7?step=1&servings=1');
++    await stable();
++    expect(stepper(root, text('cook.servings.label')).decrease().isDisabled()).toBe(true);
++    await router.navigateByUrl('/cook/7?step=0&servings=100');
++    await stable();
++    expect(stepper(root, text('cook.servings.label')).increase().isDisabled()).toBe(true);
++    expect(lines(root)[0]).toBe(`${(5000).toLocaleString('fr-FR')} g farine`);
++    await router.navigateByUrl('/cook/7?step=0&servings=abc');
++    await stable();
++    expect(lines(root)).toEqual(['200 g farine', '0,5 citron', 'sel']);
++    await router.navigateByUrl('/cook/7?step=0&servings=101');
++    await stable();
++    expect(stepper(root, text('cook.servings.label')).value()).toBe(text('common.servings.other', { number: 4 }));
++  });
++
++  // AC-11
++  it('one serving reads in the singular; step text is never recalculated', async () => {
++    const { root, stable } = await open('/cook/7?step=1&servings=1', CookContainer, loaded);
++    expect(stepText(root)).toBe('Mélanger.\nLaisser reposer.');
++    button(root, text('cook.ingredients')).press();
++    await stable();
++    expect(stepper(root, text('cook.servings.label')).value()).toBe(text('common.servings.one', { number: 1 }));
++  });
++
++  // AC-6
++  it('the place is in the address: out of bounds → the last step, unreadable → the ingredients', async () => {
++    const { root, router, stable } = await open('/cook/7?step=99', CookContainer, loaded);
++    expect(h2(root)).toBe(text('cook.step', { number: 3, total: 3 }));
++    expect(button(root, text('cook.finish'))).toBeTruthy();
++    button(root, text('cook.previous')).press();
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=2'));
++    for (const raw of ['abc', '-1', '1.5', '']) {
++      await router.navigateByUrl(`/cook/7?step=${raw}`);
++      await stable();
++      expect(h2(root)).toBe(text('cook.ingredients'));
++    }
++  });
++
++  // AC-8
++  it('"Quit" is always there and goes back to the recipe card', async () => {
++    const { root } = await open('/cook/7?step=2', CookContainer, loaded);
++    expect(link(root, text('cook.quit')).href()).toBe('/recipes/7');
++    const loading = await reopen('/cook/7', { statusRecipe: 'loading' });
++    expect(link(loading, text('cook.quit')).href()).toBe('/recipes/7');
++  });
++
++  // AC-8
++  it('loading: the indicator after 300 ms', async () => {
++    vi.useFakeTimers();
++    try {
++      const { root, harness } = await open('/cook/7', CookContainer, { statusRecipe: 'loading' });
++      vi.advanceTimersByTime(300);
++      harness.fixture.detectChanges();
++      expect(loadingVisible(root)).toBe(true);
++      expect(root.textContent).toContain(text('cook.loading'));
++    } finally {
++      vi.useRealTimers();
++    }
++  });
++
++  // AC-8
++  it('404, or an id that is not a number: "recipe missing" and back to my recipes', async () => {
++    const { facade, root } = await open('/cook/abc', CookContainer, {
++      statusRecipe: 'error',
++      errorRecipe: appError(404, 'recipe_not_found'),
++    });
++    expect(facade.callsOf('select')).toEqual([[Number.NaN]]);
++    expect(h1(root)).toBe(text('cook.missing'));
++    expect(link(root, text('cook.backToList')).href()).toBe('/recipes');
++  });
++
++  // AC-8
++  it('unreachable or 500: "Could not open the recipe.", "Retry" asks again, "Quit" stays', async () => {
++    const { facade, root } = await open('/cook/7', CookContainer, {
++      statusRecipe: 'error',
++      errorRecipe: appError(500),
++    });
++    expect(h1(root)).toBe(text('cook.error'));
++    expect(link(root, text('cook.quit')).href()).toBe('/recipes/7');
++    button(root, text('common.retry')).press();
++    expect(facade.callsOf('select')).toEqual([[7], [7]]);
++  });
++
++  // AC-5
++  it('the screen may sleep: a discreet message says so, and the kitchen mode works on', async () => {
++    const { root, router } = await open('/cook/7', CookContainer, {
++      ...loaded,
++      screenWake: 'unavailable',
++    });
++    expect(textsMessages(root)).toEqual([text('cook.screenMaySleep')]);
++    button(root, text('cook.next')).press();
++    await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
++    const held = await reopen('/cook/7', { ...loaded, screenWake: 'held' });
++    expect(textsMessages(held)).toEqual([]);
++  });
++
++  // AC-5
++  it('leaving the kitchen mode forgets the recipe and lets the screen sleep (reset)', async () => {
++    const { facade, router } = await open('/cook/7', CookContainer, loaded);
++    expect(facade.callsOf('reset')).toEqual([]);
++    await router.navigateByUrl('/recipes/7');
++    expect(facade.callsOf('reset')).toEqual([[]]);
++  });
++
++  it('the focus goes to the heading on arrival', async () => {
++    const { root, stable } = await open('/cook/7', CookContainer, loaded);
++    await stable();
++    await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('h1')));
++  });
++});
++
++/** Opens another address in a fresh test module. */
++async function reopen(url: string, state: Parameters<typeof open>[2]): Promise<HTMLElement> {
++  TestBed.resetTestingModule();
++  return (await open(url, CookContainer, state)).root;
++}
+diff --git a/frontend/src/app/kitchen/cook/cook-container.ts b/frontend/src/app/kitchen/cook/cook-container.ts
+new file mode 100644
+index 0000000..c01174e
+--- /dev/null
++++ b/frontend/src/app/kitchen/cook/cook-container.ts
+@@ -0,0 +1,146 @@
++import {
++  ChangeDetectionStrategy,
++  Component,
++  DestroyRef,
++  Injector,
++  afterNextRender,
++  computed,
++  effect,
++  inject,
++  input,
++  signal,
++  untracked,
++  viewChild,
++} from '@angular/core';
++import { ActivatedRoute, Router } from '@angular/router';
++import { HttpStatus } from '@app/shared-state/core';
++import { FocusArrival } from '../../core/navigation/focus-arrival';
++import { TitleDocument } from '../../core/navigation/document-title';
++import { CookingFacade, ScreenWake, screenFrom, servingsFrom } from '../state/cooking';
++import { CookOpening, CookStates } from './cook-states';
++import { CookView } from './cook-view';
++
++/** "/cook/:id" as a number; anything else is NaN (shown as not found). */
++export function idFrom(raw: string | undefined): number {
++  return raw && /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
++}
++
++/**
++ * The kitchen mode of a recipe (/cook/:id?step=&servings=): the screen and the servings live in the
++ * address, so a reload or the browser history keeps the place. Changing them replaces the address
++ * (history keeps one entry per visit: "Back" leaves the kitchen mode). Opens the recipe and keeps
++ * the screen on through the facade; leaving forgets it and lets the screen sleep.
++ */
++@Component({
++  selector: 'app-cook-container',
++  changeDetection: ChangeDetectionStrategy.OnPush,
++  imports: [CookStates, CookView],
++  template: `
++    @if (opening(); as opening) {
++      <app-cook-states [state]="opening" [recipeId]="id()" (retry)="retry()" />
++    } @else if (facade.recipe(); as recipe) {
++      <app-cook-view
++        [recipe]="recipe"
++        [screen]="screen()"
++        [servings]="servingsChosen()"
++        [panelOpen]="panelOpen()"
++        [screenMaySleep]="facade.screenWake() === unavailable"
++        (previous)="go(screen() - 1)"
++        (next)="go(screen() + 1)"
++        (finish)="finish(recipe.id)"
++        (openPanel)="panelOpen.set(true)"
++        (closePanel)="panelOpen.set(false)"
++        (servingsChange)="chooseServings($event)"
++      />
++    }
++  `,
++  styles: `
++    :host {
++      display: flex;
++      flex-direction: column;
++      flex: 1 0 auto;
++    }
++  `,
++})
++export class CookContainer {
++  /** Route parameter and query parameters, bound by the router. */
++  readonly id = input.required<string>();
++  readonly step = input<string>();
++  readonly servings = input<string>();
++
++  protected readonly facade = inject(CookingFacade);
++  private readonly router = inject(Router);
++  private readonly route = inject(ActivatedRoute);
++  private readonly focus = inject(FocusArrival);
++  private readonly injector = inject(Injector);
++  private readonly view = viewChild(CookView);
++  protected readonly unavailable = ScreenWake.Unavailable;
++  protected readonly panelOpen = signal(false);
++  /** Whether the focus was put on the heading of the screen arrived on. */
++  private arrived = false;
++
++  protected readonly opening = computed<CookOpening | null>(() => {
++    if (this.facade.statusRecipe() === 'success' && this.facade.recipe()) return null;
++    if (this.facade.statusRecipe() !== 'error') return CookOpening.Loading;
++    return this.facade.errorRecipe()?.status === HttpStatus.NotFound ? CookOpening.Missing : CookOpening.Error;
++  });
++  protected readonly screen = computed(() => screenFrom(this.step(), this.facade.recipe()?.steps.length ?? 0));
++  protected readonly servingsChosen = computed(() => servingsFrom(this.servings(), this.facade.recipe()?.servings ?? 1));
++
++  constructor() {
++    const title = inject(TitleDocument);
++    // effect: opens the recipe of the address — again when the address names another one (the
++    // router reuses this screen from /cook/7 to /cook/8).
++    effect(() => {
++      const id = idFrom(this.id());
++      untracked(() => {
++        this.arrived = false;
++        this.facade.select(id);
++      });
++    });
++    // effect: the document title is the recipe's title once loaded; on arrival the focus goes to
++    // the heading of what is shown (the recipe, or the state that replaced it).
++    effect(() => {
++      const opening = this.opening();
++      const recipe = this.facade.recipe();
++      if (recipe && !opening) title.set(recipe.title);
++      if (opening !== CookOpening.Loading && !this.arrived) {
++        this.arrived = true;
++        afterNextRender(() => this.focus.focusTitle(), { injector: this.injector });
++      }
++    });
++    inject(DestroyRef).onDestroy(() => this.facade.reset());
++  }
++
++  protected retry(): void {
++    this.arrived = false;
++    this.facade.select(idFrom(this.id()));
++  }
++
++  /** Shows screen `screen` (0 = ingredients, n = step n), in place of the current one in the history. */
++  protected async go(screen: number): Promise<void> {
++    this.panelOpen.set(false);
++    await this.router.navigate([], {
++      relativeTo: this.route,
++      queryParams: { step: screen },
++      queryParamsHandling: 'merge',
++      replaceUrl: true,
++    });
++    afterNextRender(() => this.view()?.keepFocus(), { injector: this.injector });
++  }
++
++  /** The servings chosen go into the address; the recipe's own servings leave it. */
++  protected chooseServings(servings: number): void {
++    const own = this.facade.recipe()?.servings;
++    void this.router.navigate([], {
++      relativeTo: this.route,
++      queryParams: { servings: servings === own ? null : servings },
++      queryParamsHandling: 'merge',
++      replaceUrl: true,
++    });
++  }
++
++  protected finish(id: number): void {
++    void this.router.navigate(['/recipes', id]);
++  }
++}
+diff --git a/frontend/src/app/kitchen/cook/cook-states.ts b/frontend/src/app/kitchen/cook/cook-states.ts
+new file mode 100644
+index 0000000..1f59f34
+--- /dev/null
++++ b/frontend/src/app/kitchen/cook/cook-states.ts
+@@ -0,0 +1,56 @@
++import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
++import { UiButton, UiLink, UiLoading } from '@app/ui-wrapper';
++import { TranslocoPipe } from '@jsverse/transloco';
++
++/** How opening the kitchen mode went, when the recipe is not there to show. */
++export const CookOpening = {
++  Loading: 'loading',
++  Missing: 'missing',
++  Error: 'error',
++} as const;
++export type CookOpening = (typeof CookOpening)[keyof typeof CookOpening];
++
++/**
++ * The states of the kitchen mode before it can show the recipe — as on the recipe card: loading
++ * (after 300 ms), not found (404 or an id that is not a number: back to my recipes), error with
++ * "Retry". "Quit" (back to the card) stays at the top while loading and on error. The heading says
++ * the state, so arriving on it (focus on the h1) reads it out.
++ */
++@Component({
++  selector: 'app-cook-states',
++  changeDetection: ChangeDetectionStrategy.OnPush,
++  imports: [UiButton, UiLink, UiLoading, TranslocoPipe],
++  template: `
++    <header class="top">
++      @if (state() !== 'missing') {
++        <ui-link [to]="['/recipes', recipeId()]" variant="back">{{ 'cook.quit' | transloco }}</ui-link>
++      }
++    </header>
++    <div class="content">
++      @switch (state()) {
++        @case ('loading') {
++          <ui-loading [label]="'cook.loading' | transloco" />
++        }
++        @case ('missing') {
++          <h1 class="title" tabindex="-1">{{ 'cook.missing' | transloco }}</h1>
++          <div>
++            <ui-link to="/recipes">{{ 'cook.backToList' | transloco }}</ui-link>
++          </div>
++        }
++        @case ('error') {
++          <h1 class="title" tabindex="-1">{{ 'cook.error' | transloco }}</h1>
++          <div>
++            <ui-button variant="main" (press)="retry.emit()">{{ 'common.retry' | transloco }}</ui-button>
++          </div>
++        }
++      }
++    </div>
++  `,
++  styleUrl: './cook.css',
++})
++export class CookStates {
++  readonly state = input.required<CookOpening>();
++  /** The recipe's id as written in the address, for "Quit". */
++  readonly recipeId = input.required<string>();
++  readonly retry = output<void>();
++}
+diff --git a/frontend/src/app/kitchen/cook/cook-view.ts b/frontend/src/app/kitchen/cook/cook-view.ts
+new file mode 100644
+index 0000000..9d6e7be
+--- /dev/null
++++ b/frontend/src/app/kitchen/cook/cook-view.ts
+@@ -0,0 +1,200 @@
++import { NgTemplateOutlet } from '@angular/common';
++import { ChangeDetectionStrategy, Component, DOCUMENT, computed, inject, input, output, viewChild } from '@angular/core';
++import { UiBarActions, UiButton, UiDialog, UiLink, UiMessage, UiStepper } from '@app/ui-wrapper';
++import { TranslocoPipe } from '@jsverse/transloco';
++import { formatIngredient } from '../../core/format/ingredient';
++import { CookingRecipe, INGREDIENTS_SCREEN, SERVINGS_LIMITS, scaleIngredients } from '../state/cooking';
++
++/** A horizontal finger move counts as a swipe from this distance, and when mostly sideways. */
++export const SWIPE_MIN_PX = 60;
++const SWIPE_SIDEWAYS_RATIO = 1.5;
++
++/** Keys that move between screens (the arrows). */
++export const NavigationKey = {
++  Previous: 'ArrowLeft',
++  Next: 'ArrowRight',
++} as const;
++
++/**
++ * The kitchen mode (presentational): screen 0 lists the ingredients (servings − / +), screens 1..N
++ * show one step each, in large text. Two large buttons at the bottom move between screens (the next
++ * one reads "Finish" on the last step), as do a sideways swipe and the ← / → keys. On a step,
++ * "Ingredients" opens them in a panel without leaving it. "Quit" goes back to the recipe card.
++ */
++@Component({
++  selector: 'app-cook-view',
++  changeDetection: ChangeDetectionStrategy.OnPush,
++  imports: [NgTemplateOutlet, UiBarActions, UiButton, UiDialog, UiLink, UiMessage, UiStepper, TranslocoPipe],
++  host: { '(document:keydown)': 'onKey($event)' },
++  template: `
++    <header class="top">
++      <ui-link [to]="['/recipes', recipe().id]" variant="back">{{ 'cook.quit' | transloco }}</ui-link>
++      @if (!onIngredients()) {
++        <ui-button #ingredientsButton (press)="openPanel.emit()">{{ 'cook.ingredients' | transloco }}</ui-button>
++      }
++    </header>
++    <div class="content swipe" (pointerdown)="swipeStart($event)" (pointerup)="swipeEnd($event)" (pointercancel)="swipeCancel()">
++      <h1 class="title" tabindex="-1">{{ recipe().title }}</h1>
++      @if (screenMaySleep()) {
++        <ui-message variant="info" announcement="status"
++          ><p>{{ 'cook.screenMaySleep' | transloco }}</p></ui-message
++        >
++      }
++      <!-- says where the person is after each change of screen -->
++      <p class="visuellement-cache" role="status">
++        {{ position() | transloco: { number: screen(), total: total() } }}
++      </p>
++      @if (onIngredients()) {
++        <section class="screen" aria-labelledby="cook-ingredients">
++          <h2 id="cook-ingredients" class="label">{{ 'cook.ingredients' | transloco }}</h2>
++          <ng-container *ngTemplateOutlet="ingredientsBlock" />
++        </section>
++      } @else {
++        <section class="screen" aria-labelledby="cook-step">
++          <h2 id="cook-step" class="label">
++            {{ 'cook.step' | transloco: { number: screen(), total: total() } }}
++          </h2>
++          <p class="step-text">{{ stepText() }}</p>
++        </section>
++      }
++    </div>
++    <ui-bar-actions>
++      @if (!onIngredients()) {
++        <ui-button #previousButton size="large" [fullWidth]="true" (press)="previous.emit()">{{
++          'cook.previous' | transloco
++        }}</ui-button>
++      }
++      <ui-button #nextButton size="large" variant="main" [fullWidth]="true" (press)="onLast() ? finish.emit() : next.emit()">{{
++        (onLast() ? 'cook.finish' : 'cook.next') | transloco
++      }}</ui-button>
++    </ui-bar-actions>
++    <ui-dialog
++      [open]="panelOpen() && !onIngredients()"
++      [title]="'cook.ingredients' | transloco"
++      [labelClose]="'cook.closeIngredients' | transloco"
++      (dismiss)="closePanel.emit()"
++    >
++      <!-- only while open: the ingredients and their stepper are never in the page twice -->
++      @if (panelOpen() && !onIngredients()) {
++        <ng-container *ngTemplateOutlet="ingredientsBlock" />
++      }
++    </ui-dialog>
++
++    <ng-template #ingredientsBlock>
++      <div class="ingredients-block">
++        <div class="servings">
++          <ui-stepper
++            [label]="'cook.servings.label' | transloco"
++            [value]="servings()"
++            [min]="limits.min"
++            [max]="limits.max"
++            [valueText]="servingsKey(servings()) | transloco: { number: servings() }"
++            [decreaseLabel]="'cook.servings.less' | transloco"
++            [increaseLabel]="'cook.servings.more' | transloco"
++            (valueChange)="servingsChange.emit($event)"
++          />
++          @if (servings() !== recipe().servings) {
++            <p class="original">
++              {{
++                'cook.servings.original'
++                  | transloco
++                    : {
++                        servings: servingsKey(recipe().servings) | transloco: { number: recipe().servings },
++                      }
++              }}
++            </p>
++          }
++        </div>
++        <ul class="ingredients">
++          @for (line of ingredients(); track $index) {
++            <li>{{ line }}</li>
++          }
++        </ul>
++      </div>
++    </ng-template>
++  `,
++  styleUrl: './cook.css',
++})
++export class CookView {
++  readonly recipe = input.required<CookingRecipe>();
++  /** 0 = ingredients, 1..N = step n (already within bounds). */
++  readonly screen = input.required<number>();
++  readonly servings = input.required<number>();
++  readonly panelOpen = input(false);
++  /** The device cannot keep the screen on: a discreet message says so. */
++  readonly screenMaySleep = input(false);
++  readonly previous = output<void>();
++  readonly next = output<void>();
++  readonly finish = output<void>();
++  readonly openPanel = output<void>();
++  readonly closePanel = output<void>();
++  readonly servingsChange = output<number>();
++
++  protected readonly limits = SERVINGS_LIMITS;
++  protected readonly onIngredients = computed(() => this.screen() === INGREDIENTS_SCREEN);
++  protected readonly onLast = computed(() => this.screen() >= this.recipe().steps.length);
++  protected readonly stepText = computed(() => this.recipe().steps[this.screen() - 1]?.text ?? '');
++  protected readonly ingredients = computed(() =>
++    scaleIngredients(this.recipe().ingredients, this.recipe().servings, this.servings()).map(formatIngredient),
++  );
++
++  private readonly nextButton = viewChild.required<UiButton>('nextButton');
++  private readonly ingredientsButton = viewChild<UiButton>('ingredientsButton');
++  private swipe: { x: number; y: number; id: number } | null = null;
++
++  protected readonly total = computed(() => this.recipe().steps.length);
++  /** Where the person is: "Ingredients" or "Step 2 of 5" (a Transloco key). */
++  protected readonly position = computed(() => (this.onIngredients() ? 'cook.ingredients' : 'cook.step'));
++  private readonly document = inject(DOCUMENT);
++
++  /**
++   * After a change of screen: a focus left on nothing (its button is gone, e.g. "Previous" on the
++   * first screen) goes to the next button, so the keyboard never starts over from the top.
++   */
++  keepFocus(): void {
++    const active = this.document.activeElement;
++    if (!active || active === this.document.body || !active.isConnected) this.nextButton().focus();
++  }
++
++  /** Puts the focus on "Ingredients" (where the panel was opened from). */
++  focusIngredients(): void {
++    this.ingredientsButton()?.focus();
++  }
++
++  protected servingsKey(number: number): string {
++    return number < 2 ? 'common.servings.one' : 'common.servings.other';
++  }
++
++  protected onKey(event: KeyboardEvent): void {
++    if (this.panelOpen() || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
++    const target = event.target as HTMLElement | null;
++    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
++    if (event.key === NavigationKey.Next && !this.onLast()) {
++      event.preventDefault();
++      this.next.emit();
++    } else if (event.key === NavigationKey.Previous && !this.onIngredients()) {
++      event.preventDefault();
++      this.previous.emit();
++    }
++  }
++
++  protected swipeStart(event: PointerEvent): void {
++    this.swipe = event.isPrimary ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
++  }
++
++  protected swipeEnd(event: PointerEvent): void {
++    const start = this.swipe;
++    this.swipe = null;
++    if (!start || start.id !== event.pointerId) return;
++    const dx = event.clientX - start.x;
++    const dy = event.clientY - start.y;
++    if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * SWIPE_SIDEWAYS_RATIO) return;
++    // finger to the left = the next screen (the page follows the finger); never past the last step
++    if (dx < 0 && !this.onLast()) this.next.emit();
++    if (dx > 0 && !this.onIngredients()) this.previous.emit();
++  }
++
++  protected swipeCancel(): void {
++    this.swipe = null;
++  }
++}
+diff --git a/frontend/src/app/kitchen/cook/cook.css b/frontend/src/app/kitchen/cook/cook.css
+new file mode 100644
+index 0000000..13c1935
+--- /dev/null
++++ b/frontend/src/app/kitchen/cook/cook.css
+@@ -0,0 +1,91 @@
++/* Kitchen mode: read at arm's length, used with one thumb (docs/vision.md § 2). */
++:host {
++  display: flex;
++  flex-direction: column;
++  flex: 1 0 auto;
++}
++
++.top,
++.content {
++  width: 100%;
++  max-width: calc(var(--column) + 2 * var(--gutter));
++  margin: 0 auto;
++  padding-left: var(--gutter);
++  padding-right: var(--gutter);
++}
++
++.top {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: var(--space-3);
++  min-height: calc(var(--target) + var(--space-4));
++  padding-top: var(--space-2);
++}
++
++.content {
++  display: flex;
++  flex-direction: column;
++  gap: var(--space-4);
++  flex: 1 0 auto;
++  padding-top: var(--space-2);
++  padding-bottom: var(--space-8);
++}
++
++/* the browser keeps vertical scrolling; a sideways move is read as a swipe */
++.swipe {
++  touch-action: pan-y;
++}
++
++.title {
++  font-size: var(--text-sous-title);
++}
++
++.screen {
++  display: flex;
++  flex-direction: column;
++  gap: var(--space-4);
++}
++
++.label {
++  color: var(--colour-text-doux);
++  font-size: var(--text-body);
++  font-weight: var(--graisse-forte);
++}
++
++.step-text {
++  font-size: var(--text-step);
++  line-height: var(--line-height-title);
++  white-space: pre-line;
++}
++
++.ingredients-block {
++  display: flex;
++  flex-direction: column;
++  gap: var(--space-4);
++}
++
++.servings {
++  display: flex;
++  flex-direction: column;
++  gap: var(--space-2);
++}
++
++.original {
++  color: var(--colour-text-doux);
++}
++
++.ingredients {
++  display: flex;
++  flex-direction: column;
++  gap: var(--space-3);
++  padding-left: var(--space-6);
++  font-size: var(--text-sous-title);
++  line-height: var(--line-height-title);
++}
++
++@media (min-width: 600px) {
++  .step-text {
++    font-size: var(--text-step-wide);
++  }
++}
+diff --git a/frontend/src/app/kitchen/kitchen.routes.ts b/frontend/src/app/kitchen/kitchen.routes.ts
+new file mode 100644
+index 0000000..2f42b45
+--- /dev/null
++++ b/frontend/src/app/kitchen/kitchen.routes.ts
+@@ -0,0 +1,21 @@
++import { Routes } from '@angular/router';
++import { FOCUS_BY_SCREEN } from '../core/navigation/focus-arrival';
++import { provideCookingDomain } from './state/cooking';
++
++/** Routes of the kitchen area (mounted at /cook); titles are Transloco keys (core/navigation/document-title.ts). */
++export const KITCHEN_ROUTES: Routes = [
++  {
++    path: '',
++    providers: [provideCookingDomain()],
++    children: [
++      { path: '', pathMatch: 'full', redirectTo: '/recipes' },
++      {
++        path: ':id',
++        title: 'titles.cook',
++        // the screen moves the focus itself: to its heading on arrival, never on a change of step
++        data: { [FOCUS_BY_SCREEN]: true },
++        loadComponent: () => import('./cook/cook-container').then((m) => m.CookContainer),
++      },
++    ],
++  },
++];
+diff --git a/frontend/src/app/kitchen/screens.testing.ts b/frontend/src/app/kitchen/screens.testing.ts
+new file mode 100644
+index 0000000..c665383
+--- /dev/null
++++ b/frontend/src/app/kitchen/screens.testing.ts
+@@ -0,0 +1,58 @@
++// Spec helpers of the kitchen screens: open a screen by its address with the mock facade and the real
++// French texts. Specs only (excluded from the app build).
++import { Component, Type } from '@angular/core';
++import { TestBed } from '@angular/core/testing';
++import { Router, Routes, provideRouter, withComponentInputBinding } from '@angular/router';
++import { RouterTestingHarness } from '@angular/router/testing';
++import { testTranslations } from '../core/i18n/transloco-test';
++import { CookContainer } from './cook/cook-container';
++import { CookingFacade, CookingFacadeMock, CookingMockState, CookingRecipe, provideCookingDomainMock } from './state/cooking';
++
++/** Stands for the recipe card (another area): where "Quit" and "Finish" lead. */
++@Component({ template: '' })
++class Card {}
++
++/** The kitchen route, with the container loaded eagerly (no route-level domain). */
++const ROUTES: Routes = [
++  { path: 'cook/:id', component: CookContainer },
++  { path: 'recipes/:id', component: Card },
++];
++
++/** Opens `url` with the mock facade in the given state. */
++export async function open<T>(url: string, type: Type<T>, state: Partial<CookingMockState> = {}) {
++  TestBed.configureTestingModule({
++    imports: [testTranslations()],
++    providers: [provideRouter(ROUTES, withComponentInputBinding()), provideCookingDomainMock(state)],
++  });
++  const facade = TestBed.inject(CookingFacade) as CookingFacadeMock;
++  const harness = await RouterTestingHarness.create();
++  const screen = await harness.navigateByUrl(url, type);
++  await harness.fixture.whenStable();
++  const root = harness.fixture.nativeElement as HTMLElement;
++  if (!root.isConnected) document.body.appendChild(root);
++  return {
++    screen,
++    facade,
++    root,
++    harness,
++    router: TestBed.inject(Router),
++    /** Lets every pending render and promise settle. */
++    stable: () => harness.fixture.whenStable(),
++  };
++}
++
++/** A recipe as the kitchen mode reads it. */
++export function recipe(partial: Partial<CookingRecipe> = {}): CookingRecipe {
++  return {
++    id: 7,
++    title: 'Crêpes',
++    servings: 4,
++    ingredients: [
++      { quantity: 200, unit: 'g', name: 'farine' },
++      { quantity: 0.5, unit: null, name: 'citron' },
++      { quantity: null, unit: null, name: 'sel' },
++    ],
++    steps: [{ text: 'Mélanger.\nLaisser reposer.' }, { text: 'Cuire.' }, { text: 'Servir chaud.' }],
++    ...partial,
++  };
++}
+diff --git a/frontend/src/app/kitchen/state/cooking/cooking.providers.ts b/frontend/src/app/kitchen/state/cooking/cooking.providers.ts
+new file mode 100644
+index 0000000..29352fa
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/cooking.providers.ts
+@@ -0,0 +1,22 @@
++import { Provider } from '@angular/core';
++import { CookingRepository } from './data/cooking.repository';
++import { ScreenWakeLock } from './data/screen-wake';
++import { CookingFacade } from './facade/cooking.facade';
++import { CookingFacadeImpl } from './facade/cooking.facade.impl';
++import { CookingStore } from './store/cooking.store';
++import { CookingFacadeMock, CookingMockState } from './testing/cooking.facade.mock';
++
++// lifetime: route — provided by the `cook` route (kitchen.routes.ts), created when /cook is first
++// entered. The router keeps route injectors (no auto-cleanup configured), so the kitchen screen calls
++// `reset()` when it is destroyed: the recipe is forgotten and the screen wake lock released on leave.
++export function provideCookingDomain(): Provider[] {
++  return [CookingStore, CookingRepository, ScreenWakeLock, { provide: CookingFacade, useClass: CookingFacadeImpl }];
++}
++
++/**
++ * The mock facade instead of the real one, with an optional initial state. A spec reaches it with
++ * `TestBed.inject(CookingFacade) as CookingFacadeMock` (type exported by the domain's index).
++ */
++export function provideCookingDomainMock(state: Partial<CookingMockState> = {}): Provider[] {
++  return [{ provide: CookingFacade, useFactory: () => new CookingFacadeMock(state) }];
++}
+diff --git a/frontend/src/app/kitchen/state/cooking/data/cooking.dto.ts b/frontend/src/app/kitchen/state/cooking/data/cooking.dto.ts
+new file mode 100644
+index 0000000..e518fbc
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/data/cooking.dto.ts
+@@ -0,0 +1,20 @@
++// DTOs of the HTTP contract `GET /api/recipes/{id}` (docs/api-recipes.md), written by hand: only the
++// fields the kitchen mode reads. They never leave data/: the mapper turns them into models.
++
++export interface IngredientDto {
++  quantity: number | null;
++  unit: string | null;
++  name: string;
++}
++
++export interface StepDto {
++  text: string;
++}
++
++export interface RecipeDto {
++  id: number;
++  title: string;
++  servings: number;
++  ingredients: IngredientDto[];
++  steps: StepDto[];
++}
+diff --git a/frontend/src/app/kitchen/state/cooking/data/cooking.mapper.ts b/frontend/src/app/kitchen/state/cooking/data/cooking.mapper.ts
+new file mode 100644
+index 0000000..c7a3486
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/data/cooking.mapper.ts
+@@ -0,0 +1,28 @@
++import { HttpErrorResponse } from '@angular/common/http';
++import { AppError, appError } from '@app/shared-state/core';
++import { CookingRecipe } from '../model/cooking.model';
++import { RecipeDto } from './cooking.dto';
++
++export function toCookingRecipe(dto: RecipeDto): CookingRecipe {
++  return {
++    id: dto.id,
++    title: dto.title,
++    servings: dto.servings,
++    ingredients: dto.ingredients.map((i) => ({ quantity: i.quantity, unit: i.unit, name: i.name })),
++    steps: dto.steps.map((s) => ({ text: s.text })),
++  };
++}
++
++/**
++ * Any transport failure → the project's error model. `status` 0 = no answer (network); `code` is
++ * read when the body is the contract's JSON. The kitchen mode reads a recipe only: no field errors.
++ */
++export function toAppError(error: unknown): AppError {
++  if (!(error instanceof HttpErrorResponse)) return appError(0);
++  const body: unknown = error.error;
++  const code =
++    typeof body === 'object' && body !== null && typeof (body as Record<string, unknown>)['code'] === 'string'
++      ? ((body as Record<string, unknown>)['code'] as string)
++      : null;
++  return appError(error.status, code);
++}
+diff --git a/frontend/src/app/kitchen/state/cooking/data/cooking.repository.spec.ts b/frontend/src/app/kitchen/state/cooking/data/cooking.repository.spec.ts
+new file mode 100644
+index 0000000..4d68823
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/data/cooking.repository.spec.ts
+@@ -0,0 +1,67 @@
++import { provideHttpClient } from '@angular/common/http';
++import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
++import { TestBed } from '@angular/core/testing';
++import { CookingRepository } from './cooking.repository';
++
++describe('CookingRepository', () => {
++  let repository: CookingRepository;
++  let http: HttpTestingController;
++
++  beforeEach(() => {
++    TestBed.configureTestingModule({
++      providers: [CookingRepository, provideHttpClient(), provideHttpClientTesting()],
++    });
++    repository = TestBed.inject(CookingRepository);
++    http = TestBed.inject(HttpTestingController);
++  });
++
++  afterEach(() => http.verify());
++
++  it('GET /api/recipes/{id}: the fields the kitchen mode reads', async () => {
++    const read = repository.read(7);
++    const req = http.expectOne('/api/recipes/7');
++    expect(req.request.method).toBe('GET');
++    req.flush({
++      id: 7,
++      title: 'Crêpes',
++      servings: 4,
++      category: 'dessert',
++      tags: ['été'],
++      version: 2,
++      createdAt: '',
++      editedAt: '',
++      ingredients: [
++        { quantity: 200, unit: 'g', name: 'farine' },
++        { quantity: null, unit: null, name: 'sel' },
++      ],
++      steps: [{ text: 'Mélanger.' }],
++    });
++    expect(await read).toEqual({
++      id: 7,
++      title: 'Crêpes',
++      servings: 4,
++      ingredients: [
++        { quantity: 200, unit: 'g', name: 'farine' },
++        { quantity: null, unit: null, name: 'sel' },
++      ],
++      steps: [{ text: 'Mélanger.' }],
++    });
++  });
++
++  it('rejects with an AppError: 404 with its code, 500 in plain text, an aborted request', async () => {
++    const missing = repository.read(9);
++    http.expectOne('/api/recipes/9').flush({ code: 'recipe_not_found' }, { status: 404, statusText: 'Not Found' });
++    await expect(missing).rejects.toEqual({ status: 404, code: 'recipe_not_found', fields: [] });
++
++    const broken = repository.read(3);
++    http.expectOne('/api/recipes/3').flush('Bad gateway', { status: 502, statusText: 'Bad Gateway' });
++    await expect(broken).rejects.toEqual({ status: 502, code: null, fields: [] });
++
++    const controller = new AbortController();
++    const aborted = repository.read(4, controller.signal);
++    const req = http.expectOne('/api/recipes/4');
++    controller.abort();
++    expect(req.cancelled).toBe(true);
++    await expect(aborted).rejects.toMatchObject({ status: 0 });
++  });
++});
+diff --git a/frontend/src/app/kitchen/state/cooking/data/cooking.repository.ts b/frontend/src/app/kitchen/state/cooking/data/cooking.repository.ts
+new file mode 100644
+index 0000000..5c7ac46
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/data/cooking.repository.ts
+@@ -0,0 +1,27 @@
++import { HttpClient } from '@angular/common/http';
++import { Injectable, inject } from '@angular/core';
++import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
++import { CookingRecipe } from '../model/cooking.model';
++import { RecipeDto } from './cooking.dto';
++import { toAppError, toCookingRecipe } from './cooking.mapper';
++
++const BASE = '/api/recipes';
++
++/**
++ * Data access of the cooking domain over HTTP: reads one recipe. Returns a Promise of a model,
++ * accepts an AbortSignal, and rejects with an AppError (never an HTTP error).
++ */
++@Injectable()
++export class CookingRepository {
++  private readonly http = inject(HttpClient);
++
++  /** GET /api/recipes/{id} */
++  async read(id: number, signal?: AbortSignal): Promise<CookingRecipe> {
++    const request = this.http.get<RecipeDto>(`${BASE}/${id}`);
++    try {
++      return toCookingRecipe(await firstValueFrom(signal ? request.pipe(takeUntil(fromEvent(signal, 'abort'))) : request));
++    } catch (error) {
++      throw toAppError(error);
++    }
++  }
++}
+diff --git a/frontend/src/app/kitchen/state/cooking/data/screen-wake.spec.ts b/frontend/src/app/kitchen/state/cooking/data/screen-wake.spec.ts
+new file mode 100644
+index 0000000..1c3e731
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/data/screen-wake.spec.ts
+@@ -0,0 +1,149 @@
++import { TestBed } from '@angular/core/testing';
++import { ScreenWake } from '../model/cooking.model';
++import { ScreenWakeLock } from './screen-wake';
++
++/** A simulated `WakeLockSentinel`: `drop()` is the browser releasing it (page hidden). */
++class Sentinel extends EventTarget {
++  released = false;
++  async release(): Promise<void> {
++    this.released = true;
++  }
++  drop(): void {
++    this.released = true;
++    this.dispatchEvent(new Event('release'));
++  }
++}
++
++/** A simulated `navigator.wakeLock`: grants a sentinel, or refuses when `refuse` is set. */
++class WakeLockApi {
++  refuse = false;
++  readonly granted: Sentinel[] = [];
++  readonly request = vi.fn(async (type: string) => {
++    if (type !== 'screen' || this.refuse) throw new DOMException('Refused', 'NotAllowedError');
++    const sentinel = new Sentinel();
++    this.granted.push(sentinel);
++    return sentinel;
++  });
++}
++
++describe('ScreenWakeLock (Screen Wake Lock API simulated)', () => {
++  let visibility: DocumentVisibilityState;
++  let states: ScreenWake[];
++  const report = (state: ScreenWake) => states.push(state);
++
++  function install(api: WakeLockApi | undefined): ScreenWakeLock {
++    Object.defineProperty(document.defaultView!.navigator, 'wakeLock', {
++      value: api,
++      configurable: true,
++    });
++    return TestBed.configureTestingModule({ providers: [ScreenWakeLock] }).inject(ScreenWakeLock);
++  }
++
++  function show(state: DocumentVisibilityState): void {
++    visibility = state;
++    document.dispatchEvent(new Event('visibilitychange'));
++  }
++
++  /** Lets the simulated browser answer. */
++  const settle = () => new Promise((resolve) => setTimeout(resolve));
++
++  beforeEach(() => {
++    visibility = 'visible';
++    states = [];
++    Object.defineProperty(document, 'visibilityState', {
++      get: () => visibility,
++      configurable: true,
++    });
++  });
++
++  afterEach(() => {
++    delete (document as unknown as Record<string, unknown>)['visibilityState'];
++    delete (document.defaultView!.navigator as unknown as Record<string, unknown>)['wakeLock'];
++  });
++
++  it('present: keeps the screen on, and asking twice asks the browser once', async () => {
++    const api = new WakeLockApi();
++    const lock = install(api);
++    lock.hold(report);
++    lock.hold(report);
++    await settle();
++    expect(api.request).toHaveBeenCalledTimes(1);
++    expect(api.request).toHaveBeenCalledWith('screen');
++    expect(states).toEqual([ScreenWake.Held]);
++  });
++
++  it('absent: reports unavailable, and nothing throws', () => {
++    const lock = install(undefined);
++    expect(() => lock.hold(report)).not.toThrow();
++    expect(states).toEqual([ScreenWake.Unavailable]);
++    expect(() => lock.release()).not.toThrow();
++  });
++
++  it('refused: reports unavailable; granted when the page comes back into view', async () => {
++    const api = new WakeLockApi();
++    api.refuse = true;
++    const lock = install(api);
++    lock.hold(report);
++    await settle();
++    expect(states).toEqual([ScreenWake.Unavailable]);
++    api.refuse = false;
++    show('hidden');
++    show('visible');
++    await settle();
++    expect(states).toEqual([ScreenWake.Unavailable, ScreenWake.Held]);
++  });
++
++  it('visibilitychange: the lock dropped while hidden is asked again on return', async () => {
++    const api = new WakeLockApi();
++    const lock = install(api);
++    lock.hold(report);
++    await settle();
++    show('hidden');
++    api.granted[0].drop();
++    await settle();
++    expect(api.request).toHaveBeenCalledTimes(1); // a hidden page does not ask
++    show('visible');
++    await settle();
++    expect(api.request).toHaveBeenCalledTimes(2);
++    expect(states).toEqual([ScreenWake.Held, ScreenWake.Held]);
++    show('visible'); // still held: not asked again
++    await settle();
++    expect(api.request).toHaveBeenCalledTimes(2);
++  });
++
++  it('a page opened hidden asks only once it is in view', async () => {
++    const api = new WakeLockApi();
++    const lock = install(api);
++    visibility = 'hidden';
++    lock.hold(report);
++    await settle();
++    expect(api.request).not.toHaveBeenCalled();
++    show('visible');
++    await settle();
++    expect(states).toEqual([ScreenWake.Held]);
++  });
++
++  it('release: lets the screen sleep, reports off, and stops asking on return', async () => {
++    const api = new WakeLockApi();
++    const lock = install(api);
++    lock.hold(report);
++    await settle();
++    lock.release();
++    expect(api.granted[0].released).toBe(true);
++    expect(states).toEqual([ScreenWake.Held, ScreenWake.Off]);
++    show('hidden');
++    show('visible');
++    await settle();
++    expect(api.request).toHaveBeenCalledTimes(1);
++  });
++
++  it('left while the browser answers: the lock granted late is released at once', async () => {
++    const api = new WakeLockApi();
++    const lock = install(api);
++    lock.hold(report);
++    lock.release();
++    await settle();
++    expect(api.granted[0].released).toBe(true);
++    expect(states).toEqual([ScreenWake.Off]);
++  });
++});
+diff --git a/frontend/src/app/kitchen/state/cooking/data/screen-wake.ts b/frontend/src/app/kitchen/state/cooking/data/screen-wake.ts
+new file mode 100644
+index 0000000..b9dcfd4
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/data/screen-wake.ts
+@@ -0,0 +1,98 @@
++import { DOCUMENT, Injectable, inject } from '@angular/core';
++import { ScreenWake } from '../model/cooking.model';
++
++/** The part of the browser's `WakeLockSentinel` used here. */
++interface WakeLockSentinelLike {
++  release(): Promise<void>;
++  addEventListener(type: 'release', listener: () => void): void;
++}
++
++/** The part of the browser's `navigator.wakeLock` used here. */
++interface WakeLockLike {
++  request(type: 'screen'): Promise<WakeLockSentinelLike>;
++}
++
++/**
++ * Keeps the screen on while the kitchen mode is open — the only place that touches the browser's
++ * Screen Wake Lock API (`navigator.wakeLock`); the rest of the app sees `hold` / `release` and a
++ * `ScreenWake` state. The browser drops the lock when the page is hidden: it is asked again each
++ * time the page comes back into view, until `release`. A device without the API, or a refusal,
++ * reports `unavailable` — never an error.
++ */
++@Injectable()
++export class ScreenWakeLock {
++  private readonly document = inject(DOCUMENT);
++  private wanted = false;
++  private asking = false;
++  private sentinel: WakeLockSentinelLike | null = null;
++  private report: (state: ScreenWake) => void = () => undefined;
++  private readonly onVisibility = () => {
++    if (this.document.visibilityState === 'visible') void this.ask();
++  };
++
++  /**
++   * Starts keeping the screen on (again whenever the page comes back into view) and reports each
++   * outcome to `report`. Asking again while held changes nothing.
++   */
++  hold(report: (state: ScreenWake) => void): void {
++    this.report = report;
++    if (this.wanted) return;
++    this.wanted = true;
++    if (!this.api()) {
++      report(ScreenWake.Unavailable);
++      return;
++    }
++    this.document.addEventListener('visibilitychange', this.onVisibility);
++    // a hidden page may not ask: it asks when it comes into view
++    if (this.document.visibilityState !== 'hidden') void this.ask();
++  }
++
++  /** Lets the screen sleep again and stops asking; reports `off`. */
++  release(): void {
++    const wasWanted = this.wanted;
++    this.wanted = false;
++    this.document.removeEventListener('visibilitychange', this.onVisibility);
++    const sentinel = this.sentinel;
++    this.sentinel = null;
++    if (sentinel) this.let(sentinel);
++    if (wasWanted) this.report(ScreenWake.Off);
++  }
++
++  private api(): WakeLockLike | null {
++    const navigator = this.document.defaultView?.navigator as (Navigator & { wakeLock?: WakeLockLike }) | undefined;
++    return navigator?.wakeLock ?? null;
++  }
++
++  private async ask(): Promise<void> {
++    const api = this.api();
++    if (!api || !this.wanted || this.sentinel || this.asking) return;
++    this.asking = true;
++    try {
++      const sentinel = await api.request('screen');
++      if (!this.wanted) {
++        // the kitchen mode was left while the browser answered
++        this.let(sentinel);
++        return;
++      }
++      this.sentinel = sentinel;
++      // the browser releases it when the page is hidden: forget it, so it is asked again on return
++      sentinel.addEventListener('release', () => {
++        if (this.sentinel === sentinel) this.sentinel = null;
++      });
++      this.report(ScreenWake.Held);
++    } catch {
++      // refused (battery saver, policy, page not in view): the kitchen mode works without it
++      if (this.wanted) this.report(ScreenWake.Unavailable);
++    } finally {
++      this.asking = false;
++    }
++  }
++
++  private let(sentinel: WakeLockSentinelLike): void {
++    sentinel.release().then(
++      () => undefined,
++      // already released by the browser (page hidden): nothing is left to let go
++      () => undefined,
++    );
++  }
++}
+diff --git a/frontend/src/app/kitchen/state/cooking/facade/cooking.facade.impl.spec.ts b/frontend/src/app/kitchen/state/cooking/facade/cooking.facade.impl.spec.ts
+new file mode 100644
+index 0000000..de5fa99
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/facade/cooking.facade.impl.spec.ts
+@@ -0,0 +1,95 @@
++import { TestBed } from '@angular/core/testing';
++import { AppError, appError } from '@app/shared-state/core';
++import { CookingRepository } from '../data/cooking.repository';
++import { ScreenWakeLock } from '../data/screen-wake';
++import { CookingRecipe, ScreenWake } from '../model/cooking.model';
++import { CookingStore } from '../store/cooking.store';
++import { CookingFacade } from './cooking.facade';
++import { CookingFacadeImpl } from './cooking.facade.impl';
++
++const recipe = (id: number): CookingRecipe => ({
++  id,
++  title: `R${id}`,
++  servings: 4,
++  ingredients: [],
++  steps: [{ text: 'Cuire.' }],
++});
++
++/** A promise the test settles by hand. */
++function deferred<T>() {
++  let resolve!: (v: T) => void;
++  let reject!: (e: AppError) => void;
++  const promise = new Promise<T>((ok, ko) => ((resolve = ok), (reject = ko)));
++  return { promise, resolve, reject };
++}
++
++describe('CookingFacadeImpl', () => {
++  let repository: { read: ReturnType<typeof vi.fn> };
++  let screen: { hold: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn> };
++  let facade: CookingFacade;
++
++  beforeEach(() => {
++    repository = { read: vi.fn() };
++    screen = { hold: vi.fn(), release: vi.fn() };
++    TestBed.configureTestingModule({
++      providers: [
++        CookingStore,
++        { provide: CookingRepository, useValue: repository },
++        { provide: ScreenWakeLock, useValue: screen },
++        { provide: CookingFacade, useClass: CookingFacadeImpl },
++      ],
++    });
++    facade = TestBed.inject(CookingFacade);
++  });
++
++  it('select: loading, then the recipe; keeps the screen on and reports its state', async () => {
++    const d = deferred<CookingRecipe>();
++    repository.read.mockReturnValue(d.promise);
++    facade.select(7);
++    expect(repository.read.mock.calls[0][0]).toBe(7);
++    expect(facade.statusRecipe()).toBe('loading');
++    expect(screen.hold).toHaveBeenCalledTimes(1);
++    screen.hold.mock.calls[0][0](ScreenWake.Unavailable);
++    expect(facade.screenWake()).toBe('unavailable');
++    d.resolve(recipe(7));
++    await d.promise;
++    expect(facade.statusRecipe()).toBe('success');
++    expect(facade.recipe()?.title).toBe('R7');
++  });
++
++  it('select: a failure keeps its error; an id that is not a whole number is not found, without a request', async () => {
++    repository.read.mockRejectedValue(appError(500));
++    facade.select(7);
++    await vi.waitFor(() => expect(facade.statusRecipe()).toBe('error'));
++    expect(facade.errorRecipe()).toEqual(appError(500));
++    facade.select(Number.NaN);
++    expect(repository.read).toHaveBeenCalledTimes(1);
++    expect(facade.errorRecipe()).toEqual(appError(404, 'recipe_not_found'));
++  });
++
++  it('select twice: the latest wins, the first answer is dropped', async () => {
++    const first = deferred<CookingRecipe>();
++    const second = deferred<CookingRecipe>();
++    repository.read.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
++    facade.select(1);
++    facade.select(2);
++    second.resolve(recipe(2));
++    await second.promise;
++    first.resolve(recipe(1));
++    await first.promise;
++    expect(facade.recipe()?.id).toBe(2);
++  });
++
++  it('reset: forgets the recipe, drops a read in flight, lets the screen sleep', async () => {
++    const d = deferred<CookingRecipe>();
++    repository.read.mockReturnValue(d.promise);
++    facade.select(7);
++    facade.reset();
++    expect(screen.release).toHaveBeenCalledTimes(1);
++    d.resolve(recipe(7));
++    await d.promise;
++    expect(facade.recipe()).toBeNull();
++    expect(facade.statusRecipe()).toBe('idle');
++    expect(facade.screenWake()).toBe('off');
++  });
++});
+diff --git a/frontend/src/app/kitchen/state/cooking/facade/cooking.facade.impl.ts b/frontend/src/app/kitchen/state/cooking/facade/cooking.facade.impl.ts
+new file mode 100644
+index 0000000..9fa3b94
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/facade/cooking.facade.impl.ts
+@@ -0,0 +1,41 @@
++import { Injectable, computed, inject } from '@angular/core';
++import { AppError, HttpStatus, LastWins, appError } from '@app/shared-state/core';
++import { CookingRepository } from '../data/cooking.repository';
++import { ScreenWakeLock } from '../data/screen-wake';
++import { ApiErrorCode } from '../model/cooking.model';
++import { CookingStore } from '../store/cooking.store';
++import { CookingFacade } from './cooking.facade';
++
++/** Coordination of the cooking domain: reads the recipe, keeps the screen on, hands both to the store. */
++@Injectable()
++export class CookingFacadeImpl extends CookingFacade {
++  private readonly store = inject(CookingStore);
++  private readonly repository = inject(CookingRepository);
++  private readonly screen = inject(ScreenWakeLock);
++  private readonly request = new LastWins();
++
++  readonly recipe = this.store.openRecipe;
++  readonly statusRecipe = computed(() => this.store.recipe().status);
++  readonly errorRecipe = computed(() => this.store.recipe().error);
++  readonly screenWake = this.store.screenWake;
++
++  select(id: number): void {
++    const signal = this.request.next();
++    this.store.start();
++    this.screen.hold((state) => this.store.setScreenWake(state));
++    if (!Number.isSafeInteger(id) || id < 1) {
++      this.store.fail(appError(HttpStatus.NotFound, ApiErrorCode.RecipeNotFound));
++      return;
++    }
++    this.repository.read(id, signal).then(
++      (recipe) => !signal.aborted && this.store.succeed(recipe),
++      (error: AppError) => !signal.aborted && this.store.fail(error),
++    );
++  }
++
++  reset(): void {
++    this.request.cancel();
++    this.screen.release();
++    this.store.reset();
++  }
++}
+diff --git a/frontend/src/app/kitchen/state/cooking/facade/cooking.facade.ts b/frontend/src/app/kitchen/state/cooking/facade/cooking.facade.ts
+new file mode 100644
+index 0000000..976edb4
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/facade/cooking.facade.ts
+@@ -0,0 +1,25 @@
++import { Signal } from '@angular/core';
++import { AppError, Status } from '@app/shared-state/core';
++import { CookingRecipe, ScreenWake } from '../model/cooking.model';
++
++/**
++ * Public contract of the cooking domain (the kitchen mode): read-only signals and intentions.
++ * Screens inject this abstract class (it is also the injection token), never the store, the
++ * repository nor the screen wake lock.
++ */
++export abstract class CookingFacade {
++  /** The recipe opened by `select`, or null. */
++  abstract readonly recipe: Signal<CookingRecipe | null>;
++  abstract readonly statusRecipe: Signal<Status>;
++  abstract readonly errorRecipe: Signal<AppError | null>;
++  /** Whether the screen is kept on; `unavailable` when the device cannot or will not. */
++  abstract readonly screenWake: Signal<ScreenWake>;
++
++  /**
++   * Opens the kitchen mode of a recipe: reads it (a new call replaces the one in flight; an id that
++   * is not a whole number is reported as not found, 404) and keeps the screen on until `reset`.
++   */
++  abstract select(id: number): void;
++  /** Leaves the kitchen mode: forgets the recipe, abandons a read in flight, lets the screen sleep. */
++  abstract reset(): void;
++}
+diff --git a/frontend/src/app/kitchen/state/cooking/index.ts b/frontend/src/app/kitchen/state/cooking/index.ts
+new file mode 100644
+index 0000000..b6423ff
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/index.ts
+@@ -0,0 +1,7 @@
++// Public surface of the cooking domain (the kitchen mode): the facade contract, the models, the rules,
++// the providers. Nothing else is imported from outside the domain.
++export { CookingFacade } from './facade/cooking.facade';
++export * from './model/cooking.model';
++export * from './model/cooking.validators';
++export { provideCookingDomain, provideCookingDomainMock } from './cooking.providers';
++export type { CookingFacadeMock, CookingMockState } from './testing/cooking.facade.mock';
+diff --git a/frontend/src/app/kitchen/state/cooking/model/cooking.model.ts b/frontend/src/app/kitchen/state/cooking/model/cooking.model.ts
+new file mode 100644
+index 0000000..8885115
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/model/cooking.model.ts
+@@ -0,0 +1,48 @@
++// Models of the cooking domain — what the kitchen mode reads of a recipe. Pure types: no Angular, no
++// library. Same field names as the API contract (docs/api-recipes.md), separate from the DTOs of data/.
++
++/** An ingredient: `name` is required; `quantity` and `unit` may be absent (null). */
++export interface Ingredient {
++  readonly quantity: number | null;
++  readonly unit: string | null;
++  readonly name: string;
++}
++
++export interface Step {
++  readonly text: string;
++}
++
++/** The recipe being cooked, as read once when the kitchen mode opens; it is never changed from here. */
++export interface CookingRecipe {
++  readonly id: number;
++  readonly title: string;
++  readonly servings: number;
++  readonly ingredients: readonly Ingredient[];
++  readonly steps: readonly Step[];
++}
++
++/** Servings the person may cook for (the API's limits for a recipe). */
++export const SERVINGS_LIMITS = { min: 1, max: 100 } as const;
++
++/** Decimals a scaled quantity keeps at most (the API's limit for a quantity). */
++export const QUANTITY_DECIMALS = 3;
++
++/** Screen 0 of the kitchen mode is the ingredients; screen n (1..N) is step n. */
++export const INGREDIENTS_SCREEN = 0;
++
++/**
++ * Whether the screen is kept on: `off` (not asked, or released), `held` (the browser keeps it on),
++ * `unavailable` (the device has no Screen Wake Lock or refused it: the screen may go to sleep).
++ */
++export const ScreenWake = {
++  Off: 'off',
++  Held: 'held',
++  Unavailable: 'unavailable',
++} as const;
++export type ScreenWake = (typeof ScreenWake)[keyof typeof ScreenWake];
++
++/** Stable codes of a failed request — the same as the API's `code`. */
++export const ApiErrorCode = {
++  RecipeNotFound: 'recipe_not_found',
++} as const;
++export type ApiErrorCode = (typeof ApiErrorCode)[keyof typeof ApiErrorCode];
+diff --git a/frontend/src/app/kitchen/state/cooking/model/cooking.validators.spec.ts b/frontend/src/app/kitchen/state/cooking/model/cooking.validators.spec.ts
+new file mode 100644
+index 0000000..57af826
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/model/cooking.validators.spec.ts
+@@ -0,0 +1,58 @@
++import { scaleIngredients, scaleQuantity, screenFrom, servingsFrom } from './cooking.validators';
++
++describe('kitchen mode rules', () => {
++  // AC-6
++  it('reads the screen of the address: 0 = ingredients, the nearest valid one otherwise', () => {
++    expect(screenFrom('0', 3)).toBe(0);
++    expect(screenFrom('2', 3)).toBe(2);
++    expect(screenFrom('3', 3)).toBe(3);
++    expect(screenFrom('99', 3)).toBe(3);
++    expect(screenFrom('-1', 3)).toBe(0);
++    expect(screenFrom('2.5', 3)).toBe(0);
++    expect(screenFrom('abc', 3)).toBe(0);
++    expect(screenFrom('', 3)).toBe(0);
++    expect(screenFrom(null, 3)).toBe(0);
++    expect(screenFrom(undefined, 3)).toBe(0);
++    expect(screenFrom('5', 0)).toBe(0);
++  });
++
++  // AC-11
++  it('reads the servings of the address: 1 to 100, else the recipe’s own', () => {
++    expect(servingsFrom('6', 4)).toBe(6);
++    expect(servingsFrom('1', 4)).toBe(1);
++    expect(servingsFrom('100', 4)).toBe(100);
++    expect(servingsFrom('0', 4)).toBe(4);
++    expect(servingsFrom('101', 4)).toBe(4);
++    expect(servingsFrom('-2', 4)).toBe(4);
++    expect(servingsFrom('2.5', 4)).toBe(4);
++    expect(servingsFrom('six', 4)).toBe(4);
++    expect(servingsFrom(null, 4)).toBe(4);
++  });
++
++  // AC-11
++  it('scales a quantity in proportion, 3 decimals at most', () => {
++    expect(scaleQuantity(200, 4, 6)).toBe(300);
++    expect(scaleQuantity(200, 4, 4)).toBe(200);
++    expect(scaleQuantity(0.5, 4, 2)).toBe(0.25);
++    expect(scaleQuantity(1, 3, 1)).toBe(0.333);
++    expect(scaleQuantity(2, 3, 1)).toBe(0.667);
++    expect(scaleQuantity(0.1, 1, 3)).toBe(0.3); // not 0.30000000000000004
++    expect(scaleQuantity(1_000_000, 1, 100)).toBe(100_000_000);
++    expect(scaleQuantity(0.001, 100, 1)).toBe(0.001); // never rounded down to 0
++  });
++
++  // AC-11
++  it('scales every ingredient that has a quantity, leaves the others as they are', () => {
++    const ingredients = [
++      { quantity: 200, unit: 'g', name: 'farine' },
++      { quantity: null, unit: null, name: 'sel' },
++      { quantity: null, unit: 'pincée', name: 'poivre' },
++    ];
++    expect(scaleIngredients(ingredients, 4, 2)).toEqual([
++      { quantity: 100, unit: 'g', name: 'farine' },
++      { quantity: null, unit: null, name: 'sel' },
++      { quantity: null, unit: 'pincée', name: 'poivre' },
++    ]);
++    expect(ingredients[0].quantity).toBe(200); // the recipe read is not changed
++  });
++});
+diff --git a/frontend/src/app/kitchen/state/cooking/model/cooking.validators.ts b/frontend/src/app/kitchen/state/cooking/model/cooking.validators.ts
+new file mode 100644
+index 0000000..075412f
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/model/cooking.validators.ts
+@@ -0,0 +1,44 @@
++// Rules of the kitchen mode: which screen and how many servings an address asks for, and the
++// ingredients scaled to the servings chosen. Pure functions, no Angular.
++import { INGREDIENTS_SCREEN, Ingredient, QUANTITY_DECIMALS, SERVINGS_LIMITS } from './cooking.model';
++
++const WHOLE_NUMBER = /^\d+$/;
++const ROUNDING = 10 ** QUANTITY_DECIMALS;
++/** The smallest quantity that can be written with QUANTITY_DECIMALS decimals (0.001). */
++const SMALLEST_QUANTITY = 1 / ROUNDING;
++
++/**
++ * The screen an address's `?step=` opens, for a recipe of `steps` steps: 0 = ingredients, 1..steps =
++ * that step. Beyond the last step → the last one; unreadable or absent (not a whole number) → the
++ * ingredients.
++ */
++export function screenFrom(raw: string | null | undefined, steps: number): number {
++  if (!raw || !WHOLE_NUMBER.test(raw)) return INGREDIENTS_SCREEN;
++  return Math.min(Number(raw), Math.max(steps, INGREDIENTS_SCREEN));
++}
++
++/**
++ * The servings an address's `?servings=` asks for: a whole number from 1 to 100, else the recipe's
++ * own servings.
++ */
++export function servingsFrom(raw: string | null | undefined, recipeServings: number): number {
++  if (!raw || !WHOLE_NUMBER.test(raw)) return recipeServings;
++  const servings = Number(raw);
++  return servings >= SERVINGS_LIMITS.min && servings <= SERVINGS_LIMITS.max ? servings : recipeServings;
++}
++
++/**
++ * A quantity for `to` servings when the recipe gives it for `from`: in proportion, rounded to 3
++ * decimals. A quantity that would round to 0 stays at the smallest one that can be written (0.001),
++ * so an ingredient never reads "0".
++ */
++export function scaleQuantity(quantity: number, from: number, to: number): number {
++  if (from === to || from <= 0) return quantity;
++  const scaled = Math.round(((quantity * to) / from) * ROUNDING) / ROUNDING;
++  return quantity > 0 ? Math.max(scaled, SMALLEST_QUANTITY) : scaled;
++}
++
++/** The ingredients for `to` servings; an ingredient without a quantity is left as it is. */
++export function scaleIngredients(ingredients: readonly Ingredient[], from: number, to: number): Ingredient[] {
++  return ingredients.map((i) => (i.quantity === null ? i : { ...i, quantity: scaleQuantity(i.quantity, from, to) }));
++}
+diff --git a/frontend/src/app/kitchen/state/cooking/store/cooking.store.spec.ts b/frontend/src/app/kitchen/state/cooking/store/cooking.store.spec.ts
+new file mode 100644
+index 0000000..a791894
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/store/cooking.store.spec.ts
+@@ -0,0 +1,42 @@
++import { TestBed } from '@angular/core/testing';
++import { appError } from '@app/shared-state/core';
++import { CookingStore } from './cooking.store';
++
++describe('CookingStore', () => {
++  const create = () => TestBed.configureTestingModule({ providers: [CookingStore] }).inject(CookingStore);
++  const recipe = {
++    id: 7,
++    title: 'Crêpes',
++    servings: 4,
++    ingredients: [],
++    steps: [{ text: 'Cuire.' }],
++  };
++
++  it('moves the recipe through its statuses, one at a time', () => {
++    const store = create();
++    expect(store.recipe().status).toBe('idle');
++    store.start();
++    expect(store.recipe()).toEqual({ status: 'loading', value: null, error: null });
++    store.succeed(recipe);
++    expect(store.openRecipe()).toEqual(recipe);
++    store.start();
++    expect(store.openRecipe()).toBeNull(); // another recipe opening never shows the previous one
++    store.fail(appError(404, 'recipe_not_found'));
++    expect(store.recipe()).toEqual({
++      status: 'error',
++      value: null,
++      error: appError(404, 'recipe_not_found'),
++    });
++  });
++
++  it('keeps the screen state, and reset forgets everything', () => {
++    const store = create();
++    expect(store.screenWake()).toBe('off');
++    store.setScreenWake('held');
++    store.succeed(recipe);
++    expect(store.screenWake()).toBe('held');
++    store.reset();
++    expect(store.screenWake()).toBe('off');
++    expect(store.recipe().status).toBe('idle');
++  });
++});
+diff --git a/frontend/src/app/kitchen/state/cooking/store/cooking.store.ts b/frontend/src/app/kitchen/state/cooking/store/cooking.store.ts
+new file mode 100644
+index 0000000..5d9b8a0
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/store/cooking.store.ts
+@@ -0,0 +1,42 @@
++import { computed } from '@angular/core';
++import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
++import { AppError, Resource, failed, isLoading, resource, succeeded } from '@app/shared-state/core';
++import { CookingRecipe, ScreenWake } from '../model/cooking.model';
++
++/** The recipe being cooked (one status), and whether the screen is kept on. */
++export interface CookingState {
++  recipe: Resource<CookingRecipe | null>;
++  screenWake: ScreenWake;
++}
++
++const initial: CookingState = {
++  recipe: resource<CookingRecipe | null>(null),
++  screenWake: ScreenWake.Off,
++};
++
++/** Reactive state of the cooking domain — the only file that knows the state library. */
++export const CookingStore = signalStore(
++  withState(initial),
++  withComputed((store) => ({
++    /** The recipe being cooked, once loaded. */
++    openRecipe: computed(() => store.recipe().value),
++  })),
++  withMethods((store) => ({
++    /** Forgets the recipe shown and marks it as loading. */
++    start(): void {
++      patchState(store, { recipe: isLoading(initial.recipe) });
++    },
++    succeed(recipe: CookingRecipe): void {
++      patchState(store, { recipe: succeeded<CookingRecipe | null>(recipe) });
++    },
++    fail(error: AppError): void {
++      patchState(store, (state) => ({ recipe: failed(state.recipe, error) }));
++    },
++    setScreenWake(screenWake: ScreenWake): void {
++      patchState(store, { screenWake });
++    },
++    reset(): void {
++      patchState(store, initial);
++    },
++  })),
++);
+diff --git a/frontend/src/app/kitchen/state/cooking/testing/cooking.facade.mock.ts b/frontend/src/app/kitchen/state/cooking/testing/cooking.facade.mock.ts
+new file mode 100644
+index 0000000..660834e
+--- /dev/null
++++ b/frontend/src/app/kitchen/state/cooking/testing/cooking.facade.mock.ts
+@@ -0,0 +1,46 @@
++import { signal } from '@angular/core';
++import { AppError, Status } from '@app/shared-state/core';
++import { CookingFacade } from '../facade/cooking.facade';
++import { CookingRecipe, ScreenWake } from '../model/cooking.model';
++
++/** Initial state of the mock facade; every field optional. */
++export interface CookingMockState {
++  recipe: CookingRecipe | null;
++  statusRecipe: Status;
++  errorRecipe: AppError | null;
++  screenWake: ScreenWake;
++}
++
++/**
++ * Deterministic mock of CookingFacade for container specs: plain writable signals (set them to put
++ * the screen in a state) and intentions that record their calls.
++ */
++export class CookingFacadeMock extends CookingFacade {
++  readonly recipe;
++  readonly statusRecipe;
++  readonly errorRecipe;
++  readonly screenWake;
++
++  readonly calls: { intent: string; args: unknown[] }[] = [];
++
++  constructor(state: Partial<CookingMockState> = {}) {
++    super();
++    this.recipe = signal<CookingRecipe | null>(state.recipe ?? null);
++    this.statusRecipe = signal<Status>(state.statusRecipe ?? 'idle');
++    this.errorRecipe = signal<AppError | null>(state.errorRecipe ?? null);
++    this.screenWake = signal<ScreenWake>(state.screenWake ?? ScreenWake.Off);
++  }
++
++  /** The calls made to one intent, in order. */
++  callsOf(intent: string): unknown[][] {
++    return this.calls.filter((a) => a.intent === intent).map((a) => a.args);
++  }
++
++  select(id: number): void {
++    this.calls.push({ intent: 'select', args: [id] });
++  }
++
++  reset(): void {
++    this.calls.push({ intent: 'reset', args: [] });
++  }
++}
+diff --git a/frontend/src/app/recipes/detail/detail-container.spec.ts b/frontend/src/app/recipes/detail/detail-container.spec.ts
+index 132df06..4143371 100644
+--- a/frontend/src/app/recipes/detail/detail-container.spec.ts
++++ b/frontend/src/app/recipes/detail/detail-container.spec.ts
+@@ -12,20 +12,25 @@ describe('Recipe detail', () => {
+ 
+   it('opens the recipe of the address and shows it', async () => {
+     const { facade, root } = await open('/recipes/7', DetailContainer, loaded);
+     expect(facade.callsOf('select')).toEqual([[7]]);
+     expect(root.querySelector('h1')?.textContent).toContain('Crêpes');
+     expect(root.textContent).toContain(text('common.servings.other', { number: 4 }));
+     expect([...root.querySelectorAll('ul.ingredients li')].map((li) => li.textContent?.trim())).toEqual(['200 g farine', '0,5 citron', 'sel']);
+     const steps = [...root.querySelectorAll('ol li')].map((li) => li.textContent?.trim());
+     expect(steps).toEqual(['Mélanger.\nLaisser reposer.', 'Cuire.']);
+     expect(link(root, text('detail.edit')).href()).toBe('/recipes/7/edit');
++    // kitchen/T01 AC-1: "Cook" is the card's main action and opens the kitchen mode of this recipe
++    const cook = link(root, text('detail.cook'));
++    expect(cook.href()).toBe('/cook/7');
++    expect(cook.element.classList).toContain('link--main');
++    expect(link(root, text('detail.edit')).element.classList).toContain('link--secondary');
+     expect(link(root, text('common.myRecipes')).href()).toBe('/recipes');
+     expect(button(root, text('detail.deleteButton'))).toBeTruthy();
+     expect(TestBed.inject(Title).getTitle()).toBe('Crêpes');
+   });
+ 
+   // AC-3
+   it('shows the category and the tags, each a link to the list filtered on it', async () => {
+     const { root } = await open('/recipes/7', DetailContainer, {
+       ...loaded,
+       recipe: recipe({ category: 'dessert', tags: ['été', 'fait maison'] }),
+diff --git a/frontend/src/app/recipes/detail/detail-view.ts b/frontend/src/app/recipes/detail/detail-view.ts
+index b25a74e..580d5c4 100644
+--- a/frontend/src/app/recipes/detail/detail-view.ts
++++ b/frontend/src/app/recipes/detail/detail-view.ts
+@@ -1,19 +1,20 @@
+ import { ChangeDetectionStrategy, Component, computed, input, output, viewChild } from '@angular/core';
+ import { UiBarActions, UiButton, UiDialogConfirmation, UiLink, UiMessage } from '@app/ui-wrapper';
+ import { TranslocoPipe } from '@jsverse/transloco';
+ import { HeaderScreen } from '../header/header-screen';
+-import { Recipe, formatIngredient } from '../state/recipes';
++import { formatIngredient } from '../../core/format/ingredient';
++import { Recipe } from '../state/recipes';
+ 
+ /**
+  * A recipe's card (presentational): category and servings, its tags (each opens the list filtered on
+- * it), ingredients, numbered steps, "Edit" and "Delete".
++ * it), ingredients, numbered steps, "Delete", "Edit" and "Cook" (its main action: the kitchen mode).
+  */
+ @Component({
+   selector: 'app-detail-view',
+   changeDetection: ChangeDetectionStrategy.OnPush,
+   imports: [HeaderScreen, UiBarActions, UiButton, UiDialogConfirmation, UiLink, UiMessage, TranslocoPipe],
+   template: `
+     <app-header-screen [title]="recipe().title">
+       <p class="servings">
+         {{ 'categories.' + recipe().category | transloco }} ·
+         {{ (recipe().servings < 2 ? 'common.servings.one' : 'common.servings.other') | transloco: { number: recipe().servings } }}
+@@ -48,23 +49,25 @@ import { Recipe, formatIngredient } from '../state/recipes';
+     </div>
+     <ui-bar-actions>
+       @if (failureDelete()) {
+         <ui-message bar-message variant="error" announcement="alert">
+           <p>{{ 'detail.delete.failure' | transloco }}</p>
+         </ui-message>
+       }
+       <ui-button #delete [fullWidth]="true" variant="danger" (press)="requestDelete.emit()">{{
+         'detail.deleteButton' | transloco
+       }}</ui-button>
+-      <ui-link [to]="['/recipes', recipe().id, 'edit']" variant="main" [fullWidth]="true">{{
++      <ui-link [to]="['/recipes', recipe().id, 'edit']" variant="secondary" [fullWidth]="true">{{
+         'detail.edit' | transloco
+       }}</ui-link>
++      <!-- the kitchen area's address, written as text: no import crosses the border -->
++      <ui-link [to]="['/cook', recipe().id]" variant="main" [fullWidth]="true">{{ 'detail.cook' | transloco }}</ui-link>
+     </ui-bar-actions>
+     <ui-dialog-confirmation
+       [open]="confirmation()"
+       [title]="'detail.delete.title' | transloco: { title: recipe().title }"
+       [text]="'detail.delete.text' | transloco"
+       [labelCancel]="'detail.delete.cancel' | transloco"
+       [labelConfirm]="'detail.delete.confirm' | transloco"
+       variant="danger"
+       [busy]="deleteInProgress()"
+       (dismiss)="cancelDelete.emit()"
+diff --git a/frontend/src/app/recipes/form/messages.ts b/frontend/src/app/recipes/form/messages.ts
+index 316d166..ca70c4d 100644
+--- a/frontend/src/app/recipes/form/messages.ts
++++ b/frontend/src/app/recipes/form/messages.ts
+@@ -1,12 +1,13 @@
+ import { AppError, HttpStatus } from '@app/shared-state/core';
+-import { ApiErrorCode, ErrorInput, FieldErrorCode, LIMITS, formatQuantity } from '../state/recipes';
++import { formatQuantity } from '../../core/format/ingredient';
++import { ApiErrorCode, ErrorInput, FieldErrorCode, LIMITS } from '../state/recipes';
+ 
+ /** A text to show: a Transloco key and its parameters. */
+ export interface Text {
+   readonly key: string;
+   readonly params?: Record<string, string | number>;
+ }
+ 
+ /** The i18n key of an error code (`errors.<code>` of fr.json). */
+ function errorKey(code: FieldErrorCode | ApiErrorCode): string {
+   return `errors.${code}`;
+diff --git a/frontend/src/app/recipes/state/recipes/model/recipes.validators.spec.ts b/frontend/src/app/recipes/state/recipes/model/recipes.validators.spec.ts
+index cc231aa..9276cd1 100644
+--- a/frontend/src/app/recipes/state/recipes/model/recipes.validators.spec.ts
++++ b/frontend/src/app/recipes/state/recipes/model/recipes.validators.spec.ts
+@@ -1,13 +1,12 @@
+ import {
+   DraftRecipe,
+-  formatIngredient,
+   readQuantity,
+   validateInput,
+   toDraft,
+   toDisplayedLines,
+   readTags,
+   cleanTag,
+ } from './recipes.validators';
+ 
+ const draft = (partial: Partial<DraftRecipe> = {}): DraftRecipe => ({
+   title: 'Crêpes',
+@@ -174,27 +173,21 @@ describe('toDisplayedLines', () => {
+       ),
+     ).toEqual([
+       { field: 'ingredients[2].name', code: 'too_long' },
+       { field: 'steps[3].text', code: 'required' },
+       { field: 'title', code: 'required' },
+       { field: 'ingredients', code: 'list_empty' },
+     ]);
+   });
+ });
+ 
+-describe('formatting', () => {
+-  it('writes "200 g farine", leaves out what is absent, French decimals', () => {
+-    expect(formatIngredient({ quantity: 200, unit: 'g', name: 'farine' })).toBe('200 g farine');
+-    expect(formatIngredient({ quantity: null, unit: null, name: 'sel' })).toBe('sel');
+-    expect(formatIngredient({ quantity: 0.5, unit: null, name: 'citron' })).toBe('0,5 citron');
+-  });
+-
++describe('draft of a recipe', () => {
+   it('turns a recipe into a draft with a decimal comma', () => {
+     const b = toDraft({
+       id: 1, title: 'T', servings: 2, category: 'drink', version: 0, createdAt: '', editedAt: '',
+       ingredients: [{ quantity: 0.5, unit: null, name: 'lait' }], steps: [{ text: 'a' }], tags: ['été', 'rapide'],
+     });
+     expect(b).toEqual({
+       title: 'T', servings: '2', category: 'drink', ingredients: [{ quantity: '0,5', unit: '', name: 'lait' }], steps: ['a'],
+       tags: ['été', 'rapide'],
+     });
+   });
+diff --git a/frontend/src/app/recipes/state/recipes/model/recipes.validators.ts b/frontend/src/app/recipes/state/recipes/model/recipes.validators.ts
+index 809f24f..b85490e 100644
+--- a/frontend/src/app/recipes/state/recipes/model/recipes.validators.ts
++++ b/frontend/src/app/recipes/state/recipes/model/recipes.validators.ts
+@@ -148,32 +148,20 @@ export function validateInput(draft: DraftRecipe): ResultValidation {
+ export function toDisplayedLines(errors: readonly ErrorInput[], match: Match): ErrorInput[] {
+   return errors.map(({ field, code }) => ({
+     code,
+     field: field.replace(/^tags\[\d+\]$/, 'tags').replace(/^(ingredients|steps)\[(\d+)\]/, (all, list: 'ingredients' | 'steps', i: string) => {
+       const displayed = match[list][Number(i)];
+       return displayed === undefined ? all : `${list}[${displayed}]`;
+     }),
+   }));
+ }
+ 
+-/** A quantity as a French reader writes it: "0,5", "1 000 000". */
+-export function formatQuantity(quantity: number): string {
+-  return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: LIMITS.quantityDecimals }).format(quantity);
+-}
+-
+-/** "200 g farine": quantity and unit left out when absent. */
+-export function formatIngredient(ingredient: Ingredient): string {
+-  return [ingredient.quantity === null ? '' : formatQuantity(ingredient.quantity), ingredient.unit ?? '', ingredient.name]
+-    .filter((part) => part !== '')
+-    .join(' ');
+-}
+-
+ /** An empty ingredient row. */
+ export const EMPTY_INGREDIENT_LINE: LineIngredient = { quantity: '', unit: '', name: '' };
+ 
+ /** The draft of a recipe being changed: what is stored, as texts (decimal comma). */
+ export function toDraft(recipe: Recipe): DraftRecipe {
+   return {
+     title: recipe.title,
+     servings: String(recipe.servings),
+     category: recipe.category,
+     ingredients: recipe.ingredients.map((i) => ({

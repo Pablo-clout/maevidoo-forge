@@ -146,4 +146,19 @@ describe('ScreenWakeLock (Screen Wake Lock API simulated)', () => {
     expect(api.granted[0].released).toBe(true);
     expect(states).toEqual([ScreenWake.Off]);
   });
+
+  it('taken back by the system while in view: asked again at once; a refusal says unavailable', async () => {
+    const api = new WakeLockApi();
+    const lock = install(api);
+    lock.hold(report);
+    await settle();
+    api.granted[0].drop(); // battery saver, page still visible
+    await settle();
+    expect(api.request).toHaveBeenCalledTimes(2);
+    expect(states).toEqual([ScreenWake.Held, ScreenWake.Held]);
+    api.refuse = true;
+    api.granted[1].drop();
+    await settle();
+    expect(states).toEqual([ScreenWake.Held, ScreenWake.Held, ScreenWake.Unavailable]);
+  });
 });

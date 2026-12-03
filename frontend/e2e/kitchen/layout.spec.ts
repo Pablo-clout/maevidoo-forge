@@ -38,6 +38,51 @@ async function expectBarButtons(page: Page): Promise<void> {
   }
 }
 
+/** "Quit" and "Ingredients" stay at the top of the screen, whatever the scroll of the step. */
+async function expectTopBar(page: Page): Promise<void> {
+  for (const name of [fr.cook.quit, fr.cook.ingredients]) {
+    const control = page.locator('.top').getByRole(name === fr.cook.quit ? 'link' : 'button', { name });
+    const box = (await control.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height / 2);
+  }
+}
+
+/** Previous and Next share one row. */
+async function expectOneRow(page: Page): Promise<void> {
+  const boxes = await Promise.all((await page.locator('ui-bar-actions button').all()).map((b) => b.boundingBox()));
+  expect(new Set(boxes.map((b) => Math.round(b!.y))).size).toBe(1);
+}
+
+/** Scrolls the step to its end (only the step scrolls). */
+async function scrollStepToEnd(page: Page): Promise<void> {
+  await page.locator('.scroller').evaluate((e) => (e.scrollTop = e.scrollHeight));
+  const scrolled = await page.locator('.scroller').evaluate((e) => e.scrollTop);
+  expect(scrolled).toBeGreaterThan(0);
+}
+
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 360, height: 568 },
+]) {
+  test(`AC-7, AC-8 at ${viewport.width}×${viewport.height}: a long step scrolls between two bars that stay in view`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await simulateWakeLock(page, 'granted');
+    await simulateApi(page, [recipe({ steps: [{ text: 'Court.' }, { text: LONG_STEP }, { text: 'Servir.' }] })]);
+    await page.goto('/cook/1?step=2');
+    await expect(page.locator('.step-text')).toHaveText(LONG_STEP);
+    await expectNoOverflow(page);
+    await expectTopBar(page);
+    await expectBarButtons(page);
+    await expectOneRow(page);
+    await capture(page, 'step-long');
+    await scrollStepToEnd(page);
+    await expectTopBar(page);
+    await expectBarButtons(page);
+    await capture(page, 'step-long-end');
+  });
+}
+
 for (const viewport of [
   { width: 360, height: 740 },
   { width: 1280, height: 800 },
@@ -54,6 +99,7 @@ for (const viewport of [
     await page.goto('/cook/1');
     await expect(page.getByRole('listitem').first()).toBeVisible();
     await expectNoOverflow(page);
+    expect((await page.getByRole('button', { name: fr.cook.next }).boundingBox())!.width).toBeLessThanOrEqual(480);
     await expectBarButtons(page);
     await capture(page, 'ingredients');
 
@@ -73,8 +119,10 @@ for (const viewport of [
     await expectNoOverflow(page);
     await expectBarButtons(page); // the text scrolls, the buttons stay in view
     await capture(page, 'step-long');
-    await page.mouse.wheel(0, 600);
+    await scrollStepToEnd(page);
+    await expectTopBar(page);
     await expectBarButtons(page);
+    await expectOneRow(page);
     await capture(page, 'step-long-scrolled');
 
     await page.getByRole('button', { name: fr.cook.ingredients }).click();
@@ -100,5 +148,8 @@ test('AC-7: nothing overflows from 320 to 1280 px with a 2000-character step', a
     await expect(page.locator('.step-text')).toHaveText(LONG_STEP);
     await expectNoOverflow(page);
     await expectBarButtons(page);
+    await scrollStepToEnd(page);
+    await expectBarButtons(page);
+    await expect(page.getByRole('link', { name: fr.cook.quit })).toBeInViewport();
   }
 });

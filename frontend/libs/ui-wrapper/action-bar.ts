@@ -6,6 +6,7 @@ import {
   OnDestroy,
   afterNextRender,
   inject,
+  input,
   signal,
 } from '@angular/core';
 
@@ -19,11 +20,13 @@ export const MAX_STICKY_BAR_RATIO = 0.25;
  * on the root, so the page scrolls a focused field above it (`scroll-padding-bottom` in libs/styles).
  * When it would take more than a quarter of the visible height (large text, keyboard open, a long
  * message) it stops being sticky and sits at the end of the page, so it never covers the screen.
+ * `oneRow`: the buttons share one row at every width (they shrink rather than wrap), aligned at the
+ * end — for a bar of two short, frequent actions that must stay low (Previous / Next).
  */
 @Component({
   selector: 'ui-bar-actions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.in-flow]': 'inFlow()' },
+  host: { '[class.in-flow]': 'inFlow()', '[class.one-row]': 'oneRow()' },
   template: `<div class="column">
     <ng-content select="[bar-message]" />
     <div class="buttons"><ng-content /></div>
@@ -31,6 +34,8 @@ export const MAX_STICKY_BAR_RATIO = 0.25;
   styleUrl: './action-bar.css',
 })
 export class UiBarActions implements OnDestroy {
+  /** Keep the buttons on one row, never wrapped onto a second one. */
+  readonly oneRow = input(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
   private readonly root = this.document.documentElement;

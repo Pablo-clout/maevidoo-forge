@@ -104,6 +104,7 @@ export class CookContainer {
       const opening = this.opening();
       const recipe = this.facade.recipe();
       if (recipe && !opening) title.set(recipe.title);
+      else title.translate('titles.cook');
       if (opening !== CookOpening.Loading && !this.arrived) {
         this.arrived = true;
         afterNextRender(() => this.focus.focusTitle(), { injector: this.injector });

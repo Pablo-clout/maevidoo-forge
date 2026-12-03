@@ -22,13 +22,18 @@ export class CookingFacadeImpl extends CookingFacade {
   select(id: number): void {
     const signal = this.request.next();
     this.store.start();
-    this.screen.hold((state) => this.store.setScreenWake(state));
+    // the screen is kept on only over a recipe being cooked, never over a loading or error screen
+    this.screen.release();
     if (!Number.isSafeInteger(id) || id < 1) {
       this.store.fail(appError(HttpStatus.NotFound, ApiErrorCode.RecipeNotFound));
       return;
     }
     this.repository.read(id, signal).then(
-      (recipe) => !signal.aborted && this.store.succeed(recipe),
+      (recipe) => {
+        if (signal.aborted) return;
+        this.store.succeed(recipe);
+        this.screen.hold((state) => this.store.setScreenWake(state));
+      },
       (error: AppError) => !signal.aborted && this.store.fail(error),
     );
   }

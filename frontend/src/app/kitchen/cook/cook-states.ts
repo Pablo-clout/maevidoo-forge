@@ -13,7 +13,7 @@ export type CookOpening = (typeof CookOpening)[keyof typeof CookOpening];
 /**
  * The states of the kitchen mode before it can show the recipe — as on the recipe card: loading
  * (after 300 ms), not found (404 or an id that is not a number: back to my recipes), error with
- * "Retry". "Quit" (back to the card) stays at the top while loading and on error. The heading says
+ * "Retry" and back to my recipes. "Quit" (back to the card) stays at the top while loading and on error. The heading says
  * the state, so arriving on it (focus on the h1) reads it out.
  */
 @Component({
@@ -41,6 +41,9 @@ export type CookOpening = (typeof CookOpening)[keyof typeof CookOpening];
           <h1 class="title" tabindex="-1">{{ 'cook.error' | transloco }}</h1>
           <div>
             <ui-button variant="main" (press)="retry.emit()">{{ 'common.retry' | transloco }}</ui-button>
+          </div>
+          <div>
+            <ui-link to="/recipes">{{ 'cook.backToList' | transloco }}</ui-link>
           </div>
         }
       }

@@ -16,7 +16,8 @@ interface WakeLockLike {
  * Keeps the screen on while the kitchen mode is open — the only place that touches the browser's
  * Screen Wake Lock API (`navigator.wakeLock`); the rest of the app sees `hold` / `release` and a
  * `ScreenWake` state. The browser drops the lock when the page is hidden: it is asked again each
- * time the page comes back into view, until `release`. A device without the API, or a refusal,
+ * time the page comes back into view, until `release`; a lock the system takes back while the page
+ * is in view is asked again at once. A device without the API, or a refusal,
  * reports `unavailable` — never an error.
  */
 @Injectable()
@@ -75,9 +76,13 @@ export class ScreenWakeLock {
         return;
       }
       this.sentinel = sentinel;
-      // the browser releases it when the page is hidden: forget it, so it is asked again on return
+      // the browser releases it when the page is hidden (asked again on return), or the system
+      // takes it back while the page is in view (battery saver): then it is asked again at once,
+      // and a refusal reports `unavailable`
       sentinel.addEventListener('release', () => {
-        if (this.sentinel === sentinel) this.sentinel = null;
+        if (this.sentinel !== sentinel) return;
+        this.sentinel = null;
+        if (this.document.visibilityState === 'visible') void this.ask();
       });
       this.report(ScreenWake.Held);
     } catch {

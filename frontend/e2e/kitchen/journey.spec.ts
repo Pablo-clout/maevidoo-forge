@@ -40,11 +40,13 @@ test('card → cook → ingredients, servings, steps, panel, keys, swipe → fin
   await expect(page).toHaveURL(/step=1/);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(stepLabel(1, 3));
   await expect(page.getByText('Mélanger la farine et le sel.')).toBeVisible();
+  await expect(page).toHaveTitle('Crêpes de la Chandeleur'); // AC-9: kept after a change of step
 
   // AC-6: a reload keeps the place and the servings
   await page.reload();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(stepLabel(1, 3));
   await expect(page).toHaveURL(/servings=6/);
+  await expect(page).toHaveTitle('Crêpes de la Chandeleur');
 
   // AC-3: the → key, then a swipe to the left
   await page.keyboard.press('ArrowRight');
@@ -125,6 +127,7 @@ test('AC-8: missing recipe, and a failure with "Retry"', async ({ page }) => {
   await page.goto('/cook/1');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(fr.cook.error);
   await expect(page.getByRole('link', { name: fr.cook.quit })).toBeVisible();
+  await expect(page.getByRole('link', { name: fr.cook.backToList })).toBeVisible();
   api.state.failing = false;
   await page.getByRole('button', { name: fr.common.retry }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Crêpes de la Chandeleur');
