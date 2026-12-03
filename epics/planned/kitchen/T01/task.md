@@ -45,7 +45,7 @@ Demande du jour (coordinateur, pour Pablo, 2026-12-03) : développer la fonction
 - Une seule tâche : elle touche la fiche (zone recipes) pour le bouton « Cuisiner », le code partagé (routes, areas.json, formatage) et crée la zone kitchen.
 
 ## For the owner
-- Ingrédients en mode cuisine : carte posée à Pablo le 2026-12-03 ; en attendant, l'option recommandée est construite (écran Ingrédients d'abord, puis bouton Ingrédients à chaque étape).
+- Ingrédients en mode cuisine : Pablo a choisi « Écran d'ingrédients puis étapes » (carte, 2026-12-03) → AC-2, AC-4.
 - Ajustement des portions : Pablo a choisi « Oui, quantités recalculées » (carte, 2026-12-03) → AC-11.
 
 ## Load
