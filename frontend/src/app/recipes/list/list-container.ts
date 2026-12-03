@@ -53,7 +53,10 @@ export class ListContainer {
 
   protected readonly facade = inject(RecipesFacade);
 
-  /** The filter in the address; the search is cut to the API's limit (a pasted address may be longer). */
+  /**
+   * The filter in the address. The search is cut to the API's limit, so its `too_long` never shows:
+   * only a pasted address can be longer, and a cut search still finds what the person meant.
+   */
   protected readonly filter = computed<RecipeFilter>(
     () => {
       const category = this.category();
@@ -67,8 +70,14 @@ export class ListContainer {
     { equal: (a, b) => a.query === b.query && a.category === b.category && a.tag === b.tag },
   );
 
-  /** The text in the search box: follows the address, runs ahead of it while typing. */
-  protected readonly typed = linkedSignal(() => this.q() ?? '');
+  /**
+   * The text in the search box: follows the address, runs ahead of it while typing. When the address
+   * catches up with what is typed (trimmed), the typed text stays: "tarte " keeps its space.
+   */
+  protected readonly typed = linkedSignal<string, string>({
+    source: () => this.q() ?? '',
+    computation: (q, previous) => (previous && previous.value.trim() === q.trim() ? previous.value : q),
+  });
 
   protected readonly tagNames = computed(() => tagNamesOf(this.facade.tags(), this.filter().tag));
 

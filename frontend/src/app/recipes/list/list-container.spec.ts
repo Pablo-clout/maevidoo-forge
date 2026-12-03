@@ -138,6 +138,14 @@ describe('My recipes (list)', () => {
     expect(field(root, text('list.search')).value()).toBe('tarte pommes');
   });
 
+  it('a space typed at the end stays in the box when the address catches up', async () => {
+    const { root, router, stable } = await open('/recipes', ListContainer, { statusList: 'success', list: [summary(1, 'Tarte', 6)] });
+    field(root, text('list.search')).type('tarte ');
+    await vi.waitFor(() => expect(router.url).toBe('/recipes?q=tarte'));
+    await stable();
+    expect(field(root, text('list.search')).value()).toBe('tarte ');
+  });
+
   // AC-5, AC-6
   it('the filters of the address load the list; the chips keep the others and the one in force removes itself', async () => {
     const { facade, root } = await open('/recipes?q=tarte&category=dessert&tag=%C3%89t%C3%A9', ListContainer, {

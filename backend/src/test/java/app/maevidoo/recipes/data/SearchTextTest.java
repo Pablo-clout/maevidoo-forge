@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Test;
 class SearchTextTest {
 
     @Test
-    void foldsTitleIngredientsAndTagsOnePerLine() {
+    void foldsTitleTagsAndIngredientsOnePerLine() {
         assertThat(SearchText.of("Crème brûlée", List.of("Œufs", "Sucre"), List.of("été")))
-                .isEqualTo("creme brulee\noeufs\nsucre\nete");
+                .isEqualTo("creme brulee\nete\noeufs\nsucre");
     }
 
     @Test
