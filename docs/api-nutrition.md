@@ -49,15 +49,17 @@ type ChoiceResult = { ingredient: string; food: Food };   // ingredient = the na
 
 **Limits** (the same as a recipe's): `servings` integer 1..100; 1..100 ingredients; `name` 1..120; `quantity` > 0, ≤ 1 000 000, at most 3 decimals, or null; `unit` 0..20 (empty → null); `q` 1..100 (required: a blank `q` → `required`); `ingredient` 1..120; `foodCode` a code of the table, else `format`. Paging as in `api-recipes.md` (`size` 1..100, default 20). `errors[].field`: `servings`, `ingredients`, `ingredients[i].name|quantity|unit`, `q`, `page`, `size`, `ingredient`, `foodCode`. Codes: those of `FieldCode`.
 
-**Ingredient name key.** A choice is stored per ingredient name cleaned by the nutrition zone (trimmed, inner spaces reduced to one) then folded by `TextFold` as it is today (lower case, no accents, `œ`→`oe`, `æ`→`ae`), so `Œufs`, `oeufs ` and `œufs` share one choice. It applies to every recipe.
+**Ingredient name key.** A choice is stored per ingredient name under the matcher's key: the name cleaned (trimmed, inner spaces reduced to one), folded by `TextFold` (lower case, no accents, `œ`→`oe`, `æ`→`ae`), with leading articles (`de`, `d'`, `du`, `des`, `le`, `la`, `l'`, `les`) and text in brackets dropped and a plural `s`/`x` taken off each word — so `Œufs`, `oeuf ` and `d'oeufs` share one choice. A name whose key is empty → `required`; a key longer than 240 → `too_long`. It applies to every recipe. *(amended at the end review, 2026-12-03)*
 
-**Food search** (`/foods`): the foods whose folded name holds every word of `q` (folded), the names starting with the first word first, then the shorter names, then by code.
+**Food search** (`/foods`): `q` goes through the same words rule as the key (articles and brackets dropped, plural `s`/`x` tolerated); a food is listed when each of those words is found in its folded name, plural tolerated (`oeufs` finds « Oeuf cru »). Order: the names starting with the first word first, then the shorter names, then by code. A `q` with no word left → `required`. *(amended at the end review, 2026-12-03)*
 
 **Rounding.** Sums and the division by `servings` use unrounded values (unrounded grams included); rounding happens at output only.
 
 **Owner of a choice.** No accounts yet (the API listens on this machine only, `application.properties`): a choice is global, for the one cook. The sign-in task will add the user to its key.
 
-**Weights.** A quantity in `g`, `kg`, `mg` is exact. Volumes (`ml`, `cl`, `dl`, `l`) count 1 g per ml, spoons, pinches and other known units a fixed weight, a quantity without unit a typical weight per piece of the food counted (keyed by its Ciqual code, so it follows a chosen food) when one is known: all `estimated`. Anything else (`quantity` null, unknown unit, a piece with no known weight) is `unknown` and not counted. The weights per unit and per piece are data files of the zone (`backend/src/main/resources/nutrition/`), not code.
+**Weights.** A quantity in `g`, `kg`, `mg` is exact. Volumes (`ml`, `cl`, `dl`, `l`) count 1 g per ml, spoons, pinches and other known units a fixed weight, a quantity without unit a typical weight per piece of the food counted (keyed by its Ciqual code; a chosen food with none falls back to the piece weight of the automatic match) when one is known: all `estimated`. Anything else (`quantity` null, unknown unit, a piece with no known weight) is `unknown` and not counted. The weights per unit and per piece are data files of the zone (`backend/src/main/resources/nutrition/`), not code.
+
+**Matching.** The full name is tried first (default foods, then prefix), then the name without its brackets.
 
 **Values.** Ciqual's `traces` and `< x` count as 0; `-` (no value) counts as 0 and makes that nutrient `complete: false`. Energy is Ciqual's « Energie, Règlement UE N° 1169/2011 (kcal/100 g) ».
 
