@@ -1,0 +1,305 @@
+import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
+import { appError } from '@app/shared-state/core';
+import { aButton, button, field, link, loadingVisible, messages, panel, textsMessages } from '@app/ui-wrapper/testing';
+import { text } from '../../core/i18n/transloco-test';
+import { composition, open, recipe } from '../screens.testing';
+import { NutritionContainer } from './nutrition-container';
+
+const loaded = { statusRecipe: 'success' as const, recipe: recipe(), statusComposition: 'success' as const, composition: composition() };
+const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+/** A number as the screen writes it (the thousands space reads as a space once cleaned). */
+const fr = (n: number, digits = 1) => clean(new Intl.NumberFormat('fr-FR', { maximumFractionDigits: digits }).format(n));
+/** The values shown, as "label: value" lines. */
+const values = (root: HTMLElement) =>
+  [...root.querySelectorAll('dl.values .value')].map((row) => `${clean(row.querySelector('dt')?.textContent)}: ${clean(row.querySelector('dd')?.textContent)}`);
+/** The ingredients shown: their line, the food, the weight. */
+const ingredients = (root: HTMLElement) =>
+  [...root.querySelectorAll('ul.ingredients li')].map((li) => [
+    clean(li.querySelector('.ingredient__line')?.textContent),
+    clean(li.querySelector('.ingredient__food')?.textContent),
+    clean(li.querySelector('.ingredient__weight')?.textContent),
+  ]);
+const ingredientButton = (root: HTMLElement, rank: number) => {
+  const host = root.querySelectorAll('ul.ingredients li')[rank];
+  const element = host?.querySelector('button');
+  if (!element) throw new Error(`No ingredient ${rank}`);
+  return element;
+};
+const nutrient = (key: string) => text(`nutrition.nutrients.${key}`);
+const g = (value: number) => text('nutrition.units.g', { value: fr(value) });
+
+describe('Nutrition screen', () => {
+  // AC-2
+  it('opens the recipe of the address: the values of one serving, in the order of the label', async () => {
+    const { facade, root } = await open('/nutrition/7', NutritionContainer, loaded);
+    expect(facade.callsOf('select')).toEqual([[7]]);
+    expect(clean(root.querySelector('h1')?.textContent)).toBe(text('nutrition.title'));
+    expect(clean(root.querySelector('.recipe')?.textContent)).toBe(`Crêpes · ${text('common.servings.other', { number: 4 })}`);
+    expect(clean(root.querySelector('#nutrition-values')?.textContent)).toBe(
+      text('nutrition.valuesFor', { servings: text('common.servings.one', { number: 1 }) }),
+    );
+    expect(values(root)).toEqual([
+      `${nutrient('energyKcal')}: ${text('nutrition.units.kcal', { value: '309' })}`,
+      `${nutrient('carbohydrates')}: ${g(200)}`,
+      `${nutrient('sugars')}: ${g(12.3)}`,
+      `${nutrient('protein')}: ${g(10.1)}`,
+      `${nutrient('fat')}: ${g(30.1)}`,
+      `${nutrient('saturatedFat')}: ${g(10.2)}`,
+      `${nutrient('fibre')}: ${g(2)} ${text('nutrition.incompleteMark')}(${text('nutrition.incompleteValue')})`,
+      `${nutrient('salt')}: ${g(2.4)}`,
+    ]);
+    expect(link(root, text('nutrition.back')).href()).toBe('/recipes/7');
+    expect(TestBed.inject(Title).getTitle()).toBe(text('titles.nutritionOf', { title: 'Crêpes' }));
+    expect(document.activeElement).toBe(root.querySelector('h1'));
+  });
+
+  // AC-2
+  it('"Per serving" / "Whole recipe": a toggle that changes the values shown', async () => {
+    const { root, router, stable } = await open('/nutrition/7', NutritionContainer, loaded);
+    const perServing = button(root, text('nutrition.perServing'));
+    const whole = button(root, text('nutrition.whole'));
+    expect(perServing.isPressed()).toBe(true);
+    expect(whole.isPressed()).toBe(false);
+    whole.press();
+    await stable();
+    expect(button(root, text('nutrition.whole')).isPressed()).toBe(true);
+    expect(button(root, text('nutrition.perServing')).isPressed()).toBe(false);
+    expect(values(root)[0]).toBe(`${nutrient('energyKcal')}: ${text('nutrition.units.kcal', { value: fr(1234, 0) })}`);
+    expect(clean(root.querySelector('#nutrition-values')?.textContent)).toBe(
+      text('nutrition.valuesFor', { servings: text('common.servings.other', { number: 4 }) }),
+    );
+    expect(root.querySelector('.note')).toBeNull(); // the whole recipe's values are all complete
+    expect(router.url).toBe('/nutrition/7'); // not in the address
+    button(root, text('nutrition.perServing')).press();
+    await stable();
+    expect(values(root)[0]).toContain('309');
+  });
+
+  // AC-3, AC-6
+  it('under the values: the incomplete note, estimated and uncounted sentences, the source; then each ingredient', async () => {
+    const { root } = await open('/nutrition/7', NutritionContainer, loaded);
+    expect(clean(root.querySelector('.note')?.textContent)).toBe(`${text('nutrition.incompleteMark')} ${text('nutrition.incomplete')}`);
+    expect(textsMessages(root)).toEqual([`${text('nutrition.estimated')}${text('nutrition.uncounted.other', { number: 2 })}`]);
+    expect(clean(root.querySelector('.source')?.textContent)).toBe(text('nutrition.source'));
+    expect(text('nutrition.source')).toContain('Anses. 2025. Table de composition nutritionnelle des aliments Ciqual');
+    expect(ingredients(root)).toEqual([
+      ['250 g farine', 'Farine de blé tendre ou froment T55', text('nutrition.weight.exact', { grams: '250' })],
+      ['3 œufs', `Œuf, cru · ${text('nutrition.chosen')}`, text('nutrition.weight.estimated', { grams: '150' })],
+      ['sel', 'Sel blanc alimentaire', text('nutrition.weight.uncounted')],
+      ['1 pincée poudre de perlimpinpin', text('nutrition.noFood'), text('nutrition.weight.uncounted')],
+    ]);
+    expect(text('nutrition.weight.estimated', { grams: '150' })).toBe('≈ 150 g');
+    expect(text('nutrition.weight.uncounted')).toBe('non compté');
+  });
+
+  // AC-3
+  it('nothing estimated, one ingredient not counted, all complete: one sentence, no note', async () => {
+    const all = composition({ estimated: false, uncounted: 1 });
+    const { root } = await open('/nutrition/7', NutritionContainer, { ...loaded, composition: { ...all, perServing: all.total } });
+    expect(textsMessages(root)).toEqual([text('nutrition.uncounted.one', { number: 1 })]);
+    expect(root.querySelector('.note')).toBeNull();
+    expect(root.textContent).not.toContain(text('nutrition.incompleteMark'));
+  });
+
+  // AC-4
+  it('pressing an ingredient opens its food picker, searched at once with its name, focus in the field', async () => {
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, loaded);
+    ingredientButton(root, 0).focus();
+    ingredientButton(root, 0).click();
+    await stable();
+    const p = panel(root);
+    expect(p.isOpen()).toBe(true);
+    expect(p.title()).toBe(text('nutrition.picker.title', { name: 'farine' }));
+    expect(p.text()).toContain(text('nutrition.picker.current', { food: 'Farine de blé tendre ou froment T55' }));
+    expect(facade.callsOf('search')).toEqual([['farine']]);
+    const search = field(p.element, text('nutrition.picker.search'));
+    expect(search.value()).toBe('farine');
+    expect(search.kind()).toBe('search');
+    await vi.waitFor(() => expect(search.hasFocus()).toBe(true));
+    expect(aButton(p.element, text('nutrition.picker.automatic'))).toBe(false); // automatic match: nothing to undo
+
+    search.type('farine de blé');
+    await vi.waitFor(() => expect(facade.callsOf('search')).toEqual([['farine'], ['farine de blé']]));
+  });
+
+  // AC-4
+  it('choosing a food saves it, closes the panel and gives the focus back to the ingredient', async () => {
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, {
+      ...loaded,
+      statusFoods: 'success',
+      foods: [
+        { code: '9410', name: 'Farine de blé tendre ou froment T55' },
+        { code: '9440', name: 'Farine de blé tendre ou froment T65' },
+      ],
+    });
+    const opener = ingredientButton(root, 0);
+    opener.focus();
+    opener.click();
+    await stable();
+    const p = panel(root);
+    expect(button(p.element, 'Farine de blé tendre ou froment T55').isPressed()).toBe(true);
+    expect(button(p.element, 'Farine de blé tendre ou froment T65').isPressed()).toBe(false);
+    button(p.element, 'Farine de blé tendre ou froment T65').press();
+    await stable();
+    expect(facade.callsOf('save')).toEqual([[{ ingredient: 'farine', foodCode: '9440' }]]);
+    await vi.waitFor(() => expect(p.isOpen()).toBe(false));
+    await stable();
+    expect(document.activeElement).toBe(ingredientButton(root, 0));
+  });
+
+  // AC-4
+  it('a chosen food offers "Back to the automatic choice": DELETE, then the panel closes', async () => {
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, loaded);
+    ingredientButton(root, 1).click();
+    await stable();
+    const p = panel(root);
+    expect(p.title()).toBe(text('nutrition.picker.title', { name: 'œufs' }));
+    button(p.element, text('nutrition.picker.automatic')).press();
+    await stable();
+    expect(facade.callsOf('remove')).toEqual([['œufs']]);
+    await vi.waitFor(() => expect(p.isOpen()).toBe(false));
+  });
+
+  // AC-4
+  it('Escape or "Close" shuts the panel without saving; the focus goes back to the ingredient', async () => {
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, loaded);
+    ingredientButton(root, 2).click();
+    await stable();
+    const p = panel(root);
+    expect(p.close().name).toBe(text('nutrition.picker.close'));
+    // Escape in the search field closes at once (a search field would first clear itself)
+    field(p.element, text('nutrition.picker.search')).key('Escape');
+    await stable();
+    expect(p.isOpen()).toBe(false);
+    ingredientButton(root, 2).click();
+    await stable();
+    p.escape();
+    await stable();
+    expect(p.isOpen()).toBe(false);
+    await vi.waitFor(() => expect(document.activeElement).toBe(ingredientButton(root, 2)));
+    ingredientButton(root, 2).click();
+    await stable();
+    p.close().press();
+    await stable();
+    expect(p.isOpen()).toBe(false);
+    expect(facade.callsOf('save')).toEqual([]);
+  });
+
+  // AC-5
+  it('a failed save keeps the panel open with what was typed, says so, and "Retry" sends it again', async () => {
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, {
+      ...loaded,
+      statusFoods: 'success',
+      foods: [{ code: '9440', name: 'Farine T65' }],
+      choiceSucceeds: false,
+    });
+    ingredientButton(root, 0).click();
+    await stable();
+    const p = panel(root);
+    button(p.element, 'Farine T65').press();
+    await stable();
+    expect(p.isOpen()).toBe(true);
+    expect(messages(p.element).map((m) => [m.text(), m.role()])).toEqual([[text('nutrition.picker.saveError'), 'alert']]);
+    expect(field(p.element, text('nutrition.picker.search')).value()).toBe('farine');
+    facade.choiceSucceeds = true;
+    button(p.element, text('common.retry')).press();
+    await stable();
+    expect(facade.callsOf('save')).toEqual([
+      [{ ingredient: 'farine', foodCode: '9440' }],
+      [{ ingredient: 'farine', foodCode: '9440' }],
+    ]);
+    await vi.waitFor(() => expect(p.isOpen()).toBe(false));
+  });
+
+  // AC-4, AC-5
+  it('the picker says when it searches, finds nothing, fails (with "Retry"), or has nothing to search; it ignores presses while saving', async () => {
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, { ...loaded, statusFoods: 'loading' });
+    ingredientButton(root, 0).click();
+    await stable();
+    const p = panel(root);
+    await vi.waitFor(() => expect(loadingVisible(p.element)).toBe(true));
+    facade.statusFoods.set('success');
+    await stable();
+    expect(p.text()).toContain(text('nutrition.picker.empty'));
+    facade.statusFoods.set('error');
+    await stable();
+    expect(textsMessages(p.element)).toEqual([text('nutrition.picker.searchError')]);
+    button(p.element, text('common.retry')).press();
+    expect(facade.callsOf('search').at(-1)).toEqual(['farine']);
+    facade.statusFoods.set('idle');
+    await stable();
+    expect(p.text()).toContain(text('nutrition.picker.blank'));
+    facade.foods.set([{ code: '1', name: 'Farine T80' }]);
+    facade.statusFoods.set('success');
+    facade.statusChoice.set('loading');
+    await stable();
+    const food = button(p.element, 'Farine T80');
+    expect(food.isBusy()).toBe(true);
+    food.press();
+    expect(facade.callsOf('save')).toEqual([]);
+  });
+
+  // AC-5
+  it('computing: a loading message; failing: a message and "Retry"; the values shown before stay', async () => {
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, {
+      ...loaded,
+      composition: null,
+      statusComposition: 'loading',
+    });
+    await vi.waitFor(() => expect(loadingVisible(root)).toBe(true));
+    facade.statusComposition.set('error');
+    facade.errorComposition.set(appError(0));
+    await stable();
+    expect(messages(root).map((m) => [m.text(), m.role()])).toEqual([[text('nutrition.computeError'), 'alert']]);
+    expect(loadingVisible(root)).toBe(false);
+    button(root, text('common.retry')).press();
+    expect(facade.callsOf('load')).toEqual([[]]);
+    facade.composition.set(composition());
+    await stable();
+    expect(textsMessages(root)[0]).toBe(text('nutrition.computeError'));
+    expect(values(root)).toHaveLength(8); // nothing lost
+  });
+
+  // AC-5
+  it('a recipe without an ingredient: a message, no values, nothing to press', async () => {
+    const { root } = await open('/nutrition/7', NutritionContainer, {
+      statusRecipe: 'success',
+      recipe: recipe({ ingredients: [] }),
+    });
+    expect(textsMessages(root)).toEqual([text('nutrition.noIngredient')]);
+    expect(root.querySelector('dl.values')).toBeNull();
+    expect(loadingVisible(root)).toBe(false);
+  });
+
+  // AC-5
+  it('404, or an id that is not a number: "recipe missing" and a link back to the list', async () => {
+    const { facade, root } = await open('/nutrition/abc', NutritionContainer, {
+      statusRecipe: 'error',
+      errorRecipe: appError(404, 'recipe_not_found'),
+    });
+    expect(facade.callsOf('select')).toEqual([[Number.NaN]]);
+    expect(clean(root.querySelector('h1')?.textContent)).toBe(text('nutrition.missing'));
+    expect(link(root, text('nutrition.backToList')).href()).toBe('/recipes');
+    expect(TestBed.inject(Title).getTitle()).toBe(text('titles.nutrition'));
+  });
+
+  // AC-5
+  it('loading, then unreachable or 500: "Could not open the recipe." and "Retry"', async () => {
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, { statusRecipe: 'loading' });
+    await vi.waitFor(() => expect(loadingVisible(root)).toBe(true));
+    expect(link(root, text('nutrition.back')).href()).toBe('/recipes/7');
+    facade.statusRecipe.set('error');
+    facade.errorRecipe.set(appError(500));
+    await stable();
+    expect(clean(root.querySelector('h1')?.textContent)).toBe(text('nutrition.error'));
+    button(root, text('common.retry')).press();
+    expect(facade.callsOf('select')).toEqual([[7], [7]]);
+  });
+
+  it('leaving the screen forgets the recipe', async () => {
+    const { facade, router } = await open('/nutrition/7', NutritionContainer, loaded);
+    await router.navigateByUrl('/recipes/7');
+    expect(facade.callsOf('reset')).toEqual([[]]);
+  });
+});

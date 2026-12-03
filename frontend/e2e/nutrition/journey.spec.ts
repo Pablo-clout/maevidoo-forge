@@ -1,0 +1,146 @@
+import { Locator, Page, expect, test } from '@playwright/test';
+import fr from '../../public/i18n/fr.json' with { type: 'json' };
+import { recipe, simulateApi } from './api-simulated';
+
+// The nutrition screen at 360 px: from the recipe card to the values, a change of food, the values
+// computed again (AC-8), and its failures.
+const t = (template: string, params: Record<string, string | number>) =>
+  template.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params[name]));
+/** The value shown for a nutrient ("324 kcal"); the thousands separator reads as a plain space. */
+const value = (page: Page, key: keyof typeof fr.nutrition.nutrients) =>
+  page.locator('dl.values .value').filter({ has: page.getByText(fr.nutrition.nutrients[key], { exact: true }) }).locator('dd');
+const ingredient = (page: Page, line: string): Locator => page.locator('ul.ingredients li').filter({ hasText: line }).getByRole('button');
+
+test('AC-8: card → values → change the food of an ingredient → values computed again', async ({ page }) => {
+  const api = await simulateApi(page, [recipe()]);
+
+  // AC-1: a secondary link on the card; "Cook" stays the main action
+  await page.goto('/recipes/1');
+  await expect(page.getByRole('link', { name: fr.detail.cook })).toHaveClass(/link--main/);
+  await page.getByRole('link', { name: fr.detail.nutrition }).click();
+  await expect(page).toHaveURL(/\/nutrition\/1$/);
+
+  // AC-2: one serving's values, read from the recipe then the composition
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(fr.nutrition.title);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page).toHaveTitle(t(fr.titles.nutritionOf, { title: 'Crêpes de la Chandeleur' }));
+  await expect(value(page, 'energyKcal')).toHaveText('324 kcal');
+  // the card read the recipe first; the screen reads it again, then sends it
+  expect(api.state.requests.slice(1, 3)).toEqual([
+    'GET /api/recipes/1',
+    `POST /api/nutrition/composition ${JSON.stringify({ servings: 4, ingredients: recipe().ingredients })}`,
+  ]);
+  await expect(page.getByRole('button', { name: fr.nutrition.perServing })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: fr.nutrition.whole }).click();
+  await expect(value(page, 'energyKcal')).toHaveText(/1\s298 kcal/);
+  await page.getByRole('button', { name: fr.nutrition.perServing }).click();
+  await expect(value(page, 'energyKcal')).toHaveText('324 kcal');
+
+  // AC-3, AC-6: what is counted, and the source
+  await expect(value(page, 'fibre')).toContainText(fr.nutrition.incompleteMark);
+  await expect(page.getByText(fr.nutrition.incomplete)).toBeVisible();
+  await expect(page.getByText(fr.nutrition.estimated)).toBeVisible();
+  await expect(page.getByText(t(fr.nutrition.uncounted.one, { number: 1 }))).toBeVisible();
+  await expect(page.getByText(fr.nutrition.source)).toBeVisible();
+  await expect(ingredient(page, '250 g farine')).toContainText('Farine de blé tendre ou froment T55');
+  await expect(ingredient(page, '250 g farine')).toContainText('250 g');
+  await expect(ingredient(page, '0,5 l lait')).toContainText('≈ 500 g');
+  await expect(ingredient(page, '3 œufs')).toContainText('≈ 150 g');
+  await expect(ingredient(page, 'sel')).toContainText(fr.nutrition.weight.uncounted);
+
+  // AC-4: the food picker, searched with the ingredient's name, then another word
+  const flour = ingredient(page, '250 g farine');
+  await flour.click();
+  const picker = page.getByRole('dialog', { name: t(fr.nutrition.picker.title, { name: 'farine' }) });
+  await expect(picker).toBeVisible();
+  const search = picker.getByRole('searchbox', { name: fr.nutrition.picker.search });
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('farine');
+  await expect(picker.getByRole('button', { name: 'Farine de blé tendre ou froment T55' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(picker.getByRole('button', { name: 'Farine de seigle' })).toBeVisible();
+  await search.fill('seigle');
+  await expect(picker.getByRole('button', { name: 'Farine de blé tendre ou froment T55' })).toHaveCount(0);
+  await picker.getByRole('button', { name: 'Farine de seigle' }).click();
+
+  // saved, closed, computed again; the focus is back on the ingredient
+  await expect(picker).toBeHidden();
+  await expect(flour).toBeFocused();
+  await expect(flour).toContainText('Farine de seigle');
+  await expect(flour).toContainText(fr.nutrition.chosen);
+  await expect(value(page, 'energyKcal')).toHaveText('320 kcal');
+  expect(api.state.requests).toContain(`PUT /api/nutrition/choices ${JSON.stringify({ ingredient: 'farine', foodCode: '9510' })}`);
+
+  // the choice holds for the recipe when it is opened again
+  await page.reload();
+  await expect(value(page, 'energyKcal')).toHaveText('320 kcal');
+
+  // AC-4: back to the automatic choice, by keyboard
+  await ingredient(page, '250 g farine').focus();
+  await page.keyboard.press('Enter');
+  await expect(picker).toBeVisible();
+  await picker.getByRole('button', { name: fr.nutrition.picker.automatic }).click();
+  await expect(picker).toBeHidden();
+  await expect(ingredient(page, '250 g farine')).toBeFocused();
+  await expect(ingredient(page, '250 g farine')).toContainText('Farine de blé tendre ou froment T55');
+  await expect(value(page, 'energyKcal')).toHaveText('324 kcal');
+
+  // Escape closes without saving
+  await ingredient(page, '3 œufs').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(ingredient(page, '3 œufs')).toBeFocused();
+
+  // back to the card
+  await page.getByRole('link', { name: fr.nutrition.back }).click();
+  await expect(page).toHaveURL(/\/recipes\/1$/);
+});
+
+test('AC-5: a failed save keeps the picker open and "Retry" sends it again; a failed computation keeps the values', async ({ page }) => {
+  const api = await simulateApi(page, [recipe()]);
+  await page.goto('/nutrition/1');
+  await expect(value(page, 'energyKcal')).toHaveText('324 kcal');
+
+  api.state.failing.add('choices');
+  await ingredient(page, '250 g farine').click();
+  const picker = page.getByRole('dialog');
+  await picker.getByRole('searchbox').fill('seigle');
+  await picker.getByRole('button', { name: 'Farine de seigle' }).click();
+  await expect(picker.getByRole('alert')).toContainText(fr.nutrition.picker.saveError);
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole('searchbox')).toHaveValue('seigle');
+  api.state.failing.delete('choices');
+  await picker.getByRole('button', { name: fr.common.retry }).click();
+  await expect(picker).toBeHidden();
+  await expect(value(page, 'energyKcal')).toHaveText('320 kcal');
+
+  api.state.failing.add('composition');
+  await page.getByRole('button', { name: fr.nutrition.whole }).click();
+  await ingredient(page, '250 g farine').click();
+  await page.getByRole('dialog').getByRole('button', { name: fr.nutrition.picker.automatic }).click();
+  await expect(page.getByRole('alert')).toContainText(fr.nutrition.computeError);
+  await expect(value(page, 'energyKcal')).toHaveText(/1\s280 kcal/); // the values shown stay
+  api.state.failing.delete('composition');
+  await page.getByRole('button', { name: fr.common.retry }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(value(page, 'energyKcal')).toHaveText(/1\s298 kcal/);
+});
+
+test('AC-5: missing recipe, a recipe that cannot be read, a composition that cannot be computed', async ({ page }) => {
+  const api = await simulateApi(page, [recipe()]);
+  await page.goto('/nutrition/99');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(fr.nutrition.missing);
+  await expect(page.getByRole('link', { name: fr.nutrition.backToList })).toHaveAttribute('href', '/recipes');
+
+  api.state.failing.add('recipe');
+  await page.goto('/nutrition/1');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(fr.nutrition.error);
+  api.state.failing.delete('recipe');
+  api.state.failing.add('composition');
+  await page.getByRole('button', { name: fr.common.retry }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(fr.nutrition.title);
+  await expect(page.getByRole('alert')).toContainText(fr.nutrition.computeError);
+  api.state.failing.delete('composition');
+  await page.getByRole('button', { name: fr.common.retry }).click();
+  await expect(value(page, 'energyKcal')).toHaveText('324 kcal');
+});

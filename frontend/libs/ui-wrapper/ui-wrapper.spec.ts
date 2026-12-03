@@ -37,6 +37,8 @@ import { UiMessage } from './message';
     <ui-link to="/recipes" [query]="{ tag: 'quick' }" variant="chip" [current]="true">quick</ui-link>
     <ui-button variant="main" [busy]="busy()" (press)="presses = presses + 1">Save</ui-button>
     <ui-button size="large" (press)="panelOpen.set(true)">Ingredients</ui-button>
+    <ui-button [pressed]="perServing()" (press)="perServing.set(true)">Per serving</ui-button>
+    <ui-button variant="card" [pressed]="!perServing()" (press)="perServing.set(false)">Whole recipe</ui-button>
     <ui-dialog [open]="panelOpen()" title="Ingredients" labelClose="Close" (dismiss)="closings = closings + 1; panelOpen.set(false)">
       <p>200 g flour</p>
       <ui-stepper label="Servings" [(value)]="servings" [valueText]="servings() + ' servings'" decreaseLabel="One less" increaseLabel="One more" [max]="5" />
@@ -77,6 +79,7 @@ class Host {
   ];
   readonly panelOpen = signal(false);
   readonly servings = signal(4);
+  readonly perServing = signal(true);
   presses = 0;
   cancellations = 0;
   closings = 0;
@@ -242,6 +245,19 @@ describe('ui-wrapper', () => {
     const { root } = await raise();
     expect(button(root, 'Ingredients').element.classList).toContain('button--large');
     expect(button(root, 'Save').element.classList).toContain('button--regular');
+  });
+
+  it('button: a toggle says whether it is in force; a plain button says nothing; a card variant', async () => {
+    const { fixture, root } = await raise();
+    expect(button(root, 'Save').isPressed()).toBeNull();
+    expect(button(root, 'Save').element.hasAttribute('aria-pressed')).toBe(false);
+    expect(button(root, 'Per serving').isPressed()).toBe(true);
+    expect(button(root, 'Whole recipe').isPressed()).toBe(false);
+    expect(button(root, 'Whole recipe').element.classList).toContain('button--card');
+    button(root, 'Whole recipe').press();
+    await fixture.whenStable();
+    expect(button(root, 'Per serving').isPressed()).toBe(false);
+    expect(button(root, 'Whole recipe').isPressed()).toBe(true);
   });
 
   it('panel: opens with focus on close, Escape or close dismiss, focus returns to the opener', async () => {

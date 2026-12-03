@@ -64,6 +64,35 @@
   text-underline-offset: 0.2em;
 }
 
+.button--card {
+  /* a block of text, not a label: its lines wrap and start on the left, like a card link */
+  display: block;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border) solid var(--colour-separator);
+  background: var(--colour-surface);
+  color: var(--colour-text);
+  font-weight: normal;
+  line-height: var(--line-height);
+  text-align: start;
+}
+
+.button--card:hover {
+  border-color: var(--colour-main);
+}
+
+/* a toggle in force: filled, as a chip in force */
+.button[aria-pressed='true'] {
+  border-color: var(--colour-main);
+  background: var(--colour-main);
+  color: var(--colour-on-main);
+}
+
+.button--card[aria-pressed='true'] {
+  border-width: var(--border-forte);
+  background: var(--colour-info-background);
+  color: var(--colour-text);
+}
+
 .button[aria-disabled='true'] {
   cursor: not-allowed;
   opacity: 0.75;

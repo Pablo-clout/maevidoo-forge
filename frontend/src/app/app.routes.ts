@@ -7,5 +7,6 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'recipes' },
   { path: 'recipes', loadChildren: () => import('./recipes/recipes.routes').then((m) => m.RECIPES_ROUTES) },
   { path: 'cook', loadChildren: () => import('./kitchen/kitchen.routes').then((m) => m.KITCHEN_ROUTES) },
+  { path: 'nutrition', loadChildren: () => import('./nutrition/nutrition.routes').then((m) => m.NUTRITION_ROUTES) },
   { path: '**', redirectTo: 'recipes' },
 ];
