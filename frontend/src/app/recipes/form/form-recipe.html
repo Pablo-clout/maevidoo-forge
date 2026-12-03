@@ -15,6 +15,13 @@
       [error]="textError('servings')"
       [attr.data-error]="textError('servings') ? 'true' : null"
     />
+    <ui-field-select
+      [label]="'form.category' | transloco"
+      [options]="categoryOptions()"
+      [(value)]="category"
+      [error]="textError('category')"
+      [attr.data-error]="textError('category') ? 'true' : null"
+    />
   </div>
 
   <section class="section" aria-labelledby="form-ingredients">
@@ -91,6 +98,23 @@
       <p class="error-list" tabindex="-1" role="alert" data-error="true">{{ text }}</p>
     }
     <ui-button #addStepButton (press)="addStep()">{{ 'form.addStep' | transloco }}</ui-button>
+  </section>
+
+  <section class="section" aria-labelledby="form-tidy">
+    <h2 id="form-tidy">{{ 'form.tidy' | transloco }}</h2>
+    <ui-field-chips
+      [label]="'form.tags' | transloco"
+      [hint]="'form.tagsHint' | transloco"
+      [(values)]="tags"
+      [suggestions]="tagSuggestions()"
+      [allowNew]="true"
+      [normalize]="cleanTag"
+      [removeLabel]="removeTag"
+      [newLabel]="newTag"
+      [error]="textError('tags')"
+      [attr.data-error]="textError('tags') ? 'true' : null"
+      (typed)="tagTyped.emit($event)"
+    />
   </section>
 </form>
 

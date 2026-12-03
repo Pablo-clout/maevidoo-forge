@@ -4,7 +4,7 @@ import { RecipesStore } from './recipes.store';
 
 describe('RecipesStore', () => {
   const create = () => TestBed.configureTestingModule({ providers: [RecipesStore] }).inject(RecipesStore);
-  const summary = (id: number) => ({ id, title: `R${id}`, servings: 2, editedAt: '' });
+  const summary = (id: number) => ({ id, title: `R${id}`, servings: 2, category: 'main' as const, tags: [], editedAt: '' });
 
   it('moves the list through its statuses, one at a time', () => {
     const store = create();

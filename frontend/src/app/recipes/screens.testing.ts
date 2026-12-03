@@ -2,7 +2,7 @@
 // real French texts. Specs only (excluded from the app build).
 import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, Routes, provideRouter } from '@angular/router';
+import { Router, Routes, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Component } from '@angular/core';
 import { testTranslations } from '../core/i18n/transloco-test';
@@ -30,7 +30,7 @@ const ROUTES: Routes = [
 export async function open<T>(url: string, type: Type<T>, state: Partial<RecipesMockState> = {}) {
   TestBed.configureTestingModule({
     imports: [testTranslations()],
-    providers: [provideRouter(ROUTES), provideRecipesDomainMock(state)],
+    providers: [provideRouter(ROUTES, withComponentInputBinding()), provideRecipesDomainMock(state)],
   });
   const facade = TestBed.inject(RecipesFacade) as RecipesFacadeMock;
   const harness = await RouterTestingHarness.create();
@@ -55,12 +55,14 @@ export function recipe(partial: Partial<Recipe> = {}): Recipe {
     id: 7,
     title: 'Crêpes',
     servings: 4,
+    category: 'dessert',
     ingredients: [
       { quantity: 200, unit: 'g', name: 'farine' },
       { quantity: 0.5, unit: null, name: 'citron' },
       { quantity: null, unit: null, name: 'sel' },
     ],
     steps: [{ text: 'Mélanger.\nLaisser reposer.' }, { text: 'Cuire.' }],
+    tags: [],
     version: 3,
     createdAt: '2026-12-01T09:00:00Z',
     editedAt: '2026-12-01T09:00:00Z',

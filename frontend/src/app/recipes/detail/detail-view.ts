@@ -4,7 +4,10 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { HeaderScreen } from '../header/header-screen';
 import { Recipe, formatIngredient } from '../state/recipes';
 
-/** A recipe's card (presentational): ingredients, numbered steps, "Edit" and "Delete". */
+/**
+ * A recipe's card (presentational): category and servings, its tags (each opens the list filtered on
+ * it), ingredients, numbered steps, "Edit" and "Delete".
+ */
 @Component({
   selector: 'app-detail-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -12,10 +15,20 @@ import { Recipe, formatIngredient } from '../state/recipes';
   template: `
     <app-header-screen [title]="recipe().title">
       <p class="servings">
+        {{ 'categories.' + recipe().category | transloco }} ·
         {{ (recipe().servings < 2 ? 'common.servings.one' : 'common.servings.other') | transloco: { number: recipe().servings } }}
       </p>
     </app-header-screen>
     <div class="content">
+      @if (recipe().tags.length > 0) {
+        <ul class="tags" [attr.aria-label]="'detail.tags' | transloco">
+          @for (tag of recipe().tags; track tag) {
+            <li>
+              <ui-link to="/recipes" variant="chip" [query]="{ tag }">{{ tag }}</ui-link>
+            </li>
+          }
+        </ul>
+      }
       <section class="section" aria-labelledby="detail-ingredients">
         <h2 id="detail-ingredients">{{ 'detail.ingredients' | transloco }}</h2>
         <ul class="ingredients">

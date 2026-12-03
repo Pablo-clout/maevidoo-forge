@@ -1,10 +1,27 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { AppError, FieldErrorOf, appError } from '@app/shared-state/core';
-import { Recipe, RecipePage, RecipeSummary, RecipeInput } from '../model/recipes.model';
-import { RecipeDto, RecipePageDto, RecipeResumeDto, RecipeInputDto } from './recipes.dto';
+import { DEFAULT_CATEGORY, Recipe, RecipeCategory, RecipePage, RecipeSummary, RecipeInput, TagSummary, isRecipeCategory } from '../model/recipes.model';
+import { RecipeDto, RecipePageDto, RecipeResumeDto, RecipeInputDto, TagPageDto } from './recipes.dto';
+
+/** A category code the app does not know yet (a newer API) reads as the default one rather than breaking. */
+function toCategory(code: string): RecipeCategory {
+  return isRecipeCategory(code) ? code : DEFAULT_CATEGORY;
+}
 
 export function toResume(dto: RecipeResumeDto): RecipeSummary {
-  return { id: dto.id, title: dto.title, servings: dto.servings, editedAt: dto.editedAt };
+  return {
+    id: dto.id,
+    title: dto.title,
+    servings: dto.servings,
+    category: toCategory(dto.category),
+    tags: [...dto.tags],
+    editedAt: dto.editedAt,
+  };
+}
+
+/** The tags of one page, as the API sorts them. */
+export function toTags(dto: TagPageDto): TagSummary[] {
+  return dto.items.map((t) => ({ name: t.name, recipes: t.recipes }));
 }
 
 export function toPage(dto: RecipePageDto): RecipePage {
@@ -16,8 +33,10 @@ export function toRecipe(dto: RecipeDto): Recipe {
     id: dto.id,
     title: dto.title,
     servings: dto.servings,
+    category: toCategory(dto.category),
     ingredients: dto.ingredients.map((i) => ({ quantity: i.quantity, unit: i.unit, name: i.name })),
     steps: dto.steps.map((e) => ({ text: e.text })),
+    tags: [...dto.tags],
     version: dto.version,
     createdAt: dto.createdAt,
     editedAt: dto.editedAt,
@@ -28,8 +47,10 @@ export function toInputDto(input: RecipeInput): RecipeInputDto {
   return {
     title: input.title,
     servings: input.servings,
+    category: input.category,
     ingredients: input.ingredients.map((i) => ({ quantity: i.quantity, unit: i.unit, name: i.name })),
     steps: input.steps.map((e) => ({ text: e.text })),
+    tags: [...input.tags],
   };
 }
 

@@ -77,8 +77,10 @@ test('a long list comes in pages: "See more recipes" adds the next one', async (
     id: i + 1,
     title: `Recette ${String(i + 1).padStart(2, '0')}`,
     servings: 2,
+    category: 'main',
     ingredients: [{ quantity: null, unit: null, name: 'sel' }],
     steps: [{ text: 'Cuire.' }],
+    tags: [],
     version: 0,
     createdAt: at,
     editedAt: at,
@@ -86,7 +88,7 @@ test('a long list comes in pages: "See more recipes" adds the next one', async (
   await simulateApi(page, start);
 
   await page.goto('/recipes');
-  const cards = page.getByRole('listitem');
+  const cards = page.locator('.recipes').getByRole('listitem');
   await expect(cards).toHaveCount(20);
   await expect(cards.last()).toContainText('Recette 20');
 
@@ -94,4 +96,69 @@ test('a long list comes in pages: "See more recipes" adds the next one', async (
   await expect(cards).toHaveCount(25);
   await expect(cards.last()).toContainText('Recette 25');
   await expect(page.getByRole('button', { name: fr.list.more })).toHaveCount(0);
+});
+
+test('tidy and find: a category and tags as chips, then search and filter the list', async ({ page }) => {
+  const at = new Date().toISOString();
+  const base = { servings: 4, steps: [{ text: 'Cuire.' }], version: 0, createdAt: at, editedAt: at };
+  const api = await simulateApi(page, [
+    { ...base, id: 1, title: 'Poulet rôti', category: 'main', ingredients: [{ quantity: null, unit: null, name: 'poulet' }], tags: ['rapide'] },
+    { ...base, id: 2, title: 'Crème brûlée', category: 'dessert', ingredients: [{ quantity: null, unit: null, name: 'œufs' }], tags: ['été'] },
+  ]);
+
+  // A new recipe: its category, an existing tag picked from the suggestions, a new one with Enter
+  await page.goto('/recipes/new');
+  await page.getByLabel(fr.form.title).fill('Tarte aux pommes');
+  await page.getByLabel(fr.form.name).fill('pommes');
+  await page.getByRole('textbox', { name: fr.form.step.replace('{{number}}', '1'), exact: true }).fill('Cuire.');
+  await page.getByLabel(fr.form.category).selectOption({ label: fr.categories.dessert });
+  const tags = page.getByRole('combobox', { name: fr.form.tags });
+  await tags.fill('rap');
+  await page.getByRole('option', { name: 'rapide', exact: true }).click();
+  await tags.fill('Été');
+  await expect(page.getByRole('option', { name: 'été', exact: true })).toBeVisible();
+  await tags.press('ArrowDown');
+  await tags.press('ArrowDown');
+  await tags.press('Enter');
+  await tags.fill('Goûter');
+  await tags.press('Enter');
+  await page.getByRole('button', { name: fr.form.save }).click();
+  await expect(page).toHaveURL(/\/recipes\/3$/);
+  expect(api.recipes.get(3)).toMatchObject({ category: 'dessert', tags: ['rapide', 'été', 'goûter'] });
+
+  // A tag of the card opens the list filtered on it
+  await page.getByRole('link', { name: 'rapide', exact: true }).click();
+  await expect(page).toHaveURL(/\/recipes\?tag=rapide$/);
+  const cards = page.locator('.recipes').getByRole('listitem');
+  await expect(cards).toHaveText([/Poulet rôti/, /Tarte aux pommes/]);
+
+  // A second tag from the suggestions (accents ignored): recipes with both
+  const filter = page.getByRole('combobox', { name: fr.list.tags });
+  await filter.fill('ete');
+  await page.getByRole('option', { name: 'été', exact: true }).click();
+  await expect(page).toHaveURL(/tag=rapide&tag=%C3%A9t%C3%A9$/);
+  await expect(cards).toHaveText([/Tarte aux pommes/]);
+
+  // Remove both chips, then a category and the search
+  await page.getByRole('button', { name: fr.list.removeTag.replace('{{tag}}', 'rapide') }).click();
+  await page.getByRole('button', { name: fr.list.removeTag.replace('{{tag}}', 'été') }).click();
+  await expect(page).toHaveURL(/\/recipes$/);
+  await page.getByRole('link', { name: fr.categories.dessert, exact: true }).click();
+  await expect(cards).toHaveText([/Crème brûlée/, /Tarte aux pommes/]);
+  await page.getByRole('link', { name: fr.list.allCategories, exact: true }).click();
+  await page.getByRole('searchbox', { name: fr.list.search }).fill('creme');
+  await expect(page).toHaveURL(/\?q=creme$/);
+  await expect(cards).toHaveText([/Crème brûlée/]);
+
+  // Back from a card finds the list as it was
+  await cards.first().getByRole('link').click();
+  await page.goBack();
+  await expect(page.getByRole('searchbox', { name: fr.list.search })).toHaveValue('creme');
+  await expect(cards).toHaveText([/Crème brûlée/]);
+
+  // Nothing matches
+  await page.getByRole('searchbox', { name: fr.list.search }).fill('pizza');
+  await expect(page.getByText(fr.list.noResult)).toBeVisible();
+  await page.getByRole('link', { name: fr.list.clearFilters }).click();
+  await expect(cards).toHaveCount(3);
 });

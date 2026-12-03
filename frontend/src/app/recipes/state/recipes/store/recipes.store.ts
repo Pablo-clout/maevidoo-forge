@@ -1,7 +1,7 @@
 import { computed } from '@angular/core';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 import { AppError, Resource, failed, isLoading, resource, succeeded } from '@app/shared-state/core';
-import { Recipe, RecipePage, RecipeSummary } from '../model/recipes.model';
+import { NO_FILTER, Recipe, RecipeFilter, RecipePage, RecipeSummary, TagSummary } from '../model/recipes.model';
 
 /** The pages of the list loaded so far, and the number of the next one (null when none is left). */
 export interface RecipeListing {
@@ -10,11 +10,13 @@ export interface RecipeListing {
 }
 
 /**
- * One status per resource: the list (its first page), the next page asked for, the recipe opened,
- * the last save, the last removal.
+ * One status per resource: the list (its first page), the next page asked for, the tags in use, the
+ * recipe opened, the last save, the last removal. `filter` is what the list shown was asked with.
  */
 export interface RecipesState {
+  filter: RecipeFilter;
   list: Resource<RecipeListing>;
+  tags: Resource<readonly TagSummary[]>;
   more: Resource<null>;
   recipe: Resource<Recipe | null>;
   save: Resource<Recipe | null>;
@@ -24,7 +26,9 @@ export interface RecipesState {
 type Key = keyof RecipesState;
 
 const initial: RecipesState = {
+  filter: NO_FILTER,
   list: resource<RecipeListing>({ items: [], nextPage: null }),
+  tags: resource<readonly TagSummary[]>([]),
   more: resource<null>(null),
   recipe: resource<Recipe | null>(null),
   save: resource<Recipe | null>(null),
@@ -47,20 +51,26 @@ export const RecipesStore = signalStore(
     listItems: computed(() => store.list().value.items),
     /** Whether a page of the list is left to load. */
     hasMore: computed(() => store.list().value.nextPage !== null),
+    /** The tags suggested for the text last typed in a tag field. */
+    tagItems: computed(() => store.tags().value),
     /** The recipe opened, once loaded. */
     openRecipe: computed(() => store.recipe().value),
   })),
   withMethods((store) => ({
+    /** The list is now asked with this filter. */
+    setFilter(filter: RecipeFilter): void {
+      patchState(store, { filter });
+    },
     /** Marks a resource as loading (keeps its last value). */
-    start<K extends Key>(key: K): void {
+    start<K extends Exclude<Key, 'filter'>>(key: K): void {
       patchState(store, (state) => ({ [key]: isLoading(state[key] as Resource<unknown>) }) as Partial<RecipesState>);
     },
     /** Marks a resource as loaded with this value. */
-    succeed<K extends Key>(key: K, value: RecipesState[K]['value']): void {
+    succeed<K extends Exclude<Key, 'filter'>>(key: K, value: RecipesState[K]['value']): void {
       patchState(store, { [key]: succeeded(value) } as Partial<RecipesState>);
     },
     /** Marks a resource as failed (keeps its last value). */
-    fail<K extends Key>(key: K, error: AppError): void {
+    fail<K extends Exclude<Key, 'filter'>>(key: K, error: AppError): void {
       patchState(store, (state) => ({ [key]: failed(state[key] as Resource<unknown>, error) }) as Partial<RecipesState>);
     },
     /** The first page replaces the list (and forgets a next page that failed). */

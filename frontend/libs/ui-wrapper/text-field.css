@@ -66,3 +66,8 @@
   font-size: 0.875em;
   font-weight: var(--graisse-forte);
 }
+
+.hint {
+  color: var(--colour-text-doux);
+  font-size: var(--text-small);
+}

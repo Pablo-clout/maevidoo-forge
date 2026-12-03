@@ -3,6 +3,7 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import {
   TitleStrategy,
   provideRouter,
+  withComponentInputBinding,
   withInMemoryScrolling,
   withRouterConfig,
 } from '@angular/router';
@@ -19,6 +20,8 @@ export const appConfig: ApplicationConfig = {
       // A navigation refused by a guard (back button on a form with changes) leaves the URL as it was.
       withRouterConfig({ canceledNavigationResolution: 'computed' }),
       withInMemoryScrolling({ scrollPositionRestoration: 'top' }),
+      // The query parameters of a screen (the list's ?q=&category=&tag=) arrive as its inputs.
+      withComponentInputBinding(),
     ),
     { provide: TitleStrategy, useExisting: TitleDocument },
     provideTranslations(),

@@ -22,7 +22,7 @@ class RecipeValidatorTest {
     }
 
     private static RecipeInput input(String title, Integer servings, List<Ingredient> ingredients, List<Step> steps) {
-        return new RecipeInput(title, servings, ingredients, steps);
+        return new RecipeInput(title, servings, "main", ingredients, steps, List.of());
     }
 
     private static RecipeInput valid() {
@@ -150,12 +150,45 @@ class RecipeValidatorTest {
     void versionRequiredOnEdit() {
         RecipeInput s = valid();
         assertThatThrownBy(() -> RecipeValidator.validate(
-                new RecipeEdit(s.title(), s.servings(), s.ingredients(), s.steps(), null)))
+                new RecipeEdit(s.title(), s.servings(), s.category(), s.ingredients(), s.steps(), s.tags(), null)))
                 .isInstanceOfSatisfying(InvalidInputException.class,
                         ex -> assertThat(ex.errors()).extracting(FieldError::field).containsExactly("version"));
     }
 
     private static RecipeInput quantity(String value) {
         return input("T", 4, List.of(new Ingredient(new BigDecimal(value), "g", "Sucre")), List.of(new Step("b")));
+    }
+
+    private static RecipeInput withCategoryAndTags(String category, List<String> tags) {
+        RecipeInput v = valid();
+        return new RecipeInput(v.title(), v.servings(), category, v.ingredients(), v.steps(), tags);
+    }
+
+    // AC-1
+    @Test
+    void tagsAreCleanedAndMerged() {
+        RecipeInput cleaned = RecipeValidator.validate(withCategoryAndTags("dessert",
+                List.of("  Été  ", "RAPIDE", "été", "fait   maison")));
+        assertThat(cleaned.tags()).containsExactly("été", "rapide", "fait maison");
+        assertThat(RecipeValidator.validate(withCategoryAndTags("main", null)).tags()).isEmpty();
+    }
+
+    // AC-2
+    @Test
+    void tagsLimits() {
+        assertThat(errors(withCategoryAndTags("main", java.util.Collections.nCopies(11, "x"))))
+                .containsExactly("tags:list_too_long");
+        assertThat(errors(withCategoryAndTags("main", java.util.Collections.nCopies(10, "x")))).isEmpty();
+        assertThat(errors(withCategoryAndTags("main", List.of(text(30), text(31), " ", "a,b"))))
+                .containsExactly("tags[1]:too_long", "tags[2]:required", "tags[3]:format");
+    }
+
+    @Test
+    void categoryRequiredAndKnown() {
+        assertThat(errors(withCategoryAndTags(null, List.of()))).containsExactly("category:required");
+        assertThat(errors(withCategoryAndTags("pizza", List.of()))).containsExactly("category:format");
+        for (app.maevidoo.recipes.api.RecipeCategory category : app.maevidoo.recipes.api.RecipeCategory.values()) {
+            assertThat(errors(withCategoryAndTags(category.code(), List.of()))).isEmpty();
+        }
     }
 }

@@ -69,9 +69,9 @@ class RecipeInvalidInputTest {
                 .andExpect(jsonPath("$.title").value("Saisie invalide"))
                 .andExpect(jsonPath("$.errors[*].field").value(containsInAnyOrder("title", "servings",
                         "ingredients[0].name", "ingredients[0].quantity", "ingredients[0].unit",
-                        "ingredients[1].quantity", "steps")))
+                        "ingredients[1].quantity", "steps", "category")))
                 .andExpect(jsonPath("$.errors[*].code").value(containsInAnyOrder("required", "out_of_range",
-                        "required", "out_of_range", "too_long", "too_many_decimals", "list_empty")))
+                        "required", "out_of_range", "too_long", "too_many_decimals", "list_empty", "required")))
                 .andExpect(jsonPath("$.errors[?(@.field == 'title')].message").value("Le titre est obligatoire."))
                 .andExpect(jsonPath("$.errors[?(@.field == 'servings')].message")
                         .value("Le nombre de portions doit être compris entre 1 et 100."))
@@ -83,7 +83,7 @@ class RecipeInvalidInputTest {
     @Test
     void maximumValuesAreAccepted() throws Exception {
         String body = """
-                {"title": "%s", "servings": 100,
+                {"title": "%s", "servings": 100, "category": "drink",
                  "ingredients": [{"quantity": 1000000, "unit": "%s", "name": "%s"}, {"quantity": 0.001, "name": "b"}],
                  "steps": [{"text": "%s"}]}
                 """.formatted("t".repeat(120), "u".repeat(20), "n".repeat(120), "e".repeat(2000));
@@ -95,7 +95,7 @@ class RecipeInvalidInputTest {
     @Test
     void messagesInFrenchWhateverTheLanguageRequested() throws Exception {
         String body = """
-                {"title": "T", "servings": 4, "ingredients": [{"name": "a"}], "steps": [{"text": "%s"}]}
+                {"title": "T", "servings": 4, "category": "main", "ingredients": [{"name": "a"}], "steps": [{"text": "%s"}]}
                 """.formatted("e".repeat(2001));
         mvc.perform(json(post("/api/recipes"), body).header("Accept-Language", "en-US"))
                 .andExpect(status().isBadRequest())
@@ -134,7 +134,7 @@ class RecipeInvalidInputTest {
     void listTooLongGivesOneErrorOnly() throws Exception {
         String ingredients = String.join(",", java.util.Collections.nCopies(5000, "{\"name\": \"\"}"));
         String steps = String.join(",", java.util.Collections.nCopies(5000, "{\"text\": \"\"}"));
-        create("{\"title\": \"T\", \"servings\": 4, \"ingredients\": [" + ingredients + "], \"steps\": [" + steps + "]}")
+        create("{\"title\": \"T\", \"servings\": 4, \"category\": \"main\", \"ingredients\": [" + ingredients + "], \"steps\": [" + steps + "]}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[*].field").value(containsInAnyOrder("ingredients", "steps")))
                 .andExpect(jsonPath("$.errors[*].code").value(containsInAnyOrder("list_too_long", "list_too_long")));

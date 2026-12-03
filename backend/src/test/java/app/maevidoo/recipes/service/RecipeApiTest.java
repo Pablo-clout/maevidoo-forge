@@ -50,7 +50,7 @@ public class RecipeApiTest {
 
     public static String body(String title, String servings) {
         return """
-                {"title": %s, "servings": %s,
+                {"title": %s, "servings": %s, "category": "main",
                  "ingredients": [{"quantity": 250, "unit": "g", "name": "Farine"},
                                  {"quantity": 0.5, "unit": null, "name": "Citron"},
                                  {"quantity": null, "unit": "", "name": "Sel"}],
@@ -214,7 +214,7 @@ public class RecipeApiTest {
         long id = create("Tarte");
         String before = mvc.perform(get("/api/recipes/" + id)).andReturn().getResponse().getContentAsString();
         String edit = """
-                {"version": 0, "title": "Tarte fine", "servings": 8,
+                {"version": 0, "title": "Tarte fine", "servings": 8, "category": "dessert", "tags": ["Été", "rapide"],
                  "ingredients": [{"quantity": 1.25, "unit": "kg", "name": "Pommes"}],
                  "steps": [{"text": "Étaler"}, {"text": "Garnir"}, {"text": "Cuire"}]}
                 """;
@@ -224,6 +224,8 @@ public class RecipeApiTest {
                 .andExpect(jsonPath("$.version").value(1))
                 .andExpect(jsonPath("$.title").value("Tarte fine"))
                 .andExpect(jsonPath("$.servings").value(8))
+                .andExpect(jsonPath("$.category").value("dessert"))
+                .andExpect(jsonPath("$.tags").value(contains("été", "rapide")))
                 .andExpect(jsonPath("$.ingredients", hasSize(1)))
                 .andExpect(jsonPath("$.ingredients[0].quantity").value(1.25))
                 .andExpect(jsonPath("$.steps[*].text").value(contains("Étaler", "Garnir", "Cuire")))

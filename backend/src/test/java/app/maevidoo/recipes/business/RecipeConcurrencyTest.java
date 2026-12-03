@@ -113,13 +113,13 @@ class RecipeConcurrencyTest {
     @Test
     void versionColumnRefusesAWriteOnARowChangedInTheMeantime() throws Exception {
         long id = create();
-        RecipeInput input = RecipeValidator.validate(new RecipeInput("Loser", 2,
-                List.of(new Ingredient(null, null, "Sel")), List.of(new Step("Saler"))));
+        RecipeInput input = RecipeValidator.validate(new RecipeInput("Loser", 2, "main",
+                List.of(new Ingredient(null, null, "Sel")), List.of(new Step("Saler")), List.of("rapide")));
 
         assertThatThrownBy(() -> transactions.executeWithoutResult(status -> {
             RecipeEntity read = recipes.findById(id).orElseThrow(); // version 0
             CompletableFuture.runAsync(() -> service.edit(id, new RecipeEdit(
-                    "Winner", 3, input.ingredients(), input.steps(), 0L))).join();
+                    "Winner", 3, "dessert", input.ingredients(), input.steps(), List.of(), 0L))).join();
             read.replaceWith(input, Instant.now());
             recipes.flush();
         })).isInstanceOf(OptimisticLockingFailureException.class);

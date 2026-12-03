@@ -1,20 +1,15 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { HeaderScreen } from '../header/header-screen';
 import { FormRecipe } from '../form/form-recipe';
 import { ScreenWithInput } from '../form/input-guard';
 import { Text, saveMessage } from '../form/messages';
-import { DraftRecipe, ErrorInput, EMPTY_INGREDIENT_LINE, DEFAULT_SERVINGS, RecipeInput, RecipesFacade } from '../state/recipes';
+import { DraftRecipe, ErrorInput, DEFAULT_SERVINGS, RecipeInput, RecipesFacade, newDraft } from '../state/recipes';
 import { errorsOfFields } from '../form/server-errors';
 
-/** A new form: one empty ingredient row, one empty step row, 4 servings. */
-const EMPTY_DRAFT: DraftRecipe = {
-  title: '',
-  servings: String(DEFAULT_SERVINGS),
-  ingredients: [EMPTY_INGREDIENT_LINE],
-  steps: [''],
-};
+/** A new form: one empty ingredient row, one empty step row, 4 servings, the category "Plat". */
+const EMPTY_DRAFT: DraftRecipe = newDraft(DEFAULT_SERVINGS);
 
 /** "EMPTY_DRAFT recipe" (/recipes/new): creates the recipe, then opens its card. */
 @Component({
@@ -30,6 +25,8 @@ const EMPTY_DRAFT: DraftRecipe = {
       [serverErrors]="serverErrors()"
       [message]="message()"
       (save)="save($event)"
+      [tagSuggestions]="tagSuggestions()"
+      (tagTyped)="facade.suggestTags($event)"
       (abandon)="cancel()"
     />
   `,
@@ -37,6 +34,7 @@ const EMPTY_DRAFT: DraftRecipe = {
 })
 export class NewContainer implements ScreenWithInput {
   protected readonly facade = inject(RecipesFacade);
+  protected readonly tagSuggestions = computed(() => this.facade.tagSuggestions().map((t) => t.name));
   private readonly router = inject(Router);
   private readonly form = viewChild.required(FormRecipe);
   protected readonly start = EMPTY_DRAFT;

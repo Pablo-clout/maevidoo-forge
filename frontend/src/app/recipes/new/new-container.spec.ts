@@ -1,5 +1,5 @@
 import { appError } from '@app/shared-state/core';
-import { button, field, fields, dialog, dialogOpen, messages } from '@app/ui-wrapper/testing';
+import { button, chipsField, field, fields, dialog, dialogOpen, messages, selectField } from '@app/ui-wrapper/testing';
 import { text } from '../../core/i18n/transloco-test';
 import { open, recipe } from '../screens.testing';
 import { NewContainer } from './new-container';
@@ -41,6 +41,55 @@ describe('New recipe (form)', () => {
     expect(field(root, T.quantity).inputMode()).toBe('decimal');
     expect(fields(root, T.name).map((c) => c.value())).toEqual(['']);
     expect(field(root, T.step(1)).isMultiline()).toBe(true);
+    const category = selectField(root, text('form.category'));
+    expect(category.value()).toBe('main');
+    expect(category.options()).toEqual(
+      ['starter', 'main', 'side', 'dessert', 'breakfast', 'drink', 'other'].map((c) => text(`categories.${c}`)),
+    );
+    expect(chipsField(root, text('form.tags')).chips()).toEqual([]);
+    expect(chipsField(root, text('form.tags')).hint()).toBe(text('form.tagsHint'));
+  });
+
+  // AC-1
+  it('tags as chips: existing ones suggested, a new one added with Enter or a comma, sent cleaned', async () => {
+    const { root, facade, fill, save, stable } = await openNew();
+    expect(facade.callsOf('suggestTags')).toEqual([['']]);
+    await fill();
+    selectField(root, text('form.category')).choose('dessert');
+    let tags = chipsField(root, text('form.tags'));
+    tags.control.focus();
+    tags.type('ra');
+    expect(facade.callsOf('suggestTags').at(-1)).toEqual(['ra']);
+    facade.tagSuggestions.set([{ name: 'rapide', recipes: 4 }]);
+    await stable();
+    tags = chipsField(root, text('form.tags'));
+    expect(tags.options()).toEqual([text('form.newTag', { tag: 'ra' }), 'rapide']);
+    tags.pick('rapide');
+    await stable();
+    tags.type('  Été ');
+    tags.key('Enter');
+    await stable();
+    tags.type('fait maison,');
+    await stable();
+    tags = chipsField(root, text('form.tags'));
+    expect(tags.chips()).toEqual(['rapide', 'été', 'fait maison']);
+    expect(tags.removeLabel('été')).toBe(text('form.removeTag', { tag: 'été' }));
+    await save();
+    expect(facade.callsOf('save')[0][0]).toMatchObject({ category: 'dessert', tags: ['rapide', 'été', 'fait maison'] });
+  });
+
+  // AC-2
+  it('too many tags: the message under the field, focus in it, nothing sent', async () => {
+    const { root, facade, fill, save, stable } = await openNew();
+    await fill();
+    const tags = chipsField(root, text('form.tags'));
+    tags.type(Array.from({ length: 11 }, (_, i) => `t${i}`).join(',') + ',');
+    await stable();
+    await save();
+    expect(facade.callsOf('save')).toEqual([]);
+    const after = chipsField(root, text('form.tags'));
+    expect(after.error()).toContain(text('errors.tags.list_too_long', { max: 10 }));
+    expect(after.hasFocus()).toBe(true);
   });
 
   it('adding a row puts the focus in it; "Remove" names its row; removing moves the focus back', async () => {
@@ -122,7 +171,16 @@ describe('New recipe (form)', () => {
     await stable();
     await save();
     expect(facade.callsOf('save')).toEqual([
-      [{ title: 'Crêpes', servings: 4, ingredients: [{ quantity: 0.5, unit: 'kg', name: 'farine' }], steps: [{ text: 'Mélanger.' }] }],
+      [
+        {
+          title: 'Crêpes',
+          servings: 4,
+          category: 'main',
+          ingredients: [{ quantity: 0.5, unit: 'kg', name: 'farine' }],
+          steps: [{ text: 'Mélanger.' }],
+          tags: [],
+        },
+      ],
     ]);
     await vi.waitFor(() => expect(router.url).toBe('/recipes/12'));
   });

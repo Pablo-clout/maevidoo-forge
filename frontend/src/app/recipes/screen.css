@@ -75,3 +75,36 @@
 .step::marker {
   font-weight: var(--graisse-forte);
 }
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.chips ul {
+  display: flex;
+  gap: var(--space-2);
+  /* one row that scrolls sideways with a thumb, rather than a wall of filters */
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
+  list-style: none;
+}
+
+.chips li {
+  flex: none;
+}
+
+.recipe__tags {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--colour-text-doux);
+  font-size: var(--text-small);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+}

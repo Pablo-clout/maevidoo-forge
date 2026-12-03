@@ -24,8 +24,14 @@ describe('versAppError', () => {
 
 describe('versInputDto', () => {
   it('sends the contract fields only', () => {
-    expect(toInputDto({ title: 'T', servings: 2, ingredients: [{ quantity: 0.5, unit: null, name: 'lait' }], steps: [{ text: 'a' }] })).toEqual({
-      title: 'T', servings: 2, ingredients: [{ quantity: 0.5, unit: null, name: 'lait' }], steps: [{ text: 'a' }],
+    expect(
+      toInputDto({
+        title: 'T', servings: 2, category: 'side', ingredients: [{ quantity: 0.5, unit: null, name: 'lait' }],
+        steps: [{ text: 'a' }], tags: ['été'],
+      }),
+    ).toEqual({
+      title: 'T', servings: 2, category: 'side', ingredients: [{ quantity: 0.5, unit: null, name: 'lait' }],
+      steps: [{ text: 'a' }], tags: ['été'],
     });
   });
 });

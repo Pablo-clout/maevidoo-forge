@@ -81,3 +81,25 @@
 .link--card:hover {
   border-color: var(--colour-main);
 }
+
+.link--chip {
+  min-height: var(--target);
+  padding: var(--space-1) var(--space-4);
+  border: var(--border) solid var(--colour-border);
+  border-radius: calc(var(--target) / 2);
+  background: var(--colour-surface);
+  color: var(--colour-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.link--chip:hover {
+  border-color: var(--colour-main);
+}
+
+.link--chip[aria-current='true'] {
+  border-color: var(--colour-main);
+  background: var(--colour-main);
+  color: var(--colour-on-main);
+  font-weight: var(--graisse-forte);
+}
