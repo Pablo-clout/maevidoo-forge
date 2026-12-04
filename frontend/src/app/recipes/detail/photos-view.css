@@ -33,10 +33,22 @@
   display: block;
   width: 100%;
   height: auto;
-  max-height: 60dvh;
+  /* the photo takes what the screen has left once the title, both actions and the « Fermer » bar
+     are counted: on a short phone (568 px) the actions stay in view without scrolling */
+  max-height: max(6rem, min(60dvh, 100dvh - 24rem));
   object-fit: contain;
   border-radius: var(--radius);
   background: var(--colour-separator);
+}
+
+/* the cover: its sentence instead of « Mettre en couverture » — a little more room to give */
+.viewer--cover .viewer__image {
+  max-height: max(6rem, min(60dvh, 100dvh - 26rem));
+}
+
+/* a failure above the actions: the photo gives it its room */
+.viewer--message .viewer__image {
+  max-height: max(4rem, min(60dvh, 100dvh - 31rem));
 }
 
 .viewer__cover {

@@ -29,7 +29,7 @@ describe('photos of a recipe (model)', () => {
     expect(photoFailureOf(error(504))).toBe('network');
     expect(photoFailureOf(error(500, 'internal_error'))).toBe('server');
     expect(photoFailureOf(error(400, 'unreadable_request'))).toBe('server');
-    // the dev proxy's 413 (body too large for it) has no JSON code
-    expect(photoFailureOf(error(413))).toBe('server');
+    // a front proxy's 413 (body too large for it) has no JSON code: still « too heavy »
+    expect(photoFailureOf(error(413))).toBe('tooLarge');
   });
 });

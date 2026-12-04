@@ -158,6 +158,8 @@ export class DetailContainer {
   }
 
   protected async addPhoto(file: File): Promise<void> {
+    // a new action: the outcome of the last one (« Photo ajoutée »…) no longer stands
+    this.announcer.clear();
     this.lastPicked.set(file);
     const added = await this.facade.savePhoto(file);
     if (this.left || !added) return;
@@ -183,6 +185,7 @@ export class DetailContainer {
 
   protected async cover(photoId: number): Promise<void> {
     this.viewerActed.set(true);
+    this.announcer.clear();
     const covered = await this.facade.selectCover(photoId);
     if (this.left) return;
     if (covered) {
@@ -201,6 +204,7 @@ export class DetailContainer {
     const place = this.facade.recipe()?.photos.findIndex((p) => p.id === photoId) ?? -1;
     if (photoId === null || place < 0) return;
     this.viewerActed.set(true);
+    this.announcer.clear();
     const deleted = await this.facade.removePhoto(photoId);
     if (this.left) return;
     // the confirmation closes either way: on a failure the focus goes back to « Delete the photo »

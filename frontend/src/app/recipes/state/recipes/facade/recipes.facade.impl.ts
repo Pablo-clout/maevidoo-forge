@@ -5,6 +5,7 @@ import { RecipesRepository } from '../data/recipes.repository';
 import {
   ApiErrorCode,
   PhotoChange,
+  PhotoFailure,
   PhotoErrorField,
   PhotoRef,
   Recipe,
@@ -16,6 +17,9 @@ import { RecipesStore } from '../store/recipes.store';
 import { ListPage, TargetEdit, RecipesFacade } from './recipes.facade';
 
 const FIRST_PAGE = 0;
+
+/** Failures of an add after which the recipe's photos are read again before anything else is offered. */
+const REREAD_AFTER: readonly PhotoFailure[] = ['network', 'server', 'full', 'recipeMissing'];
 
 /** Coordination of the recipes domain: calls the repository, hands the outcome to the store. */
 @Injectable()
@@ -35,6 +39,8 @@ export class RecipesFacadeImpl extends RecipesFacade {
   private saveInProgress: number | null = null;
   private deleteInProgress: number | null = null;
   private photoInProgress: number | null = null;
+  /** An add whose outcome is unknown, and how many photos the recipe had before it. */
+  private unconfirmedAdd: { recipeId: number; count: number } | null = null;
 
   readonly list = this.store.listItems;
   readonly statusList = computed(() => this.store.list().status);
@@ -152,14 +158,49 @@ export class RecipesFacadeImpl extends RecipesFacade {
   }
 
   savePhoto(file: Blob): Promise<boolean> {
-    return this.changePhotos('add', async (recipeId) => {
+    return this.changePhotos('add', async (recipeId, photos) => {
+      // the last send's outcome is unknown (its answer lost, the card could not be re-read): look first
+      const unknown = this.unconfirmedAdd;
+      if (unknown?.recipeId === recipeId) {
+        const fresh = await this.repository.read(recipeId);
+        this.unconfirmedAdd = null;
+        if (fresh.photos.length > unknown.count) return fresh.photos;
+      }
       const image = await this.images.prepare(file);
       if (!(image instanceof Blob)) {
         // refused before sending, with the field code the API would give (or `unreadable`)
         throw appError(HttpStatus.BadRequest, ApiErrorCode.InvalidInput, [{ field: PhotoErrorField.File, code: image }]);
       }
-      return this.repository.addPhoto(recipeId, image);
+      try {
+        return await this.repository.addPhoto(recipeId, image);
+      } catch (error) {
+        const saved = await this.reread(recipeId, photos.length, error as AppError);
+        if (saved) return saved;
+        throw error;
+      }
     });
+  }
+
+  /**
+   * After an add that failed in a way that may hide the truth (answer lost, server error, the
+   * recipe full or gone from another device), the card takes the recipe's photos as they are now.
+   * Resolves those photos when, after a network or server failure, there are more than before the
+   * send (it was saved after all), else null. When they cannot be read, the next add looks before sending.
+   */
+  private async reread(recipeId: number, countBefore: number, error: AppError): Promise<readonly PhotoRef[] | null> {
+    const failure = photoFailureOf(error);
+    if (!REREAD_AFTER.includes(failure)) return null;
+    // only a lost answer can hide a saved photo; a refusal (10 photos, recipe gone) saved nothing
+    const unknownOutcome = failure === 'network' || failure === 'server';
+    try {
+      const fresh = await this.repository.read(recipeId);
+      if (unknownOutcome && fresh.photos.length > countBefore) return fresh.photos;
+      this.store.setPhotos(recipeId, fresh.photos);
+    } catch {
+      // still unreachable: « Retry » stays offered, and the retry looks before sending again
+      if (unknownOutcome) this.unconfirmedAdd = { recipeId, count: countBefore };
+    }
+    return null;
   }
 
   selectCover(photoId: number): Promise<boolean> {

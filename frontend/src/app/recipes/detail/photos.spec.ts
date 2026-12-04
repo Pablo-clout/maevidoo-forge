@@ -122,6 +122,31 @@ describe('Recipe detail — photos', () => {
     expect(add.hasFocus()).toBe(true);
   });
 
+  it('a new photo action takes the previous outcome (« Photo ajoutée »…) off the screen', async () => {
+    const { facade, root, stable } = await open('/recipes/7', DetailContainer, withPhotos(5, 2));
+    const announcer = TestBed.inject(Announcer);
+    announcer.announce('detail.photos.added');
+    answer(facade, 'server');
+    choose(root, new File(['x'], 'a.jpg', { type: 'image/jpeg' }));
+    expect(announcer.key()).toBeNull();
+
+    announcer.announce('detail.photos.added');
+    tap(thumbnail(root, 2, 2));
+    await stable();
+    const end = answer(facade, 'server');
+    button(panel(root).element, text('detail.photos.cover')).press();
+    expect(announcer.key()).toBeNull();
+    end();
+    await vi.waitFor(() => expect(facade.statusPhoto()).toBe('error'));
+    await stable();
+
+    announcer.announce('detail.photos.covered');
+    tap(button(panel(root).element, text('detail.photos.delete')));
+    await stable();
+    confirmation(root).button(text('detail.photos.confirm.confirm')).press();
+    expect(announcer.key()).toBeNull();
+  });
+
   it('at 10 photos « Add a photo » gives way to a sentence', async () => {
     const { root } = await open('/recipes/7', DetailContainer, withPhotos(1, 2, 3, 4, 5, 6, 7, 8, 9, 10));
     expect(thumbnails(root)).toHaveLength(10);
@@ -154,8 +179,9 @@ describe('Recipe detail — photos', () => {
       await vi.waitFor(() => expect(facade.statusPhoto()).toBe('error'));
       await stable();
       const shown = messages(root);
+      const key = failure === 'network' ? 'sendNetwork' : failure === 'server' ? 'sendServer' : failure;
       expect(shown.map((m) => [m.text().replace(text('common.retry'), '').trim(), m.role()])).toEqual([
-        [text(`detail.photos.failure.${failure}`, { max: 10 }), 'alert'],
+        [text(`detail.photos.failure.${key}`, { max: 10, size: 5 }), 'alert'],
       ]);
       expect(thumbnails(root)).toHaveLength(1);
       expect(button(root, text('detail.photos.add')).isBusy()).toBe(false);
@@ -168,7 +194,10 @@ describe('Recipe detail — photos', () => {
         expect(facade.callsOf('savePhoto')).toEqual([[file], [file]]);
       }
     }
-    const messagesTexts = failures.map((f) => text(`detail.photos.failure.${f}`, { max: 10 }));
+    const messagesTexts = failures.map((f) => text(`detail.photos.failure.${f}`, { max: 10, size: 5 }));
+    // an upload says the photo was not sent; the « too heavy » text quotes 5 MB from LIMITS
+    expect(text('detail.photos.failure.sendServer')).toContain('photo');
+    expect(text('detail.photos.failure.tooLarge', { size: 5 })).toContain('5 Mo');
     expect(new Set(messagesTexts).size).toBe(failures.length);
   });
 

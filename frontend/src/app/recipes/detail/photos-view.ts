@@ -42,7 +42,7 @@ import { LIMITS, PhotoFailure, PhotoRef, photoAddress } from '../state/recipes';
       }
       @if (failureInSection(); as failure) {
         <ui-message variant="error" announcement="alert">
-          <p>{{ 'detail.photos.failure.' + failure | transloco: { max: max } }}</p>
+          <p>{{ sectionFailureKey(failure) | transloco: failureParams }}</p>
           @if (retryable()) {
             <ui-button (press)="retry.emit()">{{ 'common.retry' | transloco }}</ui-button>
           }
@@ -69,11 +69,11 @@ import { LIMITS, PhotoFailure, PhotoRef, photoAddress } from '../state/recipes';
       (dismiss)="closed.emit()"
     >
       @if (viewed(); as viewed) {
-        <div class="viewer">
+        <div class="viewer" [class.viewer--cover]="viewed.index === 0" [class.viewer--message]="failureInViewer() !== null">
           <img class="viewer__image" [src]="address(viewed.id, 'full')" [alt]="'detail.photos.alt' | transloco: { title: title() }" />
           @if (failureInViewer(); as failure) {
             <ui-message variant="error" announcement="alert">
-              <p>{{ 'detail.photos.failure.' + failure | transloco: { max: max } }}</p>
+              <p>{{ 'detail.photos.failure.' + failure | transloco: failureParams }}</p>
             </ui-message>
           }
           @if (viewed.index === 0) {
@@ -138,6 +138,8 @@ export class PhotosView {
   readonly confirmDelete = output<void>();
 
   protected readonly max = LIMITS.photosMax;
+  /** The numbers the failure texts quote: 10 photos, 5 MB. */
+  protected readonly failureParams = { max: LIMITS.photosMax, size: Math.round(LIMITS.photoBytes / (1024 * 1024)) };
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('file');
   private readonly buttonAdd = viewChild<UiButton>('add');
   private readonly thumbnails = viewChildren<UiButton>('thumbnail');
@@ -151,6 +153,16 @@ export class PhotosView {
 
   /** The place of the photo open in the viewer, from 1. */
   protected readonly viewedNumber = computed(() => (this.viewed()?.index ?? 0) + 1);
+
+  /**
+   * The text of a failure shown under the thumbnails: there, a network or server failure is always
+   * a photo that could not be sent (cover and delete failures show in the viewer).
+   */
+  protected sectionFailureKey(failure: PhotoFailure): string {
+    if (failure === 'network') return 'detail.photos.failure.sendNetwork';
+    if (failure === 'server') return 'detail.photos.failure.sendServer';
+    return `detail.photos.failure.${failure}`;
+  }
 
   protected address(photoId: number, size: 'full' | 'thumbnail'): string {
     return photoAddress(this.recipeId(), photoId, size);

@@ -39,6 +39,15 @@
 - Places concerned by `Recipe`/`RecipeSummary` gaining a field: recipes mapper (change), screens.testing `recipe()` (change), list-container.spec `summary()` (change), facade/store/repository/mapper specs building recipes (change where the type requires it), e2e/recipes/api-simulated (change), kitchen and nutrition (no change — own models and simulators, they read their own DTOs).
 - Reuse: `UiDialog`, `UiDialogConfirmation`, `UiButton`, `UiMessage`, `Announcer`, `LastWins`/generation pattern of the facade, `toAppError`, `appError`, `Resource` helpers; `@app/ui-wrapper/testing` (`panel`, `dialog`, `button`).
 
+### Mend
+- 1 (M1 viewer on short phones): cap the viewer image by the screen height left once the title, the « Fermer » bar and both actions are counted (`max-height` in `dvh` minus a fixed allowance, never below a small floor), smaller still while a message shows; probe at 320×568, 375×667, 390×844, 1280×720 with real viewport heights, measuring the actions' bottom against the bar's top.
+- 2 (decided for you: re-read after an upload failure): in the facade, after `network`, `server`, `full` or `recipeMissing` on an add, re-read the recipe (`repository.read`) and give the card its photos; one photo more than before the send → it was saved: the add counts as done (no failure, no « Réessayer »). Re-read impossible (still offline) → the failure stays with « Réessayer », and that retry re-reads first and sends only if the photo is still not there. Files: facade impl (+ spec).
+- 3: `Announcer.clear()` when a photo action starts (choice made, cover pressed, delete confirmed). File: detail-container (+ spec).
+- 4: section failures `network`/`server` (only an add reaches the section with them) use new keys `detail.photos.failure.sendNetwork|sendServer`. File: photos-view, fr.json.
+- 5: `tooLarge` reads `{{size}}` (Mo, from `LIMITS.photoBytes`). Files: photos-view, fr.json.
+- 6: `photoFailureOf`: status 413 → `tooLarge`. File: model (+ spec).
+- 7: U+00A0 before « ? », « ! », « : » in the `detail.photos.*` strings and `detail.delete.title`, `form.reload.title`, `form.exit.title`.
+
 ## Decisions
 <!-- Only real ones — a choice a future reader could not guess from the code. The close keeps three at most. -->
 - [2026-12-04] The photos section is projected into `DetailView` (`<ng-content />` between the steps and « Valeurs nutritionnelles ») from the container, as its own presentational `PhotosView` — so its ten outputs do not have to be relayed through `DetailView`, and `detail-view.ts` stays small.
@@ -72,6 +81,17 @@
 - Left as follow-up: the probe's Low findings that belong to the existing `ui-dialog` wrapper (close button stretched to 528 px at 1280; 43–44 px off-scale spacing from the dialog's auto margin).
 - Backlog picked up: none (governed task).
 
+### Mend — 2026-12-04
+- 1 Medium (UI review M1, viewer actions under « Fermer » on short phones) → fixed: the viewer's photo is capped by the height the screen has left (`max(6rem, min(60dvh, 100dvh - 24rem))`; 26rem for the cover, whose sentence replaces « Mettre en couverture »; 31rem while a failure shows). photos-view.css, photos-view.ts (`viewer--cover`, `viewer--message`).
+- 2 decided for you (real life 1+2, seams L4): after an add fails with `network`, `server`, `full` or `recipeMissing`, the facade reads the recipe again (GET /api/recipes/{id}) and the card takes its photos before the failure shows. After `network`/`server` only, more photos than before the send means it was saved: the add counts as done (« Photo ajoutée », no failure, no « Réessayer »). If the re-read itself fails, « Réessayer » stays offered (the camera shot exists nowhere else), and that retry reads first and sends only if the photo is still not there. (undo: drop `reread()`/`unconfirmedAdd` in recipes.facade.impl.ts.) The coordinator's wording "« Réessayer » only if the re-read shows the photo was not added" is met when the re-read works; when it cannot run, the safe side is to keep the picture and verify before sending.
+- 3 Low (request: previous outcome stays) → fixed: `Announcer.clear()` when a photo is chosen, « Mettre en couverture » is pressed, or a delete is confirmed. detail-container.ts.
+- 4 Low (UI: generic text on upload failure) → fixed: under the thumbnails, `network`/`server` read `detail.photos.failure.sendNetwork|sendServer` (« La photo n'a pas pu être envoyée… »); the viewer keeps the change texts.
+- 5 Low (seams L3) → fixed: `tooLarge` reads `{{size}}`, given from `LIMITS.photoBytes` (5).
+- 6 Low (flow: 413) → fixed: `photoFailureOf` maps 413 to `tooLarge`.
+- 7 Low (UI: non-breaking space) → fixed: U+00A0 before « ? » and « : » in `detail.photos.*`, `detail.delete.title`, `form.reload.title`, `form.exit.title`. Consequence: the wrappers' test harness (`libs/ui-wrapper/testing`, shared, specs only) no longer turns U+00A0 into a plain space, so a spec compares with fr.json as written.
+- Not mended (as told): grey placeholder, full-size cover, 1-year cache vs restored backup.
+- Left as follow-up: the request reviewer's suggestion (a file chosen during an upload is dropped silently) — not a finding, not built.
+
 ## Self-check
 <!-- PASS = the author's claim that the work is ready for the end review — not a verdict. The mend appends `### Mend` with the tests run and the reviewer's reproduction, now passing. -->
 ### Build — PASS
@@ -98,6 +118,13 @@
   - 390 · same states: first run 2 Medium (viewer actions' labels wrapped side by side) → fixed (each action 15rem, stacked on a phone) → 0 High, 0 Medium; Lows: 43 px off-scale (dialog margin), crowded-view in the confirmation, list card-height drift.
   - 1280 · same states: 0 High, 0 Medium; Lows from the `ui-dialog` wrapper (close button 528 px wide, 44 px off-scale).
   - focus: on « Ajouter une photo » while sending and after a failure; on « Fermer » when the viewer opens; on « Annuler » when the delete confirmation opens.
+
+### Mend — PASS
+- Plan (### Mend) written before the first edit: yes
+- Tests of the changed code: `npm --prefix frontend test -- --include='src/app/recipes/**'` → 141 pass; then `npm --prefix frontend test` → 29 files, 241 pass (the harness change touches every area's specs); lint → All files pass linting; build → complete, no warning; `node tools/areas-check.mjs` → OK; `npx playwright test` → 22 passed; `e2e/recipes` alone after the new e2e step → 6 passed.
+- New/changed tests: facade « an add failed on the network: … it was saved, no retry needed », « an add failed (server, or 10 photos from another device): the card takes the photos as they are », « the re-read itself failed: the retry looks first… »; photos.spec « a new photo action takes the previous outcome… off the screen », failure texts (send texts, 5 Mo from the parameter); model 413 → `tooLarge`; e2e « a picture that cannot be sent… » now ends with the reviewer's case: saved but answer lost → the card shows 2 photos, « Photo ajoutée », no alert, no « Réessayer », one photo stored.
+- Reproduction of M1, now passing (real viewport, no full-page capture; bottom of each action ≤ top of the « Fermer » bar, viewer body not scrolling): 320×568 416/476 ≤ 488 · 375×667 515/575 ≤ 587 · 390×740 588/648 ≤ 660 · 390×844 692/752 ≤ 764 · 1280×720 552 ≤ 564; also with the cover open and with a failure message shown: all visible at every size. Shots: evidence/mend-<w>x<h>-viewer.png, -viewer-cover.png, -viewer-failure.png.
+- UI probe (viewer open, `--height` set): 320×568 0 High 0 Medium (1 Low, existing step drift) · 375×667 0/0/0 · 390×740 0/0/0 · 390×844 0/0/0 · 1280×720 0 High 0 Medium (1 Low: the `ui-dialog` close button's width, existing).
 
 ## Debug
 <!-- Only when /forge-debug ran. -->

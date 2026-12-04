@@ -210,6 +210,8 @@ export function photoFailureOf(error: { readonly status: number; readonly code: 
   if (file === FieldErrorCode.TooLong) return 'tooLarge';
   if (file !== undefined) return 'format';
   if (code(PhotoErrorField.Photos) === FieldErrorCode.ListTooLong) return 'full';
+  // a front proxy's own refusal of a body too large for it (no JSON code)
+  if (error.status === 413) return 'tooLarge';
   if (error.status === 404) return error.code === ApiErrorCode.RecipeNotFound ? 'recipeMissing' : 'photoMissing';
   // no readable answer: the network, or the dev proxy's 502/503/504 in plain text
   if (error.status === 0 || (error.code === null && error.status >= 502 && error.status <= 504)) return 'network';

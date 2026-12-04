@@ -125,11 +125,24 @@ test('a picture that cannot be sent says why, and nothing else is lost', async (
   const png = { name: 'IMG_0003.png', mimeType: 'image/png', buffer: await picture(page, 800, 600, '#1e8449') };
   await page.route('**/api/recipes/1/photos', (route) => route.abort('internetdisconnected'));
   await addPhoto(page, png);
-  await expect(page.getByRole('alert').filter({ hasText: fr.detail.photos.failure.network })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: fr.detail.photos.failure.sendNetwork })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Crêpes');
   await page.unroute('**/api/recipes/1/photos');
   await page.getByRole('button', { name: fr.common.retry }).click();
   await expect(page.getByRole('button', { name: t(fr.detail.photos.openCover, { number: 1, total: 1 }) })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(jpegSize(api.photos.get(1)![0].bytes)).toEqual({ width: 800, height: 600 });
+
+  // photos/T02 mend: the photo is saved but its answer is lost — the card reads it back, nothing is sent twice
+  await page.route('**/api/recipes/1/photos', async (route) => {
+    const saved = api.photos.get(1)!;
+    api.photos.set(1, [...saved, { id: 99, bytes: saved[0].bytes, type: 'image/jpeg' }]);
+    await route.abort('connectionreset');
+  });
+  await addPhoto(page, png);
+  await expect(page.getByRole('button', { name: t(fr.detail.photos.open, { number: 2, total: 2 }) })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: fr.detail.photos.added })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: fr.common.retry })).toHaveCount(0);
+  expect(api.photos.get(1)!.map((p) => p.id)).toEqual([1, 99]);
 });
