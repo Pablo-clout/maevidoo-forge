@@ -37,6 +37,9 @@ class RecipePhotoController {
     static final String CACHE_CONTROL = "private, max-age=31536000, immutable";
     /** A photo id that is not one: designates no photo, so the service answers 404 as for an unknown id. */
     private static final long NO_PHOTO = -1;
+    /** The browser takes the bytes for the declared image type only, never sniffs them as something else. */
+    private static final String CONTENT_TYPE_OPTIONS = "X-Content-Type-Options";
+    private static final String NO_SNIFF = "nosniff";
 
     private final PhotoService service;
 
@@ -63,6 +66,7 @@ class RecipePhotoController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(content.format().mediaType()))
                 .header(HttpHeaders.CACHE_CONTROL, CACHE_CONTROL)
+                .header(CONTENT_TYPE_OPTIONS, NO_SNIFF)
                 .body(content.bytes());
     }
 

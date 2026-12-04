@@ -62,7 +62,7 @@ public class PhotoService {
         if (file == null || file.length == 0) {
             errors.add(FieldError.of(Upload.FILE_PART, FieldCode.REQUIRED, "error.recipe.photo.file.required"));
         } else if (file.length > MAX_BYTES) {
-            errors.add(FieldError.of(Upload.FILE_PART, FieldCode.TOO_LONG, "error.recipe.photo.file.too_long",
+            errors.add(FieldError.of(Upload.FILE_PART, FieldCode.TOO_LONG, "error.upload.file.too_long",
                     MAX_MEGABYTES));
         } else if (!full) { // decoding is the costly part: not for a photo that would be refused anyway
             format = PhotoImage.detect(file).orElse(null);

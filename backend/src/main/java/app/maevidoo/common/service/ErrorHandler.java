@@ -13,6 +13,7 @@ import app.maevidoo.common.business.StaleVersionException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.servlet.autoconfigure.MultipartProperties;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -44,9 +45,11 @@ class ErrorHandler {
     private static final String UPLOAD_TOO_LONG_MESSAGE_KEY = "error.upload.file.too_long";
 
     private final MessageSource messages;
+    private final MultipartProperties multipart;
 
-    ErrorHandler(MessageSource messages) {
+    ErrorHandler(MessageSource messages, MultipartProperties multipart) {
         this.messages = messages;
+        this.multipart = multipart;
     }
 
     @ExceptionHandler(BusinessException.class)
@@ -85,12 +88,14 @@ class ErrorHandler {
 
     /**
      * An upload over the multipart limits ({@code spring.servlet.multipart.*}), refused by the server before any
-     * controller runs: a {@code too_long} error on the file part, never a 413 nor a 500.
+     * controller runs: a {@code too_long} error on the file part, never a 413 nor a 500. Same text as when a zone
+     * refuses the file ({@code error.upload.file.too_long}), quoting the limit in megabytes.
      */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<ErrorBody> uploadTooLong(MaxUploadSizeExceededException ex) {
         return response(HttpStatus.BAD_REQUEST, CommonErrorCode.INVALID_INPUT,
-                List.of(FieldError.of(Upload.FILE_PART, FieldCode.TOO_LONG, UPLOAD_TOO_LONG_MESSAGE_KEY)));
+                List.of(FieldError.of(Upload.FILE_PART, FieldCode.TOO_LONG, UPLOAD_TOO_LONG_MESSAGE_KEY,
+                        multipart.getMaxFileSize().toMegabytes())));
     }
 
     /** A multipart body that cannot be read (broken boundaries, cut off): {@code unreadable_request}. */

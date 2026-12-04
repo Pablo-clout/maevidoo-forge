@@ -57,6 +57,9 @@ class RecipePhotoUploadLimitTest {
         assertThat((String) JsonPath.read(response.body(), "$.code")).isEqualTo("invalid_input");
         assertThat((String) JsonPath.read(response.body(), "$.errors[0].field")).isEqualTo("file");
         assertThat((String) JsonPath.read(response.body(), "$.errors[0].code")).isEqualTo("too_long");
+        // The same text as when the service refuses the file itself (RecipePhotoApiTest).
+        assertThat((String) JsonPath.read(response.body(), "$.errors[0].message"))
+                .isEqualTo("Le fichier envoyé ne doit pas dépasser 5 Mo.");
         assertThat(jdbc.queryForObject("select count(*) from recipe_photo where recipe_id = ?", Long.class, recipe))
                 .isZero();
     }

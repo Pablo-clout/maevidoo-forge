@@ -39,6 +39,9 @@
 - Files to touch: concerned places (`usages`: `new Recipe(` / `new RecipeSummary(` only in `RecipeMapper` → change; `RecipeService.read/create/edit/list` → change; `RecipeService.delete` → no change, FK cascade deletes photos; `RecipeController` → no change, new controller instead; `ErrorHandler` → change (upload limit); `messages.properties`, `application.properties` → change).
 - Reuse: `InvalidInputException`/`FieldError`, `FieldCode`, `BusinessException`/`ErrorCode` pattern, `RecipeController.parseId` logic (copied as package helper shared by both controllers rather than duplicated), `ErrorHandler`, `RecipeApiTest.create/json`. ImageIO of the JDK for decode/thumbnail (no dependency).
 
+### Mend
+- One message key `error.upload.file.too_long` ("Le fichier envoyé ne doit pas dépasser {0} Mo.") used by both `PhotoService` and `ErrorHandler` (which quotes `MultipartProperties.maxFileSize` in MB); `error.recipe.photo.file.too_long` removed. `X-Content-Type-Options: nosniff` on the image responses of `RecipePhotoController`.
+
 ## Decisions
 <!-- Only real ones — a choice a future reader could not guess from the code. The close keeps three at most. -->
 - [2026-12-04] Positions of `recipe_photo` are not contiguous (new = max+1, cover = min-1, delete leaves a gap) — no bulk shifting, the unique (recipe_id, position) never breaks mid-update, the others keep their order by construction.
@@ -64,6 +67,12 @@
 - Left as follow-up: a body over 50 MB still gets its connection cut by Tomcat after the 400 is written (client may see a network error); acceptable on a localhost-only API, revisit with the sign-in task. No concurrency test of two simultaneous uploads at 9 photos (the lock is in place; RecipeConcurrencyTest's style could cover it).
 - Blocking questions: none.
 
+### Mend
+- Seams L2 (two French texts for `too_long` on `file`) → fixed: one key, one text, "5 Mo" in both paths (ErrorHandler.java, PhotoService.java, messages.properties).
+- Real life unranked (no `nosniff` on images) → fixed: `X-Content-Type-Options: nosniff` on GET full and thumbnail (RecipePhotoController.java); no contract change.
+- Not mine / not mended: restored-backup vs `immutable` cache (real life, decision 3) → for the owner, as the coordinator said.
+
+
 ## Self-check
 <!-- PASS = the author's claim that the work is ready for the end review — not a verdict. The mend appends `### Mend` with the tests run and the reviewer's reproduction, now passing. -->
 ### Build — PASS
@@ -77,6 +86,12 @@
 - AC-6: RecipePhotosMigrationTest (v4 base holding a recipe and a tag → migrate latest: recipe, version 3 and tag kept, `recipe_photo` empty, holds 6 MB bytes, cascade on recipe delete); every @SpringBootTest starts with `ddl-auto=validate` against V1..V5; ZoneBordersTest + LayerBordersTest green; `RecipeErrorCode.PHOTO_NOT_FOUND`; texts in messages.properties (MessagesTest green).
 - Neighbour flows used in the running app: jar started on port 18081 with a fresh scratch H2 file (Flyway V1→V5 applied, no error in the log): POST recipe 201 → POST PNG photo 201 `{"photos":[{"id":1}]}` → text file 400 `format` → 7 MB file 400 `too_long` (not 413) → list shows `coverPhotoId: 1` → GET recipe `photos [{id:1}]`, version 0 → thumbnail 200 `image/jpeg` 320×240 with the Cache-Control → `size=big` 400 `format`; app stopped. Existing recipe list/read/create/edit/delete flows: RecipeApiTest, RecipeSearchApiTest, RecipeInvalidInputTest, RecipeUnexpectedErrorTest all green unchanged.
 - UI probe: n/a — no UI touched
+
+### Mend
+- Tests: `mvn -f backend/pom.xml test -Dtest=RecipePhotoApiTest,RecipePhotoUploadLimitTest,MessagesTest,RecipeInvalidInputTest` → 48 run, 0 failures; then `mvn -f backend/pom.xml verify` → 231 run, 0 failures, BUILD SUCCESS.
+- Reviewer's reproduction now passing: L2 — RecipePhotoApiTest.overFiveMegabytesIsTooLong (service path) and RecipePhotoUploadLimitTest.overTheLimitGives400TooLongOnFile (Tomcat multipart path, 5 MB+1 to 20 MB) both assert the same message "Le fichier envoyé ne doit pas dépasser 5 Mo."; nosniff — RecipePhotoApiTest.uploadKeepsJpegAndPngTheNewOneLast asserts `X-Content-Type-Options: nosniff` on full and thumbnail.
+- The running app on port 8080 was not touched (it picks the change up only on restart).
+
 
 ## Debug
 <!-- Only when /forge-debug ran. -->

@@ -90,6 +90,8 @@ class RecipePhotoApiTest {
         return Arrays.stream(ids).mapToObj(id -> (int) id).toArray(Integer[]::new);
     }
 
+    private static final String TOO_LONG_MESSAGE = "Le fichier envoyé ne doit pas dépasser 5 Mo.";
+
     private ResultActions expectFieldError(ResultActions actions, String field, String code) throws Exception {
         return actions.andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
@@ -128,6 +130,7 @@ class RecipePhotoApiTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "image/jpeg"))
                 .andExpect(header().string("Cache-Control", CACHE_CONTROL))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(content().bytes(jpeg));
         mvc.perform(get(photos(recipe) + "/" + pngId))
                 .andExpect(status().isOk())
@@ -138,6 +141,7 @@ class RecipePhotoApiTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "image/jpeg"))
                 .andExpect(header().string("Cache-Control", CACHE_CONTROL))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andReturn().getResponse().getContentAsByteArray();
         assertThat(size(jpegThumbnail)).containsExactly(320, 180);
         byte[] pngThumbnail = mvc.perform(get(photos(recipe) + "/" + pngId).param("size", "thumbnail"))
@@ -184,7 +188,8 @@ class RecipePhotoApiTest {
     @Test
     void overFiveMegabytesIsTooLong() throws Exception {
         long recipe = createRecipe("Tarte");
-        expectFieldError(upload(recipe, jpegOfLength(PhotoService.MAX_BYTES + 1)), "file", "too_long");
+        expectFieldError(upload(recipe, jpegOfLength(PhotoService.MAX_BYTES + 1)), "file", "too_long")
+                .andExpect(jsonPath("$.errors[0].message").value(TOO_LONG_MESSAGE));
         assertThat(photoIds(recipe)).isEmpty();
     }
 
