@@ -85,6 +85,8 @@ export interface ButtonHarness {
   text(): string;
   isDisabled(): boolean;
   isBusy(): boolean;
+  /** A toggle: true or false; null for a plain button. */
+  isPressed(): boolean | null;
   hasFocus(): boolean;
 }
 
@@ -98,6 +100,7 @@ function buttonHarness(host: Element): ButtonHarness {
     text: () => text(element),
     isDisabled: () => element.getAttribute('aria-disabled') === 'true',
     isBusy: () => element.getAttribute('aria-busy') === 'true',
+    isPressed: () => (element.hasAttribute('aria-pressed') ? element.getAttribute('aria-pressed') === 'true' : null),
     hasFocus: () => element.ownerDocument.activeElement === element,
   };
 }

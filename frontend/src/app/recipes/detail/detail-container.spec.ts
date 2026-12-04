@@ -24,6 +24,15 @@ describe('Recipe detail', () => {
     expect(cook.href()).toBe('/cook/7');
     expect(cook.element.classList).toContain('link--main');
     expect(link(root, text('detail.edit')).element.classList).toContain('link--secondary');
+    // nutrition/T02 AC-1: "Nutritional values", a secondary link after the steps and before "Delete"
+    const nutrition = link(root, text('detail.nutrition'));
+    expect(nutrition.href()).toBe('/nutrition/7');
+    expect(nutrition.element.classList).toContain('link--secondary');
+    expect(nutrition.element.closest('ui-bar-actions')).toBeNull();
+    const order = (a: Element, b: Element) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(order(root.querySelector('ol.steps')!, nutrition.element)).toBeTruthy();
+    expect(order(nutrition.element, button(root, text('detail.deleteButton')).element)).toBeTruthy();
+    expect(root.querySelectorAll('.link--main, .button--main')).toHaveLength(1); // "Cook" stays the one main action
     expect(link(root, text('common.myRecipes')).href()).toBe('/recipes');
     expect(button(root, text('detail.deleteButton'))).toBeTruthy();
     expect(TestBed.inject(Title).getTitle()).toBe('Crêpes');

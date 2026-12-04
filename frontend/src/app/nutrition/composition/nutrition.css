@@ -1,0 +1,181 @@
+/* Nutrition screen: sober and airy, values read at arm's length (docs/vision.md § 5). */
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  /* short French words are never split (the wrappers' buttons hyphenate their labels) */
+  hyphens: manual;
+}
+
+.top,
+.content {
+  width: 100%;
+  max-width: calc(var(--column) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--target) + var(--space-4));
+  padding-top: var(--space-2);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-8);
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.recipe,
+.hint,
+.note,
+.source,
+.caption {
+  color: var(--colour-text-doux);
+}
+
+.failure,
+.section,
+.values-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* the two views of the values: side by side, each half of the row */
+/* the two views side by side, each as wide as its label needs (one row from 320 px; they stack only
+   when the system text is enlarged) */
+.toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.toggle ui-button {
+  flex: 1 1 auto;
+}
+
+.caption {
+  font-size: var(--text-body);
+  font-weight: var(--graisse-forte);
+}
+
+.values {
+  display: flex;
+  flex-direction: column;
+  border-top: var(--border) solid var(--colour-separator);
+}
+
+.value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border) solid var(--colour-separator);
+}
+
+.value dt {
+  font-size: var(--text-body);
+}
+
+.value dd {
+  /* stays on the right when a long label pushes it to the next line */
+  margin: 0 0 0 auto;
+  font-size: var(--text-sous-title);
+  font-weight: var(--graisse-forte);
+  white-space: nowrap;
+}
+
+.value--energy dd {
+  font-size: var(--text-title);
+}
+
+/* "of which": under its parent, set in */
+.value--part {
+  padding-left: var(--space-6);
+}
+
+.value--part dt {
+  color: var(--colour-text-doux);
+}
+
+.mark {
+  color: var(--colour-danger);
+}
+
+.ingredients,
+.foods {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  list-style: none;
+}
+
+.ingredient__line,
+.ingredient__count {
+  display: block;
+}
+
+/* the wrappers' buttons hyphenate their labels: not these names */
+.ingredient__line,
+.ingredient__count,
+.food__name {
+  hyphens: manual;
+}
+
+.ingredient__line {
+  font-weight: var(--graisse-forte);
+}
+
+.ingredient__count {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  margin-top: var(--space-1);
+  color: var(--colour-text-doux);
+}
+
+.ingredient__food {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ingredient__weight {
+  /* "≈ 150 g" never breaks (no-break spaces in fr.json); "non compté (quantité manquante)" may */
+  margin-left: auto;
+  text-align: end;
+}
+
+.picker,
+.picker__current {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.picker__current {
+  gap: var(--space-2);
+}
+
+/* projected into ui-message, which hyphenates its text */
+ui-message p {
+  hyphens: manual;
+}
+
+.picker__empty {
+  color: var(--colour-text-doux);
+}

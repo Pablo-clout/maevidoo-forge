@@ -2,6 +2,7 @@ package app.maevidoo.recipes.business;
 
 import app.maevidoo.common.api.FieldCode;
 import app.maevidoo.common.business.FieldError;
+import app.maevidoo.common.business.InputText;
 import app.maevidoo.common.business.InvalidInputException;
 import app.maevidoo.recipes.api.Ingredient;
 import app.maevidoo.recipes.api.RecipeCategory;
@@ -14,7 +15,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Input rules of a recipe (HTTP contract § Limits): strips the spaces around texts,
@@ -36,8 +36,6 @@ public final class RecipeValidator {
     static final int TAG_MAX = 30;
     /** Separator of the tags in the form: a tag never holds one. */
     static final String TAG_SEPARATOR = ",";
-    private static final Pattern INNER_SPACES = Pattern.compile("[\\s\\p{Zs}]+");
-    private static final String ONE_SPACE = " ";
 
     /** Field paths of the HTTP contract, as the client sent them. */
     private static final String TITLE = "title";
@@ -86,32 +84,8 @@ public final class RecipeValidator {
         return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
     }
 
-    /**
-     * Strips the spaces around, like {@code String.prototype.trim()} in JavaScript (the front counts
-     * the lengths that way): Unicode spaces, tabs, line ends, U+FEFF.
-     */
-    static String trim(String text) {
-        if (text == null) {
-            return null;
-        }
-        int start = 0;
-        int end = text.length();
-        while (start < end && isBlank(text.charAt(start))) {
-            start++;
-        }
-        while (end > start && isBlank(text.charAt(end - 1))) {
-            end--;
-        }
-        return text.substring(start, end);
-    }
-
-    private static boolean isBlank(char c) {
-        return c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r' || c == '﻿'
-                || c == ' ' || c == ' ' || Character.getType(c) == Character.SPACE_SEPARATOR;
-    }
-
     private static RecipeInput check(RecipeInput input, List<FieldError> errors) {
-        String title = trim(input.title());
+        String title = InputText.trim(input.title());
         if (title == null || title.isEmpty()) {
             errors.add(FieldError.of(TITLE, FieldCode.REQUIRED, "error.recipe.title.required"));
         } else if (title.length() > TITLE_MAX) {
@@ -161,7 +135,7 @@ public final class RecipeValidator {
         String prefix = INGREDIENTS + "[" + index + "].";
         int number = index + 1;
 
-        String name = trim(sent.name());
+        String name = InputText.trim(sent.name());
         if (name == null || name.isEmpty()) {
             errors.add(FieldError.of(prefix + NAME, FieldCode.REQUIRED,
                     "error.recipe.ingredient.name.required", number));
@@ -173,7 +147,7 @@ public final class RecipeValidator {
         BigDecimal quantity = sent.quantity();
         boolean quantityInRange = checkQuantity(quantity, prefix + QUANTITY, number, errors);
 
-        String unit = trim(sent.unit());
+        String unit = InputText.trim(sent.unit());
         if (unit != null && unit.isEmpty()) {
             unit = null;
         }
@@ -217,7 +191,7 @@ public final class RecipeValidator {
         }
         List<Step> cleaned = new ArrayList<>();
         for (int i = 0; i < sent.size(); i++) {
-            String text = sent.get(i) == null ? null : trim(sent.get(i).text());
+            String text = sent.get(i) == null ? null : InputText.trim(sent.get(i).text());
             String field = STEPS + "[" + i + "]." + TEXT;
             int number = i + 1;
             if (text == null || text.isEmpty()) {
@@ -236,8 +210,8 @@ public final class RecipeValidator {
      * ({@code "  Été   rapide "} → {@code "été rapide"}). Null stays null.
      */
     public static String cleanTag(String tag) {
-        String trimmed = trim(tag);
-        return trimmed == null ? null : INNER_SPACES.matcher(trimmed).replaceAll(ONE_SPACE).toLowerCase(Locale.ROOT);
+        String cleaned = InputText.clean(tag);
+        return cleaned == null ? null : cleaned.toLowerCase(Locale.ROOT);
     }
 
     /** Absent tags: none. Two tags equal once cleaned are kept once, at the place of the first. */

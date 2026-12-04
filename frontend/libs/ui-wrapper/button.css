@@ -36,6 +36,11 @@
   min-width: var(--target-large);
 }
 
+.button--compact {
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+}
+
 .button--main {
   background: var(--colour-main);
   color: var(--colour-on-main);
@@ -62,6 +67,32 @@
   color: var(--colour-main);
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+.button--card {
+  /* a block of text, not a label: its lines wrap and start on the left, like a card link */
+  display: block;
+  padding: var(--space-4);
+  /* the outline of a control: ≥ 3:1 against the page (a card link is a link, its text says so) */
+  border: var(--border) solid var(--colour-border);
+  background: var(--colour-surface);
+  color: var(--colour-text);
+  font-weight: normal;
+  line-height: var(--line-height);
+  text-align: start;
+}
+
+.button--card:hover {
+  border-color: var(--colour-main);
+}
+
+/* a toggle in force: a tint and a strong border — never the fill of the screen's main action */
+.button--secondary[aria-pressed='true'],
+.button--card[aria-pressed='true'] {
+  border-width: var(--border-forte);
+  border-color: var(--colour-main);
+  background: var(--colour-info-background);
+  color: var(--colour-text);
 }
 
 .button[aria-disabled='true'] {

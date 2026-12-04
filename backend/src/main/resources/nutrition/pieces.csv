@@ -1,0 +1,35 @@
+# Typical edible weight in grams of one piece of a food, for a line without unit ("2 oeufs")
+# (author's estimates, nutrition/T01, 2026-12-03). Keyed by Ciqual code, so it follows a chosen food.
+# code: Ciqual 2025 alim_code; food: its name in ciqual-2025.csv (checked by a test), for the reader.
+code,grams,food
+22000,50,Oeuf cru
+22001,30,"Oeuf, blanc (blanc d'oeuf), cru"
+22002,18,"Oeuf, jaune (jaune d'oeuf), cru"
+20034,100,"Oignon, cru"
+20238,100,"Oignon rouge, cru"
+20239,100,"Oignon jaune, cru"
+20097,30,"Échalote, crue"
+11000,5,"Ail, cru"
+20276,120,"Tomate ronde, crue"
+20172,15,"Tomate cerise, crue"
+4008,150,"Pomme de terre, sans peau, crue"
+20009,100,"Carotte, crue"
+20020,200,"Courgette, chair et peau, crue"
+20053,250,"Aubergine, crue"
+20041,150,"Poivron, vert, jaune ou rouge, cru"
+20039,150,"Poireau, cru"
+20019,300,"Concombre, chair et peau, cru"
+20010,20,"Champignon, tout type, cru"
+13009,100,"Citron, chair sans peau, sans pépins, cru"
+13067,60,"Citron vert ou lime, chair sans peau, sans pépins, cru"
+13034,150,"Orange, chair sans peau, sans pépins, crue"
+13039,150,"Pomme, chair et peau, crue"
+13037,150,"Poire, chair et peau, crue"
+13005,120,"Banane, chair sans peau, crue"
+13014,15,"Fraise, crue"
+13004,150,"Avocat, chair sans peau, sans noyau, cru"
+19593,125,"Yaourt ou lait fermenté, nature"
+19590,125,Mozzarella au lait de vache
+36017,150,"Poulet, filet sans peau cru"
+6252,100,"Boeuf, steak haché 10% MG cru"
+11174,10,"Bouillon de volaille, déshydraté"

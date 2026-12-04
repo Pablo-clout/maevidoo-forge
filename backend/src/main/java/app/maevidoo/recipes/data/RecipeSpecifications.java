@@ -1,5 +1,6 @@
 package app.maevidoo.recipes.data;
 
+import app.maevidoo.common.data.TextFold;
 import app.maevidoo.recipes.api.RecipeCategory;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;

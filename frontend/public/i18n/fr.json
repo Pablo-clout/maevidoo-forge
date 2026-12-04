@@ -9,7 +9,9 @@
     "recipe": "Recette",
     "edit": "Modifier — {{title}}",
     "editLoading": "Modifier la recette",
-    "cook": "Mode cuisine"
+    "cook": "Mode cuisine",
+    "nutrition": "Valeurs nutritionnelles",
+    "nutritionOf": "Valeurs nutritionnelles — {{title}}"
   },
   "common": {
     "myRecipes": "Mes recettes",
@@ -57,7 +59,8 @@
       "failure": "La recette n'a pas pu être supprimée. Réessayez."
     },
     "tags": "Étiquettes",
-    "cook": "Cuisiner"
+    "cook": "Cuisiner",
+    "nutrition": "Valeurs nutritionnelles"
   },
   "form": {
     "titleNew": "Nouvelle recette",
@@ -155,6 +158,69 @@
       "less": "Une portion de moins",
       "more": "Une portion de plus",
       "original": "Recette prévue pour {{servings}}"
+    }
+  },
+  "nutrition": {
+    "back": "Revenir à la recette",
+    "title": "Valeurs nutritionnelles",
+    "loading": "Chargement de la recette…",
+    "missing": "Cette recette n'existe plus",
+    "error": "Impossible d'ouvrir la recette.",
+    "backToList": "Revenir à mes recettes",
+    "noIngredient": "Cette recette n'a aucun ingrédient : il n'y a rien à compter.",
+    "computing": "Calcul des valeurs…",
+    "computeError": "Les valeurs n'ont pas pu être calculées. Vérifiez la connexion.",
+    "show": "Afficher les valeurs",
+    "perServing": "Par portion",
+    "whole": "Recette entière",
+    "valuesFor": "Valeurs pour {{servings}}",
+    "nutrients": {
+      "energyKcal": "Énergie",
+      "carbohydrates": "Glucides",
+      "sugars": "dont sucres",
+      "protein": "Protéines",
+      "fat": "Lipides",
+      "saturatedFat": "dont acides gras saturés",
+      "fibre": "Fibres",
+      "salt": "Sel"
+    },
+    "units": {
+      "kcal": "{{value}} kcal",
+      "g": "{{value}} g"
+    },
+    "incompleteMark": "*",
+    "incompleteValue": "valeur incomplète",
+    "incomplete": "Valeur incomplète : la table n'a pas cette donnée pour tous les aliments.",
+    "estimated": "Certains poids sont estimés (≈) : les valeurs le sont aussi.",
+    "uncounted": {
+      "one": "{{number}} ingrédient n'est pas compté.",
+      "other": "{{number}} ingrédients ne sont pas comptés."
+    },
+    "source": "Source : Anses. 2025. Table de composition nutritionnelle des aliments Ciqual",
+    "ingredients": "Ingrédients",
+    "ingredientsHint": "Touchez un ingrédient pour changer l'aliment compté.",
+    "noFood": "Aucun aliment trouvé",
+    "weight": {
+      "exact": "{{grams}} g",
+      "estimated": "≈ {{grams}} g",
+      "uncounted": "non compté",
+      "noQuantity": "non compté (quantité manquante)"
+    },
+    "chosen": "votre choix",
+    "picker": {
+      "title": "Aliment pour « {{name}} »",
+      "close": "Fermer",
+      "search": "Rechercher un aliment",
+      "current": "Aliment compté : {{food}}",
+      "none": "Aucun aliment n'est compté pour l'instant.",
+      "results": "Aliments trouvés",
+      "loading": "Recherche…",
+      "blank": "Tapez le nom d'un aliment.",
+      "empty": "Aucun aliment ne correspond. Essayez un autre mot.",
+      "searchError": "La recherche a échoué. Vérifiez la connexion.",
+      "automatic": "Revenir au choix automatique",
+      "saveError": "Votre choix n'a pas été enregistré. Réessayez.",
+      "saving": "Enregistrement…"
     }
   }
 }

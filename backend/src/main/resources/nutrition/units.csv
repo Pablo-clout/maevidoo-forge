@@ -1,0 +1,63 @@
+# Weight in grams of one unit of an ingredient line (author's estimates, nutrition/T01, 2026-12-03).
+# unit: as a cook writes it; compared folded (case, accents), dots removed, plural s/x ignored,
+#       so "c. à soupe", "cuillères à soupe", "CS" and "càs" each find their line.
+# weight: exact for masses; estimated for volumes (1 g per ml) and for every household measure.
+unit,grams,weight
+g,1,exact
+gr,1,exact
+gramme,1,exact
+kg,1000,exact
+kilo,1000,exact
+kilogramme,1000,exact
+mg,0.001,exact
+milligramme,0.001,exact
+ml,1,estimated
+millilitre,1,estimated
+cl,10,estimated
+centilitre,10,estimated
+dl,100,estimated
+décilitre,100,estimated
+l,1000,estimated
+litre,1000,estimated
+cuillère à soupe,15,estimated
+cuiller à soupe,15,estimated
+c. à soupe,15,estimated
+c. à s.,15,estimated
+càs,15,estimated
+cs,15,estimated
+cuillère à café,5,estimated
+cuiller à café,5,estimated
+c. à café,5,estimated
+c. à c.,5,estimated
+càc,5,estimated
+cc,5,estimated
+cuillère à thé,5,estimated
+cuillerée à soupe,15,estimated
+cuillerée à café,5,estimated
+cuil. à soupe,15,estimated
+cuil. à café,5,estimated
+cuillère à dessert,10,estimated
+cuillerée à dessert,10,estimated
+cuillère,10,estimated
+cuillerée,10,estimated
+pincée,0.5,estimated
+gousse,5,estimated
+bouquet,40,estimated
+botte,250,estimated
+brin,1,estimated
+branche,5,estimated
+feuille,1,estimated
+noix,15,estimated
+noisette,5,estimated
+poignée,30,estimated
+tranche,30,estimated
+verre,200,estimated
+tasse,250,estimated
+bol,300,estimated
+sachet,10,estimated
+pot,125,estimated
+cube,10,estimated
+carré,5,estimated
+boîte,400,estimated
+morceau,20,estimated
+filet,5,estimated

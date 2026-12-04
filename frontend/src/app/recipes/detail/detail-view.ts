@@ -7,7 +7,7 @@ import { Recipe } from '../state/recipes';
 
 /**
  * A recipe's card (presentational): category and servings, its tags (each opens the list filtered on
- * it), ingredients, numbered steps, "Delete" at the end of the card; in the bottom bar "Edit" and
+ * it), ingredients, numbered steps, "Nutritional values" (a secondary link), "Delete" at the end of the card; in the bottom bar "Edit" and
  * "Cook" (its one main action, the widest: the kitchen mode).
  */
 @Component({
@@ -47,6 +47,10 @@ import { Recipe } from '../state/recipes';
           }
         </ol>
       </section>
+      <!-- a secondary way on from the card; the nutrition area's address, written as text: no import crosses the border -->
+      <div>
+        <ui-link [to]="['/nutrition', recipe().id]" variant="secondary">{{ 'detail.nutrition' | transloco }}</ui-link>
+      </div>
       <!-- deleting is occasional and destructive: at the end of the card, away from the thumb's main action -->
       <section class="section delete">
         @if (failureDelete()) {

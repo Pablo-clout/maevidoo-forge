@@ -1,5 +1,7 @@
 package app.maevidoo.recipes.data;
 
+import app.maevidoo.common.data.TextFold;
+
 /**
  * The key the recipe list is sorted on, stored beside the title so that the database can sort
  * and page it: the title folded by {@link TextFold} ({@code "Œufs à la neige"} → {@code "oeufs a la neige"}).
