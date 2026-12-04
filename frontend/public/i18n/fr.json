@@ -60,7 +60,39 @@
     },
     "tags": "Étiquettes",
     "cook": "Cuisiner",
-    "nutrition": "Valeurs nutritionnelles"
+    "nutrition": "Valeurs nutritionnelles",
+    "photos": {
+      "title": "Photos",
+      "add": "Ajouter une photo",
+      "sending": "Envoi de la photo…",
+      "added": "Photo ajoutée",
+      "full": "Cette recette a {{max}} photos, le maximum. Supprimez-en une pour en ajouter une autre.",
+      "alt": "Photo de {{title}}",
+      "open": "Photo {{number}} sur {{total}}",
+      "openCover": "Photo {{number}} sur {{total}}, couverture",
+      "close": "Fermer",
+      "isCover": "C'est la photo de couverture : elle s'affiche en haut de la fiche et dans la liste.",
+      "cover": "Mettre en couverture",
+      "covered": "Photo mise en couverture",
+      "delete": "Supprimer la photo",
+      "deleted": "Photo supprimée",
+      "confirm": {
+        "title": "Supprimer cette photo ?",
+        "text": "Elle sera supprimée définitivement.",
+        "cancel": "Annuler",
+        "confirm": "Supprimer"
+      },
+      "failure": {
+        "unreadable": "Cette image n'a pas pu être lue. Choisissez-en une autre.",
+        "format": "Ce fichier n'est pas une photo acceptée (JPEG ou PNG). Choisissez-en une autre.",
+        "tooLarge": "Cette photo est trop lourde (5 Mo au plus). Choisissez-en une autre.",
+        "full": "Cette recette a déjà {{max}} photos, le maximum. Supprimez-en une pour en ajouter une autre.",
+        "photoMissing": "Cette photo n'existe plus : elle a été supprimée ailleurs.",
+        "recipeMissing": "Cette recette n'existe plus.",
+        "network": "Le serveur est injoignable. Vérifiez la connexion, puis réessayez.",
+        "server": "Le changement n'a pas pu être enregistré. Réessayez."
+      }
+    }
   },
   "form": {
     "titleNew": "Nouvelle recette",

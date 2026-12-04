@@ -4,13 +4,21 @@ import { open } from '../screens.testing';
 import { ListContainer } from './list-container';
 import { NO_FILTER, RecipeCategory } from '../state/recipes';
 
-const summary = (id: number, title: string, servings: number, category: RecipeCategory = 'main', tags: string[] = []) => ({
+const summary = (
+  id: number,
+  title: string,
+  servings: number,
+  category: RecipeCategory = 'main',
+  tags: string[] = [],
+  coverPhotoId: number | null = null,
+) => ({
   id,
   title,
   servings,
   category,
   tags,
   editedAt: '',
+  coverPhotoId,
 });
 
 describe('My recipes (list)', () => {
@@ -27,6 +35,30 @@ describe('My recipes (list)', () => {
     expect(link(root, tarte).href()).toBe('/recipes/2');
     expect(link(root, text('list.new')).href()).toBe('/recipes/new');
     expect(root.querySelector('h1')?.textContent).toContain(text('list.title'));
+  });
+
+  // photos/T02 AC-5
+  it('each recipe with a cover shows its thumbnail, loaded lazily; titles stay aligned with or without one', async () => {
+    const { root } = await open('/recipes', ListContainer, {
+      statusList: 'success',
+      list: [summary(2, 'Tarte', 1, 'main', [], 31), summary(1, 'Crêpes', 4)],
+    });
+    const cards = [...root.querySelectorAll('.recipes li')];
+    const image = cards[0].querySelector('img')!;
+    expect(image.getAttribute('src')).toBe('/api/recipes/2/photos/31?size=thumbnail');
+    expect(image.getAttribute('loading')).toBe('lazy');
+    expect(image.getAttribute('alt')).toBe('');
+    // the card without a cover keeps the same empty slot before its title
+    expect(cards[1].querySelector('img')).toBeNull();
+    expect(cards.map((c) => c.querySelectorAll('.recipe__cover').length)).toEqual([1, 1]);
+    expect(cards.map((c) => c.querySelector('.recipe__cover + .recipe__text .recipe__title')?.textContent)).toEqual(['Tarte', 'Crêpes']);
+    // the link is named by its text only
+    expect(link(root, `Tarte ${text('categories.main')} · ${text('common.servings.one', { number: 1 })}`).href()).toBe('/recipes/2');
+  });
+
+  it('no recipe of the list has a cover: no empty slot', async () => {
+    const { root } = await open('/recipes', ListContainer, { statusList: 'success', list: [summary(1, 'Crêpes', 4)] });
+    expect(root.querySelector('.recipe__cover')).toBeNull();
   });
 
   it('shows a 120-character title whole', async () => {

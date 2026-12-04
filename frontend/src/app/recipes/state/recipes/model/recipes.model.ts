@@ -32,6 +32,8 @@ export interface RecipeSummary {
   readonly category: RecipeCategory;
   readonly tags: readonly string[];
   readonly editedAt: string;
+  /** The recipe's first photo (its cover), shown as a thumbnail in the list; null when it has none. */
+  readonly coverPhotoId: number | null;
 }
 
 /**
@@ -103,20 +105,27 @@ export interface Recipe {
   readonly ingredients: readonly Ingredient[];
   readonly steps: readonly Step[];
   readonly tags: readonly string[];
+  /** The recipe's photos, cover first; empty when none. Saved one at a time, apart from the form. */
+  readonly photos: readonly PhotoRef[];
   readonly version: number;
   readonly createdAt: string;
   readonly editedAt: string;
 }
 
-/** What is sent to create a recipe (already trimmed, empty lines removed, checked). */
-export interface RecipeInput {
-  readonly title: string;
-  readonly servings: number;
-  readonly category: RecipeCategory;
-  readonly ingredients: readonly Ingredient[];
-  readonly steps: readonly Step[];
-  /** Cleaned: trimmed, inner spaces reduced, lower case, no duplicate. */
-  readonly tags: readonly string[];
+/** One photo of a recipe. Its id is never reused and its content never changes. */
+export interface PhotoRef {
+  readonly id: number;
+}
+
+/** The two sizes the API serves a photo in: as sent (≤ 1600 px) or its thumbnail (≤ 320 px). */
+export type PhotoSize = 'full' | 'thumbnail';
+
+/**
+ * The address of a photo's image, to put straight in an `<img src>`:
+ * `/api/recipes/{id}/photos/{photoId}?size=full|thumbnail`.
+ */
+export function photoAddress(recipeId: number, photoId: number, size: PhotoSize): string {
+  return `/api/recipes/${recipeId}/photos/${photoId}?size=${size}`;
 }
 
 /** Limits shared with the API (T01 § Shared shapes) — lengths in UTF-16 units, after trimming. */
@@ -132,6 +141,14 @@ export const LIMITS = {
   step: 2000,
   tag: 30,
   tagsMax: 10,
+  /** Photos of a recipe at most (the first one is the cover). */
+  photosMax: 10,
+  /** Longest side, in px, of a photo as the app sends it (redrawn as a JPEG). */
+  photoSide: 1600,
+  /** JPEG quality of the redrawn photo. */
+  photoQuality: 0.85,
+  /** Heaviest photo the API accepts, in bytes (5 MB). */
+  photoBytes: 5_242_880,
   /** Longest search the API accepts. */
   query: 100,
   /** Examples shown in a "format" error message. */
@@ -160,6 +177,7 @@ export function isFieldErrorCode(code: string): code is FieldErrorCode {
 /** Stable codes of a failed request — the same as the API's `code`. */
 export const ApiErrorCode = {
   RecipeNotFound: 'recipe_not_found',
+  PhotoNotFound: 'photo_not_found',
   StaleVersion: 'stale_version',
   InvalidInput: 'invalid_input',
   UnreadableRequest: 'unreadable_request',
@@ -169,3 +187,48 @@ export type ApiErrorCode = (typeof ApiErrorCode)[keyof typeof ApiErrorCode];
 
 /** Servings of a new recipe. */
 export const DEFAULT_SERVINGS = 4;
+
+/** Which change of the photos was asked last: add one, make one the cover, delete one. */
+export type PhotoChange = 'add' | 'cover' | 'remove';
+
+/**
+ * Why a photo change failed, each with its own message: the picture could not be read, is not a
+ * JPEG/PNG, is too heavy, the recipe has 10 photos already, the photo or the recipe is gone, the
+ * server could not be reached, or it failed.
+ */
+export type PhotoFailure = 'unreadable' | 'format' | 'tooLarge' | 'full' | 'photoMissing' | 'recipeMissing' | 'network' | 'server';
+
+/** Field and codes of a refused photo — the API's `errors[]`, plus `unreadable` (refused by the app before sending). */
+export const PhotoErrorField = { File: 'file', Photos: 'photos' } as const;
+export const PHOTO_UNREADABLE = 'unreadable';
+
+/** What an error of a photo change (as the repository reports it) means for the person. */
+export function photoFailureOf(error: { readonly status: number; readonly code: string | null; readonly fields: readonly { field: string; code: string }[] }): PhotoFailure {
+  const code = (field: string) => error.fields.find((f) => f.field === field)?.code;
+  const file = code(PhotoErrorField.File);
+  if (file === PHOTO_UNREADABLE) return 'unreadable';
+  if (file === FieldErrorCode.TooLong) return 'tooLarge';
+  if (file !== undefined) return 'format';
+  if (code(PhotoErrorField.Photos) === FieldErrorCode.ListTooLong) return 'full';
+  if (error.status === 404) return error.code === ApiErrorCode.RecipeNotFound ? 'recipeMissing' : 'photoMissing';
+  // no readable answer: the network, or the dev proxy's 502/503/504 in plain text
+  if (error.status === 0 || (error.code === null && error.status >= 502 && error.status <= 504)) return 'network';
+  return 'server';
+}
+
+/** The size of a picture fitted within `max` px on its longest side (never enlarged), in whole pixels. */
+export function fitWithin(width: number, height: number, max: number): { width: number; height: number } {
+  const scale = Math.min(1, max / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/** What is sent to create a recipe (already trimmed, empty lines removed, checked). */
+export interface RecipeInput {
+  readonly title: string;
+  readonly servings: number;
+  readonly category: RecipeCategory;
+  readonly ingredients: readonly Ingredient[];
+  readonly steps: readonly Step[];
+  /** Cleaned: trimmed, inner spaces reduced, lower case, no duplicate. */
+  readonly tags: readonly string[];
+}

@@ -48,7 +48,7 @@ describe('RecipesRepository', () => {
     expect(req.request.params.get('page')).toBe('1');
     expect(req.request.params.get('size')).toBe(String(LIST_PAGE_SIZE));
     expect(req.request.params.has('q')).toBe(false);
-    const daube = { id: 4, title: 'Daube', servings: 6, category: 'main', tags: ['hiver'], editedAt: 'x' };
+    const daube = { id: 4, title: 'Daube', servings: 6, category: 'main', tags: ['hiver'], editedAt: 'x', coverPhotoId: 31 };
     req.flush({ items: [daube], page: 1, size: 20, totalItems: 41, totalPages: 3 });
     expect(await list).toEqual({ items: [daube], page: 1, hasMore: true });
 
@@ -97,5 +97,62 @@ describe('RecipesRepository', () => {
     expect(req.request.method).toBe('DELETE');
     req.flush(null, { status: 204, statusText: 'No Content' });
     await expect(deleting).resolves.toBeUndefined();
+  });
+
+  it('photos: a recipe reads its photos, cover first; a line its cover; an older API reads as none', async () => {
+    const read = repository.read(1);
+    http.expectOne('/api/recipes/1').flush({
+      id: 1, title: 'T', servings: 2, category: 'main', ingredients: [], steps: [], tags: [], photos: [{ id: 5 }, { id: 2 }], version: 0, createdAt: '', editedAt: '',
+    });
+    expect((await read).photos).toEqual([{ id: 5 }, { id: 2 }]);
+
+    const older = repository.read(2);
+    http.expectOne('/api/recipes/2').flush({
+      id: 2, title: 'T', servings: 2, category: 'main', ingredients: [], steps: [], tags: [], version: 0, createdAt: '', editedAt: '',
+    });
+    expect((await older).photos).toEqual([]);
+
+    const list = repository.list(0);
+    http.expectOne('/api/recipes?page=0&size=20').flush({
+      items: [{ id: 2, title: 'T', servings: 2, category: 'main', tags: [], editedAt: '' }], page: 0, size: 20, totalItems: 1, totalPages: 1,
+    });
+    expect((await list).items[0].coverPhotoId).toBeNull();
+  });
+
+  it('POST photos sends the image as the multipart part "file" and reads the photos back', async () => {
+    const image = new Blob(['jpeg'], { type: 'image/jpeg' });
+    const adding = repository.addPhoto(7, image);
+    const req = http.expectOne('/api/recipes/7/photos');
+    expect(req.request.method).toBe('POST');
+    const body = req.request.body as FormData;
+    expect(body).toBeInstanceOf(FormData);
+    const file = body.get('file') as File;
+    expect(file.type).toBe('image/jpeg');
+    expect(file.size).toBe(4);
+    req.flush({ photos: [{ id: 1 }, { id: 2 }] }, { status: 201, statusText: 'Created' });
+    expect(await adding).toEqual([{ id: 1 }, { id: 2 }]);
+  });
+
+  it('PUT …/cover and DELETE a photo read the photos back; a refusal is an AppError with its field code', async () => {
+    const cover = repository.coverPhoto(7, 2);
+    const put = http.expectOne('/api/recipes/7/photos/2/cover');
+    expect(put.request.method).toBe('PUT');
+    put.flush({ photos: [{ id: 2 }, { id: 1 }] });
+    expect(await cover).toEqual([{ id: 2 }, { id: 1 }]);
+
+    const deleting = repository.deletePhoto(7, 2);
+    const del = http.expectOne('/api/recipes/7/photos/2');
+    expect(del.request.method).toBe('DELETE');
+    del.flush({ photos: [{ id: 1 }] });
+    expect(await deleting).toEqual([{ id: 1 }]);
+
+    const full = repository.addPhoto(7, new Blob(['x']));
+    http
+      .expectOne('/api/recipes/7/photos')
+      .flush(
+        { type: 'about:blank', title: 't', status: 400, code: 'invalid_input', errors: [{ field: 'photos', code: 'list_too_long', message: 'm' }] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await expect(full).rejects.toEqual({ status: 400, code: 'invalid_input', fields: [{ field: 'photos', code: 'list_too_long' }] });
   });
 });

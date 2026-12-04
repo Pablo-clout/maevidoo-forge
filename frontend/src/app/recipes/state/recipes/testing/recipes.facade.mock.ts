@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { AppError, Status } from '@app/shared-state/core';
 import { ListPage, TargetEdit, RecipesFacade } from '../facade/recipes.facade';
-import { NO_FILTER, Recipe, RecipeFilter, RecipeSummary, RecipeInput, TagSummary } from '../model/recipes.model';
+import { NO_FILTER, PhotoChange, PhotoFailure, Recipe, RecipeFilter, RecipeSummary, RecipeInput, TagSummary } from '../model/recipes.model';
 
 /** Initial state of the mock facade; every field optional. */
 export interface RecipesMockState {
@@ -18,12 +18,15 @@ export interface RecipesMockState {
   errorSave: AppError | null;
   statusDelete: Status;
   errorDelete: AppError | null;
+  statusPhoto: Status;
+  photoChange: PhotoChange | null;
+  failurePhoto: PhotoFailure | null;
 }
 
 /**
  * Deterministic mock of RecipesFacade for container specs: plain writable signals (set them to put
- * the screen in a state) and intentions that record their calls. `save` and `remove` resolve with
- * what `responseSave` / `responseRemove` hold.
+ * the screen in a state) and intentions that record their calls. `save`, `remove` and the photo
+ * intentions resolve with what `responseSave` / `responseRemove` / `responsePhoto` hold.
  */
 export class RecipesFacadeMock extends RecipesFacade {
   readonly list;
@@ -39,10 +42,15 @@ export class RecipesFacadeMock extends RecipesFacade {
   readonly errorSave;
   readonly statusDelete;
   readonly errorDelete;
+  readonly statusPhoto;
+  readonly photoChange;
+  readonly failurePhoto;
 
   readonly calls: { intent: string; args: unknown[] }[] = [];
   responseSave: () => Promise<Recipe | null> = async () => null;
   responseRemove: () => Promise<boolean> = async () => true;
+  /** Answer of `savePhoto`, `selectCover` and `removePhoto`, told which intent was called. */
+  responsePhoto: (intent: string, arg: unknown) => Promise<boolean> = async () => true;
 
   constructor(state: Partial<RecipesMockState> = {}) {
     super();
@@ -59,6 +67,9 @@ export class RecipesFacadeMock extends RecipesFacade {
     this.errorSave = signal<AppError | null>(state.errorSave ?? null);
     this.statusDelete = signal<Status>(state.statusDelete ?? 'idle');
     this.errorDelete = signal<AppError | null>(state.errorDelete ?? null);
+    this.statusPhoto = signal<Status>(state.statusPhoto ?? 'idle');
+    this.photoChange = signal<PhotoChange | null>(state.photoChange ?? null);
+    this.failurePhoto = signal<PhotoFailure | null>(state.failurePhoto ?? null);
   }
 
   /** The calls made to one intent, in order. */
@@ -86,6 +97,21 @@ export class RecipesFacadeMock extends RecipesFacade {
   remove(id: number): Promise<boolean> {
     this.calls.push({ intent: 'remove', args: [id] });
     return this.responseRemove();
+  }
+
+  savePhoto(file: Blob): Promise<boolean> {
+    this.calls.push({ intent: 'savePhoto', args: [file] });
+    return this.responsePhoto('savePhoto', file);
+  }
+
+  selectCover(photoId: number): Promise<boolean> {
+    this.calls.push({ intent: 'selectCover', args: [photoId] });
+    return this.responsePhoto('selectCover', photoId);
+  }
+
+  removePhoto(photoId: number): Promise<boolean> {
+    this.calls.push({ intent: 'removePhoto', args: [photoId] });
+    return this.responsePhoto('removePhoto', photoId);
   }
 
   reset(): void {

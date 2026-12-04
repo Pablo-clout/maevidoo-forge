@@ -1,7 +1,17 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { AppError, HttpStatus, LastWins, appError } from '@app/shared-state/core';
+import { RecipeImages } from '../data/recipes.image';
 import { RecipesRepository } from '../data/recipes.repository';
-import { ApiErrorCode, Recipe, RecipeFilter, RecipeInput } from '../model/recipes.model';
+import {
+  ApiErrorCode,
+  PhotoChange,
+  PhotoErrorField,
+  PhotoRef,
+  Recipe,
+  RecipeFilter,
+  RecipeInput,
+  photoFailureOf,
+} from '../model/recipes.model';
 import { RecipesStore } from '../store/recipes.store';
 import { ListPage, TargetEdit, RecipesFacade } from './recipes.facade';
 
@@ -12,6 +22,7 @@ const FIRST_PAGE = 0;
 export class RecipesFacadeImpl extends RecipesFacade {
   private readonly store = inject(RecipesStore);
   private readonly repository = inject(RecipesRepository);
+  private readonly images = inject(RecipeImages);
   private readonly requestList = new LastWins();
   private readonly requestMore = new LastWins();
   private readonly requestTags = new LastWins();
@@ -23,6 +34,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
   private generation = 0;
   private saveInProgress: number | null = null;
   private deleteInProgress: number | null = null;
+  private photoInProgress: number | null = null;
 
   readonly list = this.store.listItems;
   readonly statusList = computed(() => this.store.list().status);
@@ -37,6 +49,12 @@ export class RecipesFacadeImpl extends RecipesFacade {
   readonly errorSave = computed(() => this.store.save().error);
   readonly statusDelete = computed(() => this.store.delete().status);
   readonly errorDelete = computed(() => this.store.delete().error);
+  readonly statusPhoto = computed(() => this.store.photo().status);
+  readonly photoChange = computed(() => this.store.photo().value);
+  readonly failurePhoto = computed(() => {
+    const error = this.store.photo().error;
+    return error ? photoFailureOf(error) : null;
+  });
 
   load(page: ListPage = ListPage.First, filter?: RecipeFilter): void {
     if (page === ListPage.Next) {
@@ -131,6 +149,68 @@ export class RecipesFacadeImpl extends RecipesFacade {
     if (generation !== this.generation) return false;
     this.store.succeed('delete', null);
     return true;
+  }
+
+  savePhoto(file: Blob): Promise<boolean> {
+    return this.changePhotos('add', async (recipeId) => {
+      const image = await this.images.prepare(file);
+      if (!(image instanceof Blob)) {
+        // refused before sending, with the field code the API would give (or `unreadable`)
+        throw appError(HttpStatus.BadRequest, ApiErrorCode.InvalidInput, [{ field: PhotoErrorField.File, code: image }]);
+      }
+      return this.repository.addPhoto(recipeId, image);
+    });
+  }
+
+  selectCover(photoId: number): Promise<boolean> {
+    return this.changePhotos('cover', async (recipeId, photos) => {
+      try {
+        return await this.repository.coverPhoto(recipeId, photoId);
+      } catch (error) {
+        // deleted elsewhere: it leaves the card, and the failure says why
+        if ((error as AppError).code === ApiErrorCode.PhotoNotFound) this.store.setPhotos(recipeId, photos.filter((p) => p.id !== photoId));
+        throw error;
+      }
+    });
+  }
+
+  removePhoto(photoId: number): Promise<boolean> {
+    return this.changePhotos('remove', async (recipeId, photos) => {
+      try {
+        return await this.repository.deletePhoto(recipeId, photoId);
+      } catch (error) {
+        // already gone (deleted elsewhere): the outcome the person asked for
+        if ((error as AppError).code === ApiErrorCode.PhotoNotFound) return photos.filter((p) => p.id !== photoId);
+        throw error;
+      }
+    });
+  }
+
+  /**
+   * Runs one change of the opened recipe's photos: one at a time (a second one while it runs is
+   * ignored), its outcome dropped when another screen opened meanwhile.
+   */
+  private async changePhotos(
+    change: PhotoChange,
+    run: (recipeId: number, photos: readonly PhotoRef[]) => Promise<readonly PhotoRef[]>,
+  ): Promise<boolean> {
+    const recipe = this.store.openRecipe();
+    const generation = this.generation;
+    if (!recipe || this.photoInProgress === generation) return false;
+    this.photoInProgress = generation;
+    this.store.startPhoto(change);
+    try {
+      const photos = await run(recipe.id, recipe.photos);
+      if (generation !== this.generation) return false;
+      this.store.setPhotos(recipe.id, photos);
+      this.store.succeed('photo', change);
+      return true;
+    } catch (error) {
+      if (generation === this.generation) this.store.fail('photo', error as AppError);
+      return false;
+    } finally {
+      if (this.photoInProgress === generation) this.photoInProgress = null;
+    }
   }
 
   reset(): void {

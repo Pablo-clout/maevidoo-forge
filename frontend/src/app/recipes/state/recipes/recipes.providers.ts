@@ -1,4 +1,5 @@
 import { Provider } from '@angular/core';
+import { RecipeImages } from './data/recipes.image';
 import { RecipesRepository } from './data/recipes.repository';
 import { RecipesFacade } from './facade/recipes.facade';
 import { RecipesFacadeImpl } from './facade/recipes.facade.impl';
@@ -9,7 +10,7 @@ import { RecipesFacadeMock, RecipesMockState } from './testing/recipes.facade.mo
 // entered. The router keeps route injectors (no auto-cleanup configured), so the state then lives as
 // long as the app; every screen reloads what it shows when it opens, so nothing stale is displayed.
 export function provideRecipesDomain(): Provider[] {
-  return [RecipesStore, RecipesRepository, { provide: RecipesFacade, useClass: RecipesFacadeImpl }];
+  return [RecipesStore, RecipesRepository, RecipeImages, { provide: RecipesFacade, useClass: RecipesFacadeImpl }];
 }
 
 /**

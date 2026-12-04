@@ -1,11 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { appError } from '@app/shared-state/core';
-import { button, dialog, dialogOpen, link, textsMessages } from '@app/ui-wrapper/testing';
+import { DialogHarness, button, dialogOpen, link, textsMessages } from '@app/ui-wrapper/testing';
 import { Announcer } from '../../core/announcements/announcer';
 import { text } from '../../core/i18n/transloco-test';
 import { open, recipe } from '../screens.testing';
 import { DetailContainer } from './detail-container';
+
+/** The confirmation open now (the card holds two: the recipe's and a photo's). */
+function opened(root: Element): DialogHarness {
+  const open = dialogOpen(root);
+  if (!open) throw new Error('No confirmation open');
+  return open;
+}
 
 describe('Recipe detail', () => {
   const loaded = { statusRecipe: 'success' as const, recipe: recipe() };
@@ -72,7 +79,7 @@ describe('Recipe detail', () => {
     deleting.element.focus();
     deleting.press();
     await stable();
-    const d = dialog(root);
+    const d = opened(root);
     expect(d.isOpen()).toBe(true);
     expect(d.title()).toBe(text('detail.delete.title', { title: 'Crêpes' }));
     expect(d.text()).toBe(text('detail.delete.text'));
@@ -88,7 +95,7 @@ describe('Recipe detail', () => {
     const { facade, root, stable } = await open('/recipes/7', DetailContainer, loaded);
     button(root, text('detail.deleteButton')).press();
     await stable();
-    dialog(root).escape();
+    opened(root).escape();
     await stable();
     expect(dialogOpen(root)).toBeNull();
     expect(facade.callsOf('remove')).toEqual([]);
@@ -99,7 +106,7 @@ describe('Recipe detail', () => {
     const announcement = vi.spyOn(TestBed.inject(Announcer), 'announce');
     button(root, text('detail.deleteButton')).press();
     await stable();
-    dialog(root).button(text('detail.delete.confirm')).press();
+    opened(root).button(text('detail.delete.confirm')).press();
     await vi.waitFor(() => expect(router.url).toBe('/recipes'));
     expect(facade.callsOf('remove')).toEqual([[7]]);
     expect(announcement).toHaveBeenCalledWith('list.deleted');
@@ -114,7 +121,7 @@ describe('Recipe detail', () => {
     };
     button(root, text('detail.deleteButton')).press();
     await stable();
-    const confirm = dialog(root).button(text('detail.delete.confirm'));
+    const confirm = opened(root).button(text('detail.delete.confirm'));
     confirm.press();
     await stable();
     confirm.press();
@@ -133,7 +140,7 @@ describe('Recipe detail', () => {
     const deleting = button(root, text('detail.deleteButton'));
     deleting.press();
     await stable();
-    dialog(root).button(text('detail.delete.confirm')).press();
+    opened(root).button(text('detail.delete.confirm')).press();
     await vi.waitFor(() => expect(dialogOpen(root)).toBeNull());
     await stable();
     expect(router.url).toBe('/recipes/7');
@@ -149,7 +156,7 @@ describe('Recipe detail', () => {
     facade.responseRemove = () => new Promise((ok) => (end = ok));
     button(root, text('detail.deleteButton')).press();
     await stable();
-    dialog(root).button(text('detail.delete.confirm')).press();
+    opened(root).button(text('detail.delete.confirm')).press();
     expect(await router.navigateByUrl('/elsewhere')).toBe(true);
     const navigation = vi.spyOn(router, 'navigate');
     end(true);
