@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AppError, appError } from '@app/shared-state/core';
+import { RecipeImages } from '../data/recipes.image';
 import { RecipesRepository } from '../data/recipes.repository';
 import { Recipe, RecipeInput, RecipePage } from '../model/recipes.model';
 import { RecipesStore } from '../store/recipes.store';
@@ -7,7 +8,7 @@ import { ListPage, RecipesFacade } from './recipes.facade';
 import { RecipesFacadeImpl } from './recipes.facade.impl';
 
 const recipe: Recipe = {
-  id: 7, title: 'Crêpes', servings: 4, category: 'dessert', version: 0, createdAt: '', editedAt: '',
+  id: 7, title: 'Crêpes', servings: 4, category: 'dessert', version: 0, createdAt: '', editedAt: '', photos: [],
   ingredients: [{ quantity: 200, unit: 'g', name: 'farine' }], steps: [{ text: 'Mélanger.' }], tags: [],
 };
 const input: RecipeInput = {
@@ -16,7 +17,7 @@ const input: RecipeInput = {
 
 /** A page of the list holding recipes with these ids. */
 const page = (number: number, hasMore: boolean, ...ids: number[]): RecipePage => ({
-  items: ids.map((id) => ({ id, title: `R${id}`, servings: 4, category: 'main' as const, tags: [], editedAt: '' })),
+  items: ids.map((id) => ({ id, title: `R${id}`, servings: 4, category: 'main' as const, tags: [], editedAt: '', coverPhotoId: null })),
   page: number,
   hasMore,
 });
@@ -32,11 +33,21 @@ function deferred<T>() {
 describe('RecipesFacadeImpl', () => {
   let repository: { [K in keyof RecipesRepository]: ReturnType<typeof vi.fn> };
   let facade: RecipesFacade;
+  let images: { prepare: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
-    repository = { list: vi.fn(), tags: vi.fn(), read: vi.fn(), create: vi.fn(), edit: vi.fn(), delete: vi.fn() };
+    repository = {
+      list: vi.fn(), tags: vi.fn(), read: vi.fn(), create: vi.fn(), edit: vi.fn(), delete: vi.fn(),
+      addPhoto: vi.fn(), coverPhoto: vi.fn(), deletePhoto: vi.fn(),
+    };
+    images = { prepare: vi.fn(async () => new Blob(['jpeg'], { type: 'image/jpeg' })) };
     TestBed.configureTestingModule({
-      providers: [RecipesStore, { provide: RecipesRepository, useValue: repository }, { provide: RecipesFacade, useClass: RecipesFacadeImpl }],
+      providers: [
+        RecipesStore,
+        { provide: RecipesRepository, useValue: repository },
+        { provide: RecipeImages, useValue: images },
+        { provide: RecipesFacade, useClass: RecipesFacadeImpl },
+      ],
     });
     facade = TestBed.inject(RecipesFacade);
   });
@@ -214,5 +225,131 @@ describe('RecipesFacadeImpl', () => {
     d.resolve();
     expect(await deleting).toBe(false);
     expect(facade.statusDelete()).toBe('idle');
+  });
+
+  describe('photos of the recipe opened', () => {
+    /** Opens recipe 7 with these photos and waits until it is loaded. */
+    async function opened(...ids: number[]) {
+      repository.read.mockResolvedValue({ ...recipe, photos: ids.map((id) => ({ id })) });
+      facade.select(7);
+      await vi.waitFor(() => expect(facade.statusRecipe()).toBe('success'));
+    }
+    const ids = () => facade.recipe()?.photos.map((p) => p.id);
+
+    it('savePhoto: redraws the picture, sends it, and the recipe takes the photos answered', async () => {
+      await opened();
+      const picked = new Blob(['big'], { type: 'image/jpeg' });
+      const sent = new Blob(['small'], { type: 'image/jpeg' });
+      images.prepare.mockResolvedValue(sent);
+      const d = deferred<{ id: number }[]>();
+      repository.addPhoto.mockReturnValue(d.promise);
+      const adding = facade.savePhoto(picked);
+      await vi.waitFor(() => expect(repository.addPhoto).toHaveBeenCalledWith(7, sent));
+      expect(images.prepare).toHaveBeenCalledWith(picked);
+      expect(facade.statusPhoto()).toBe('loading');
+      expect(facade.photoChange()).toBe('add');
+      d.resolve([{ id: 31 }]);
+      expect(await adding).toBe(true);
+      expect(ids()).toEqual([31]);
+      expect(facade.statusPhoto()).toBe('success');
+      expect(facade.failurePhoto()).toBeNull();
+    });
+
+    it('savePhoto: a double choice while one is sending sends once', async () => {
+      await opened();
+      const d = deferred<{ id: number }[]>();
+      repository.addPhoto.mockReturnValue(d.promise);
+      const first = facade.savePhoto(new Blob(['a']));
+      expect(await facade.savePhoto(new Blob(['b']))).toBe(false);
+      await vi.waitFor(() => expect(repository.addPhoto).toHaveBeenCalledTimes(1));
+      expect(images.prepare).toHaveBeenCalledTimes(1);
+      d.resolve([{ id: 1 }]);
+      expect(await first).toBe(true);
+      repository.addPhoto.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+      expect(await facade.savePhoto(new Blob(['c']))).toBe(true);
+      expect(ids()).toEqual([1, 2]);
+    });
+
+    it('savePhoto: a picture refused before sending is never sent, and says why', async () => {
+      await opened(4);
+      for (const [refusal, failure] of [['unreadable', 'unreadable'], ['format', 'format'], ['too_long', 'tooLarge']] as const) {
+        images.prepare.mockResolvedValueOnce(refusal);
+        expect(await facade.savePhoto(new Blob(['x']))).toBe(false);
+        expect(facade.failurePhoto()).toBe(failure);
+      }
+      expect(repository.addPhoto).not.toHaveBeenCalled();
+      expect(ids()).toEqual([4]);
+    });
+
+    it('savePhoto: each refusal of the API has its failure; the photos stay as they were; trying again works', async () => {
+      await opened(4);
+      const cases: [AppError, string][] = [
+        [appError(400, 'invalid_input', [{ field: 'file', code: 'format' }]), 'format'],
+        [appError(400, 'invalid_input', [{ field: 'file', code: 'too_long' }]), 'tooLarge'],
+        [appError(400, 'invalid_input', [{ field: 'photos', code: 'list_too_long' }]), 'full'],
+        [appError(404, 'recipe_not_found'), 'recipeMissing'],
+        [appError(0), 'network'],
+        [appError(500, 'internal_error'), 'server'],
+      ];
+      for (const [error, failure] of cases) {
+        repository.addPhoto.mockRejectedValueOnce(error);
+        expect(await facade.savePhoto(new Blob(['x']))).toBe(false);
+        expect(facade.statusPhoto()).toBe('error');
+        expect(facade.failurePhoto()).toBe(failure);
+        expect(ids()).toEqual([4]);
+      }
+      repository.addPhoto.mockResolvedValue([{ id: 4 }, { id: 5 }]);
+      expect(await facade.savePhoto(new Blob(['x']))).toBe(true);
+      expect(facade.failurePhoto()).toBeNull();
+    });
+
+    it('selectCover: the photos answered, that one first; a photo gone leaves the card and says so', async () => {
+      await opened(1, 2, 3);
+      repository.coverPhoto.mockResolvedValue([{ id: 3 }, { id: 1 }, { id: 2 }]);
+      expect(await facade.selectCover(3)).toBe(true);
+      expect(repository.coverPhoto).toHaveBeenCalledWith(7, 3);
+      expect(ids()).toEqual([3, 1, 2]);
+
+      repository.coverPhoto.mockRejectedValue(appError(404, 'photo_not_found'));
+      expect(await facade.selectCover(2)).toBe(false);
+      expect(facade.failurePhoto()).toBe('photoMissing');
+      expect(facade.photoChange()).toBe('cover');
+      expect(ids()).toEqual([3, 1]);
+    });
+
+    it('removePhoto: the photos left; a photo already gone counts as deleted; 500 is a failure', async () => {
+      await opened(1, 2, 3);
+      repository.deletePhoto.mockResolvedValue([{ id: 2 }, { id: 3 }]);
+      expect(await facade.removePhoto(1)).toBe(true);
+      expect(repository.deletePhoto).toHaveBeenCalledWith(7, 1);
+      expect(ids()).toEqual([2, 3]);
+
+      repository.deletePhoto.mockRejectedValue(appError(404, 'photo_not_found'));
+      expect(await facade.removePhoto(3)).toBe(true);
+      expect(ids()).toEqual([2]);
+
+      repository.deletePhoto.mockRejectedValue(appError(500, 'internal_error'));
+      expect(await facade.removePhoto(2)).toBe(false);
+      expect(facade.failurePhoto()).toBe('server');
+      expect(ids()).toEqual([2]);
+    });
+
+    it('no recipe opened: nothing is sent; another recipe opened meanwhile: the outcome is dropped', async () => {
+      expect(await facade.savePhoto(new Blob(['x']))).toBe(false);
+      expect(images.prepare).not.toHaveBeenCalled();
+
+      await opened(1);
+      const d = deferred<{ id: number }[]>();
+      repository.addPhoto.mockReturnValue(d.promise);
+      const adding = facade.savePhoto(new Blob(['x']));
+      await vi.waitFor(() => expect(repository.addPhoto).toHaveBeenCalled());
+      repository.read.mockResolvedValue({ ...recipe, id: 8, photos: [] });
+      facade.select(8);
+      await vi.waitFor(() => expect(facade.recipe()?.id).toBe(8));
+      d.resolve([{ id: 1 }, { id: 2 }]);
+      expect(await adding).toBe(false);
+      expect(ids()).toEqual([]);
+      expect(facade.statusPhoto()).toBe('idle');
+    });
   });
 });

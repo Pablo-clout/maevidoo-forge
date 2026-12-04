@@ -1,7 +1,7 @@
 import { computed } from '@angular/core';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 import { AppError, Resource, failed, isLoading, resource, succeeded } from '@app/shared-state/core';
-import { NO_FILTER, Recipe, RecipeFilter, RecipePage, RecipeSummary, TagSummary } from '../model/recipes.model';
+import { NO_FILTER, PhotoChange, PhotoRef, Recipe, RecipeFilter, RecipePage, RecipeSummary, TagSummary } from '../model/recipes.model';
 
 /** The pages of the list loaded so far, and the number of the next one (null when none is left). */
 export interface RecipeListing {
@@ -11,7 +11,8 @@ export interface RecipeListing {
 
 /**
  * One status per resource: the list (its first page), the next page asked for, the tags in use, the
- * recipe opened, the last save, the last removal. `filter` is what the list shown was asked with.
+ * recipe opened, the last save, the last removal, the last change of the opened recipe's photos (its
+ * value: which change it was). `filter` is what the list shown was asked with.
  */
 export interface RecipesState {
   filter: RecipeFilter;
@@ -21,6 +22,7 @@ export interface RecipesState {
   recipe: Resource<Recipe | null>;
   save: Resource<Recipe | null>;
   delete: Resource<null>;
+  photo: Resource<PhotoChange | null>;
 }
 
 type Key = keyof RecipesState;
@@ -33,6 +35,7 @@ const initial: RecipesState = {
   recipe: resource<Recipe | null>(null),
   save: resource<Recipe | null>(null),
   delete: resource<null>(null),
+  photo: resource<PhotoChange | null>(null),
 };
 
 function listing(shown: readonly RecipeSummary[], page: RecipePage): RecipeListing {
@@ -81,9 +84,30 @@ export const RecipesStore = signalStore(
     nextPage(page: RecipePage): void {
       patchState(store, (state) => ({ list: succeeded(listing(state.list.value.items, page)), more: succeeded(null) }));
     },
-    /** Forgets the recipe opened and the outcome of the last save and removal. */
+    /** Forgets the recipe opened and the outcome of the last save, removal and photo change. */
     forgetRecipe(): void {
-      patchState(store, { recipe: initial.recipe, save: initial.save, delete: initial.delete });
+      patchState(store, { recipe: initial.recipe, save: initial.save, delete: initial.delete, photo: initial.photo });
+    },
+    /** A change of the photos starts (the one before is forgotten, its failure too). */
+    startPhoto(change: PhotoChange): void {
+      patchState(store, { photo: isLoading(resource<PhotoChange | null>(change)) });
+    },
+    /**
+     * The photos of a recipe are now these (cover first): on the recipe opened when it is that one,
+     * and as the cover of its line in the list.
+     */
+    setPhotos(recipeId: number, photos: readonly PhotoRef[]): void {
+      patchState(store, (state) => {
+        const opened = state.recipe.value;
+        const coverPhotoId = photos[0]?.id ?? null;
+        return {
+          recipe: opened?.id === recipeId ? { ...state.recipe, value: { ...opened, photos: [...photos] } } : state.recipe,
+          list: {
+            ...state.list,
+            value: { ...state.list.value, items: state.list.value.items.map((r) => (r.id === recipeId ? { ...r, coverPhotoId } : r)) },
+          },
+        };
+      });
     },
     /** Removes a recipe from the list without reloading it. */
     removeFromList(id: number): void {

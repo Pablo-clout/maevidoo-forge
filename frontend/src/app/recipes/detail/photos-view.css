@@ -1,0 +1,55 @@
+/* The « Photos » section sits in the card's column like any section: it does not grow to fill it. */
+:host {
+  flex: none;
+}
+
+.photos {
+  display: grid;
+  /* two thumbnails across a 320 px phone, more as the column widens */
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.photos__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  /* a thumbnail is cut square to line up, never stretched; the photo opens whole */
+  object-fit: cover;
+}
+
+.photos__full {
+  color: var(--colour-text-doux);
+}
+
+.viewer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.viewer__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 60dvh;
+  object-fit: contain;
+  border-radius: var(--radius);
+  background: var(--colour-separator);
+}
+
+.viewer__cover {
+  color: var(--colour-text-doux);
+}
+
+.viewer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* side by side only when each label fits on one line; stacked on a phone */
+.viewer__actions ui-button {
+  flex-basis: 15rem;
+}

@@ -86,6 +86,20 @@
   border-color: var(--colour-main);
 }
 
+/* an image that opens something: no inner space, the outline frames the picture */
+.button--picture {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border: var(--border) solid var(--colour-separator);
+  background: var(--colour-separator);
+  line-height: 0;
+}
+
+.button--picture:hover {
+  border-color: var(--colour-main);
+}
+
 /* a toggle in force: a tint and a strong border — never the fill of the screen's main action */
 .button--secondary[aria-pressed='true'],
 .button--card[aria-pressed='true'] {

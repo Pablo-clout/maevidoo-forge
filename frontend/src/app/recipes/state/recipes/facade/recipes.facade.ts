@@ -1,6 +1,6 @@
 import { Signal } from '@angular/core';
 import { AppError, Status } from '@app/shared-state/core';
-import { Recipe, RecipeFilter, RecipeSummary, RecipeInput, TagSummary } from '../model/recipes.model';
+import { PhotoChange, PhotoFailure, Recipe, RecipeFilter, RecipeSummary, RecipeInput, TagSummary } from '../model/recipes.model';
 
 /** What a change needs to name: the recipe and the version that was read (optimistic lock). */
 export interface TargetEdit {
@@ -40,6 +40,12 @@ export abstract class RecipesFacade {
   abstract readonly errorSave: Signal<AppError | null>;
   abstract readonly statusDelete: Signal<Status>;
   abstract readonly errorDelete: Signal<AppError | null>;
+  /** Status of the last change of the opened recipe's photos (add, cover, remove). */
+  abstract readonly statusPhoto: Signal<Status>;
+  /** Which change of the photos was asked last, or null. */
+  abstract readonly photoChange: Signal<PhotoChange | null>;
+  /** Why the last change of the photos failed (one message per case), or null. */
+  abstract readonly failurePhoto: Signal<PhotoFailure | null>;
 
   /**
    * Loads the first page of the list (a new call replaces the one in flight), with `filter` when
@@ -66,6 +72,20 @@ export abstract class RecipesFacade {
    * (see `errorDelete`) or a removal was already running.
    */
   abstract remove(id: number): Promise<boolean>;
+  /**
+   * Adds a photo to the recipe opened: the picture is redrawn (JPEG, ≤ 1600 px, orientation applied)
+   * and sent; the recipe's photos become those the API answers. Resolves true when added, false when
+   * it failed (see `failurePhoto`), a change of the photos was already running (a double choice sends
+   * once), or a screen opened since abandoned it.
+   */
+  abstract savePhoto(file: Blob): Promise<boolean>;
+  /** Makes a photo of the recipe opened its cover (first). Same outcome rules as `savePhoto`. */
+  abstract selectCover(photoId: number): Promise<boolean>;
+  /**
+   * Deletes a photo of the recipe opened (the next one becomes the cover). A photo already gone (404)
+   * counts as deleted. Same outcome rules as `savePhoto`.
+   */
+  abstract removePhoto(photoId: number): Promise<boolean>;
   /**
    * Forgets everything (back to the initial state). A save or removal still running is abandoned:
    * its outcome is ignored and it no longer blocks a new one. A new form calls it when it opens.

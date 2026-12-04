@@ -1,9 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, firstValueFrom, fromEvent, takeUntil } from 'rxjs';
-import { LIST_PAGE_SIZE, NO_FILTER, Recipe, RecipeFilter, RecipePage, RecipeInput, TAG_SUGGESTIONS, TagSummary } from '../model/recipes.model';
-import { RecipeDto, RecipeEditDto, RecipePageDto, TagPageDto } from './recipes.dto';
-import { toAppError, toInputDto, toPage, toRecipe, toTags } from './recipes.mapper';
+import { LIST_PAGE_SIZE, NO_FILTER, PhotoRef, Recipe, RecipeFilter, RecipePage, RecipeInput, TAG_SUGGESTIONS, TagSummary } from '../model/recipes.model';
+import { PhotoListDto, RecipeDto, RecipeEditDto, RecipePageDto, TagPageDto } from './recipes.dto';
+import { toAppError, toInputDto, toPage, toPhotos, toRecipe, toTags } from './recipes.mapper';
 
 const BASE = '/api/recipes';
 
@@ -54,6 +54,28 @@ export class RecipesRepository {
   /** DELETE /api/recipes/{id} */
   async delete(id: number, signal?: AbortSignal): Promise<void> {
     await this.wait(this.http.delete<void>(`${BASE}/${id}`), signal);
+  }
+
+  /**
+   * POST /api/recipes/{id}/photos, the image as the multipart part `file` → the recipe's photos,
+   * the new one last (the cover when it is the first).
+   */
+  async addPhoto(recipeId: number, image: Blob, signal?: AbortSignal): Promise<PhotoRef[]> {
+    const body = new FormData();
+    body.append('file', image, 'photo.jpg');
+    return toPhotos(await this.wait(this.http.post<PhotoListDto>(`${BASE}/${recipeId}/photos`, body), signal));
+  }
+
+  /** PUT /api/recipes/{id}/photos/{photoId}/cover → the photos, that one first. */
+  async coverPhoto(recipeId: number, photoId: number, signal?: AbortSignal): Promise<PhotoRef[]> {
+    const url = `${BASE}/${recipeId}/photos/${photoId}/cover`;
+    return toPhotos(await this.wait(this.http.put<PhotoListDto>(url, null), signal));
+  }
+
+  /** DELETE /api/recipes/{id}/photos/{photoId} → the photos left (the next one is the cover). */
+  async deletePhoto(recipeId: number, photoId: number, signal?: AbortSignal): Promise<PhotoRef[]> {
+    const url = `${BASE}/${recipeId}/photos/${photoId}`;
+    return toPhotos(await this.wait(this.http.delete<PhotoListDto>(url), signal));
   }
 
   private async wait<T>(request: Observable<T>, signal?: AbortSignal): Promise<T> {

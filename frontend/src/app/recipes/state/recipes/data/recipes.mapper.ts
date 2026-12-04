@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { AppError, FieldErrorOf, appError } from '@app/shared-state/core';
-import { DEFAULT_CATEGORY, Recipe, RecipeCategory, RecipePage, RecipeSummary, RecipeInput, TagSummary, isRecipeCategory } from '../model/recipes.model';
-import { RecipeDto, RecipePageDto, RecipeResumeDto, RecipeInputDto, TagPageDto } from './recipes.dto';
+import { DEFAULT_CATEGORY, PhotoRef, Recipe, RecipeCategory, RecipePage, RecipeSummary, RecipeInput, TagSummary, isRecipeCategory } from '../model/recipes.model';
+import { PhotoListDto, PhotoRefDto, RecipeDto, RecipePageDto, RecipeResumeDto, RecipeInputDto, TagPageDto } from './recipes.dto';
 
 /** A category code the app does not know yet (a newer API) reads as the default one rather than breaking. */
 function toCategory(code: string): RecipeCategory {
@@ -16,7 +16,14 @@ export function toResume(dto: RecipeResumeDto): RecipeSummary {
     category: toCategory(dto.category),
     tags: [...dto.tags],
     editedAt: dto.editedAt,
+    coverPhotoId: dto.coverPhotoId ?? null,
   };
+}
+
+/** The photos of a recipe, cover first. */
+export function toPhotos(dto: PhotoListDto | PhotoRefDto[] | undefined): PhotoRef[] {
+  const photos = Array.isArray(dto) ? dto : (dto?.photos ?? []);
+  return photos.map((p) => ({ id: p.id }));
 }
 
 /** The tags of one page, as the API sorts them. */
@@ -37,6 +44,7 @@ export function toRecipe(dto: RecipeDto): Recipe {
     ingredients: dto.ingredients.map((i) => ({ quantity: i.quantity, unit: i.unit, name: i.name })),
     steps: dto.steps.map((e) => ({ text: e.text })),
     tags: [...dto.tags],
+    photos: toPhotos(dto.photos),
     version: dto.version,
     createdAt: dto.createdAt,
     editedAt: dto.editedAt,

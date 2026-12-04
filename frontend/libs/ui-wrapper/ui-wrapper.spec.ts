@@ -44,6 +44,7 @@ import { UiMessage } from './message';
       <ui-stepper label="Servings" [(value)]="servings" [valueText]="servings() + ' servings'" decreaseLabel="One less" increaseLabel="One more" [max]="5" />
     </ui-dialog>
     <ui-button accessibleName="Remove l'ingredient 3" (press)="open.set(true)">Remove</ui-button>
+    <ui-button variant="picture" accessibleName="Photo 1 of 2" (press)="presses = presses + 1"><img src="data:," alt="" /></ui-button>
     <ui-link to="/recipes" variant="back">My recipes</ui-link>
     <ui-message variant="error" announcement="alert">Failure</ui-message>
     @if (load()) {
@@ -259,6 +260,13 @@ describe('ui-wrapper', () => {
     await fixture.whenStable();
     expect(button(root, 'Per serving').isPressed()).toBe(false);
     expect(button(root, 'Whole recipe').isPressed()).toBe(true);
+  });
+
+  it('button: a picture variant is named by its accessible name, its image silent', async () => {
+    const { root } = await raise();
+    const picture = button(root, 'Photo 1 of 2');
+    expect(picture.element.classList).toContain('button--picture');
+    expect(picture.element.querySelector('img')?.getAttribute('alt')).toBe('');
   });
 
   it('panel: opens with focus on close, Escape or close dismiss, focus returns to the opener', async () => {
