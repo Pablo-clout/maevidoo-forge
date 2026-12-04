@@ -183,7 +183,7 @@ describe('toDisplayedLines', () => {
 describe('draft of a recipe', () => {
   it('turns a recipe into a draft with a decimal comma', () => {
     const b = toDraft({
-      id: 1, title: 'T', servings: 2, category: 'drink', version: 0, createdAt: '', editedAt: '',
+      id: 1, title: 'T', servings: 2, category: 'drink', version: 0, createdAt: '', editedAt: '', photos: [],
       ingredients: [{ quantity: 0.5, unit: null, name: 'lait' }], steps: [{ text: 'a' }], tags: ['été', 'rapide'],
     });
     expect(b).toEqual({

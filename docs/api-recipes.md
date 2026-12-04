@@ -62,3 +62,32 @@ Each field error carries a stable `code`: `required`, `too_long`, `out_of_range`
 **Search:** the database filters on `recipe.search_text` (`SearchText`: the title, the tags and the ingredient names, each folded like the sort key, one per line), written on every save; `RecipeSpecifications` builds the filter. Tags live in `recipe_tag` (`recipe_id`, `position`, `name`, `fold_key`), loaded in batches for a page of the list. The tag fields of the front end (form and list filter) are chips with suggestions: they ask for the 8 most used tags holding what is typed (`TAG_SUGGESTIONS`). `recipe_tag.fold_key` holds each tag folded like the search, for these suggestions. Migration 3 (`RecipeCategoryTagsSearchMigration`) added the category, the tags and the search text.
 
 **Sort order of the list:** the database sorts on `recipe.title_sort_key`, the title in lower case without accents and with `œ`/`æ` spelled out (`TitleSortKey`), written with the title on every save; ties go by `id`. Shared paging rules (defaults, limits, parameter names): `app.maevidoo.common.business.PageQuery`; response shape: `app.maevidoo.common.api.PageResult`.
+
+## Photos of a recipe
+
+> Added with the plan of photos/T01–T02 (2026-12-04). Same conventions as above (errors as `ErrorBody`, the front end relies on `status` and `code` only).
+
+A recipe has 0 to 10 photos, in an order the cook chooses: **the first one is the cover** (shown at the top of the card and in the list). Photos are saved one at a time, at once, on the card: they are not part of `RecipeInput`/`RecipeEdit`, and adding, deleting or moving one changes neither `version` nor `editedAt` of the recipe (a form open elsewhere is not made stale by a photo). Deleting a recipe deletes its photos.
+
+```ts
+type PhotoRef = { id: number };                     // ids are never reused; a photo's content never changes
+type PhotoList = { photos: PhotoRef[] };            // the recipe's photos, cover first
+// Recipe gains:        photos: PhotoRef[]          // cover first; [] when none
+// RecipeSummary gains: coverPhotoId: number | null // the first photo, null when none
+type PhotoSize = 'full' | 'thumbnail';
+```
+
+| Method | Path | Body | Success | Failures |
+|--------|------|------|---------|----------|
+| POST | `/api/recipes/{id}/photos` | `multipart/form-data`, one part `file` | 201 `PhotoList` (the new photo last; it is the cover when it is the first) | 400, 404 `ErrorBody` |
+| GET | `/api/recipes/{id}/photos/{photoId}?size=full\|thumbnail` | none | 200 the image bytes (`image/jpeg` or `image/png`), `Cache-Control: private, max-age=31536000, immutable` | 400, 404 `ErrorBody` |
+| PUT | `/api/recipes/{id}/photos/{photoId}/cover` | none | 200 `PhotoList` (that photo first, the others in their order) | 404 `ErrorBody` |
+| DELETE | `/api/recipes/{id}/photos/{photoId}` | none | 200 `PhotoList` (the next one becomes the cover) | 404 `ErrorBody` |
+
+**Limits.** `file`: a JPEG or PNG image, recognised by its content (not by its name or declared type), that the server can decode; at most 5 MB (5 242 880 bytes). Codes on `errors[].field` `file`: `required` (no part, or empty), `format` (not a JPEG/PNG, or undecodable), `too_long` (over 5 MB, the multipart limit included); on `photos`: `list_too_long` (already 10 photos). `size` other than `full`/`thumbnail` → 400 `invalid_input`, `format` on `size`; absent → `full`.
+
+**Stored.** `full` is the image as sent (the front end sends a JPEG of at most 1600 px on its longest side, see below), `thumbnail` a JPEG made by the server at upload, at most 320 px on its longest side, proportions kept. Both live in the database (`recipe_photo`), so a backup of the database keeps the photos with the recipes.
+
+**Not found.** An unknown recipe → 404 `recipe_not_found`; a photo id unknown or belonging to another recipe → 404 `photo_not_found`. A non-numeric id in the path → 404, like an unknown id.
+
+**Front end.** Before sending, the app redraws the chosen picture (camera or gallery) as a JPEG of at most 1600 px on its longest side (quality 0.85, orientation of the camera applied): a phone photo of 4 to 12 MB becomes a few hundred kB.

@@ -2,6 +2,7 @@ package app.maevidoo.common.service;
 
 import app.maevidoo.common.api.ErrorBody;
 import app.maevidoo.common.api.FieldCode;
+import app.maevidoo.common.api.Upload;
 import app.maevidoo.common.business.BusinessException;
 import app.maevidoo.common.business.CommonErrorCode;
 import app.maevidoo.common.business.ErrorCode;
@@ -12,6 +13,7 @@ import app.maevidoo.common.business.StaleVersionException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.servlet.autoconfigure.MultipartProperties;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -24,6 +26,8 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.exc.InputCoercionException;
 import tools.jackson.core.exc.StreamReadException;
@@ -38,11 +42,14 @@ class ErrorHandler {
     private static final Logger LOG = LoggerFactory.getLogger(ErrorHandler.class);
     private static final String TYPE = "about:blank";
     private static final String FORMAT_MESSAGE_KEY = "error.field.format";
+    private static final String UPLOAD_TOO_LONG_MESSAGE_KEY = "error.upload.file.too_long";
 
     private final MessageSource messages;
+    private final MultipartProperties multipart;
 
-    ErrorHandler(MessageSource messages) {
+    ErrorHandler(MessageSource messages, MultipartProperties multipart) {
         this.messages = messages;
+        this.multipart = multipart;
     }
 
     @ExceptionHandler(BusinessException.class)
@@ -77,6 +84,24 @@ class ErrorHandler {
     ResponseEntity<ErrorBody> parameterFormat(MethodArgumentTypeMismatchException ex) {
         return response(HttpStatus.BAD_REQUEST, CommonErrorCode.INVALID_INPUT,
                 List.of(FieldError.of(ex.getName(), FieldCode.FORMAT, FORMAT_MESSAGE_KEY)));
+    }
+
+    /**
+     * An upload over the multipart limits ({@code spring.servlet.multipart.*}), refused by the server before any
+     * controller runs: a {@code too_long} error on the file part, never a 413 nor a 500. Same text as when a zone
+     * refuses the file ({@code error.upload.file.too_long}), quoting the limit in megabytes.
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ErrorBody> uploadTooLong(MaxUploadSizeExceededException ex) {
+        return response(HttpStatus.BAD_REQUEST, CommonErrorCode.INVALID_INPUT,
+                List.of(FieldError.of(Upload.FILE_PART, FieldCode.TOO_LONG, UPLOAD_TOO_LONG_MESSAGE_KEY,
+                        multipart.getMaxFileSize().toMegabytes())));
+    }
+
+    /** A multipart body that cannot be read (broken boundaries, cut off): {@code unreadable_request}. */
+    @ExceptionHandler(MultipartException.class)
+    ResponseEntity<ErrorBody> unreadableMultipart(MultipartException ex) {
+        return response(HttpStatus.BAD_REQUEST, CommonErrorCode.UNREADABLE_REQUEST, null);
     }
 
     @ExceptionHandler(Exception.class)

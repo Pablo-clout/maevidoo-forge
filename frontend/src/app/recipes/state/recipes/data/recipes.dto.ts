@@ -8,6 +8,18 @@ export interface RecipeResumeDto {
   category: string;
   tags: string[];
   editedAt: string;
+  /** The first photo, null when none. Absent from an API older than the photos: read as null. */
+  coverPhotoId?: number | null;
+}
+
+/** One photo of a recipe. */
+export interface PhotoRefDto {
+  id: number;
+}
+
+/** POST, PUT …/cover and DELETE of `/api/recipes/{id}/photos…`: the recipe's photos, cover first. */
+export interface PhotoListDto {
+  photos: PhotoRefDto[];
 }
 
 /** `GET /api/recipes/tags`: one tag in use. */
@@ -52,6 +64,8 @@ export interface RecipeDto {
   ingredients: IngredientDto[];
   steps: StepDto[];
   tags: string[];
+  /** Cover first. Absent from an API older than the photos: read as none. */
+  photos?: PhotoRefDto[];
   version: number;
   createdAt: string;
   editedAt: string;

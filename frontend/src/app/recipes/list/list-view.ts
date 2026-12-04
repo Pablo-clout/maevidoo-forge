@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { LinkQuery, UiBarActions, UiButton, UiFieldChips, UiFieldText, UiLoading, UiLink, UiMessage } from '@app/ui-wrapper';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { HeaderScreen } from '../header/header-screen';
-import { RECIPE_CATEGORIES, RecipeCategory, RecipeFilter, RecipeSummary } from '../state/recipes';
+import { RECIPE_CATEGORIES, RecipeCategory, RecipeFilter, RecipeSummary, photoAddress } from '../state/recipes';
 
 /** What the list screen shows; `noResult` = nothing matches the filter (but recipes exist). */
 export type StateList = 'loading' | 'error' | 'empty' | 'noResult' | 'list';
@@ -17,7 +17,7 @@ export const ListQuery = {
 /**
  * The list of recipes (presentational): a search box, the category filters (links that put the
  * category in the address; the one in force is marked and removes itself), the tag filter (chips with
- * suggestions: the list keeps the recipes that carry every chip), title, category,
+ * suggestions: the list keeps the recipes that carry every chip), the cover thumbnail, title, category,
  * servings and tags of each recipe, its empty, no-result and error states, and "See more recipes"
  * while pages are left.
  */
@@ -92,14 +92,26 @@ export const ListQuery = {
             @for (recipe of recipes(); track recipe.id) {
               <li>
                 <ui-link [to]="['/recipes', recipe.id]" variant="card" [fullWidth]="true">
-                  <span class="recipe__title">{{ recipe.title }}</span>&ngsp;<span class="recipe__servings">{{
-                    'categories.' + recipe.category | transloco
-                  }}&ngsp;·&ngsp;{{
-                    (recipe.servings < 2 ? 'common.servings.one' : 'common.servings.other') | transloco: { number: recipe.servings }
-                  }}</span>
-                  @if (recipe.tags.length > 0) {
-                    &ngsp;<span class="recipe__tags">{{ recipe.tags.join(', ') }}</span>
-                  }
+                  <span class="recipe">
+                    <!-- the same slot on every card once one has a cover: the titles stay aligned -->
+                    @if (withCovers()) {
+                      <span class="recipe__cover">
+                        @if (recipe.coverPhotoId !== null) {
+                          <img [src]="thumbnail(recipe.id, recipe.coverPhotoId)" alt="" loading="lazy" decoding="async" />
+                        }
+                      </span>
+                    }
+                    <span class="recipe__text"
+                      ><span class="recipe__title">{{ recipe.title }}</span>&ngsp;<span class="recipe__servings">{{
+                        'categories.' + recipe.category | transloco
+                      }}&ngsp;·&ngsp;{{
+                        (recipe.servings < 2 ? 'common.servings.one' : 'common.servings.other') | transloco: { number: recipe.servings }
+                      }}</span>
+                      @if (recipe.tags.length > 0) {
+                        &ngsp;<span class="recipe__tags">{{ recipe.tags.join(', ') }}</span>
+                      }
+                    </span>
+                  </span>
                 </ui-link>
               </li>
             }
@@ -151,6 +163,13 @@ export class ListView {
   readonly tagTyped = output<string>();
 
   protected readonly categories = RECIPE_CATEGORIES;
+  /** Whether a recipe of the list has a cover: then every card keeps a slot for one. */
+  protected readonly withCovers = computed(() => this.recipes().some((r) => r.coverPhotoId !== null));
+
+  /** The cover's thumbnail; its text alternative is empty: the card's title names the link. */
+  protected thumbnail(recipeId: number, photoId: number): string {
+    return photoAddress(recipeId, photoId, 'thumbnail');
+  }
   private readonly transloco = inject(TranslocoService);
   protected readonly removeTag = (tag: string): string => this.transloco.translate('list.removeTag', { tag });
 

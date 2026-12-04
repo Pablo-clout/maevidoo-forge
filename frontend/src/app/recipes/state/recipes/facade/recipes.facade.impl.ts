@@ -1,17 +1,32 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { AppError, HttpStatus, LastWins, appError } from '@app/shared-state/core';
+import { RecipeImages } from '../data/recipes.image';
 import { RecipesRepository } from '../data/recipes.repository';
-import { ApiErrorCode, Recipe, RecipeFilter, RecipeInput } from '../model/recipes.model';
+import {
+  ApiErrorCode,
+  PhotoChange,
+  PhotoFailure,
+  PhotoErrorField,
+  PhotoRef,
+  Recipe,
+  RecipeFilter,
+  RecipeInput,
+  photoFailureOf,
+} from '../model/recipes.model';
 import { RecipesStore } from '../store/recipes.store';
 import { ListPage, TargetEdit, RecipesFacade } from './recipes.facade';
 
 const FIRST_PAGE = 0;
+
+/** Failures of an add after which the recipe's photos are read again before anything else is offered. */
+const REREAD_AFTER: readonly PhotoFailure[] = ['network', 'server', 'full', 'recipeMissing'];
 
 /** Coordination of the recipes domain: calls the repository, hands the outcome to the store. */
 @Injectable()
 export class RecipesFacadeImpl extends RecipesFacade {
   private readonly store = inject(RecipesStore);
   private readonly repository = inject(RecipesRepository);
+  private readonly images = inject(RecipeImages);
   private readonly requestList = new LastWins();
   private readonly requestMore = new LastWins();
   private readonly requestTags = new LastWins();
@@ -23,6 +38,9 @@ export class RecipesFacadeImpl extends RecipesFacade {
   private generation = 0;
   private saveInProgress: number | null = null;
   private deleteInProgress: number | null = null;
+  private photoInProgress: number | null = null;
+  /** An add whose outcome is unknown, and how many photos the recipe had before it. */
+  private unconfirmedAdd: { recipeId: number; count: number } | null = null;
 
   readonly list = this.store.listItems;
   readonly statusList = computed(() => this.store.list().status);
@@ -37,6 +55,12 @@ export class RecipesFacadeImpl extends RecipesFacade {
   readonly errorSave = computed(() => this.store.save().error);
   readonly statusDelete = computed(() => this.store.delete().status);
   readonly errorDelete = computed(() => this.store.delete().error);
+  readonly statusPhoto = computed(() => this.store.photo().status);
+  readonly photoChange = computed(() => this.store.photo().value);
+  readonly failurePhoto = computed(() => {
+    const error = this.store.photo().error;
+    return error ? photoFailureOf(error) : null;
+  });
 
   load(page: ListPage = ListPage.First, filter?: RecipeFilter): void {
     if (page === ListPage.Next) {
@@ -131,6 +155,103 @@ export class RecipesFacadeImpl extends RecipesFacade {
     if (generation !== this.generation) return false;
     this.store.succeed('delete', null);
     return true;
+  }
+
+  savePhoto(file: Blob): Promise<boolean> {
+    return this.changePhotos('add', async (recipeId, photos) => {
+      // the last send's outcome is unknown (its answer lost, the card could not be re-read): look first
+      const unknown = this.unconfirmedAdd;
+      if (unknown?.recipeId === recipeId) {
+        const fresh = await this.repository.read(recipeId);
+        this.unconfirmedAdd = null;
+        if (fresh.photos.length > unknown.count) return fresh.photos;
+      }
+      const image = await this.images.prepare(file);
+      if (!(image instanceof Blob)) {
+        // refused before sending, with the field code the API would give (or `unreadable`)
+        throw appError(HttpStatus.BadRequest, ApiErrorCode.InvalidInput, [{ field: PhotoErrorField.File, code: image }]);
+      }
+      try {
+        return await this.repository.addPhoto(recipeId, image);
+      } catch (error) {
+        const saved = await this.reread(recipeId, photos.length, error as AppError);
+        if (saved) return saved;
+        throw error;
+      }
+    });
+  }
+
+  /**
+   * After an add that failed in a way that may hide the truth (answer lost, server error, the
+   * recipe full or gone from another device), the card takes the recipe's photos as they are now.
+   * Resolves those photos when, after a network or server failure, there are more than before the
+   * send (it was saved after all), else null. When they cannot be read, the next add looks before sending.
+   */
+  private async reread(recipeId: number, countBefore: number, error: AppError): Promise<readonly PhotoRef[] | null> {
+    const failure = photoFailureOf(error);
+    if (!REREAD_AFTER.includes(failure)) return null;
+    // only a lost answer can hide a saved photo; a refusal (10 photos, recipe gone) saved nothing
+    const unknownOutcome = failure === 'network' || failure === 'server';
+    try {
+      const fresh = await this.repository.read(recipeId);
+      if (unknownOutcome && fresh.photos.length > countBefore) return fresh.photos;
+      this.store.setPhotos(recipeId, fresh.photos);
+    } catch {
+      // still unreachable: « Retry » stays offered, and the retry looks before sending again
+      if (unknownOutcome) this.unconfirmedAdd = { recipeId, count: countBefore };
+    }
+    return null;
+  }
+
+  selectCover(photoId: number): Promise<boolean> {
+    return this.changePhotos('cover', async (recipeId, photos) => {
+      try {
+        return await this.repository.coverPhoto(recipeId, photoId);
+      } catch (error) {
+        // deleted elsewhere: it leaves the card, and the failure says why
+        if ((error as AppError).code === ApiErrorCode.PhotoNotFound) this.store.setPhotos(recipeId, photos.filter((p) => p.id !== photoId));
+        throw error;
+      }
+    });
+  }
+
+  removePhoto(photoId: number): Promise<boolean> {
+    return this.changePhotos('remove', async (recipeId, photos) => {
+      try {
+        return await this.repository.deletePhoto(recipeId, photoId);
+      } catch (error) {
+        // already gone (deleted elsewhere): the outcome the person asked for
+        if ((error as AppError).code === ApiErrorCode.PhotoNotFound) return photos.filter((p) => p.id !== photoId);
+        throw error;
+      }
+    });
+  }
+
+  /**
+   * Runs one change of the opened recipe's photos: one at a time (a second one while it runs is
+   * ignored), its outcome dropped when another screen opened meanwhile.
+   */
+  private async changePhotos(
+    change: PhotoChange,
+    run: (recipeId: number, photos: readonly PhotoRef[]) => Promise<readonly PhotoRef[]>,
+  ): Promise<boolean> {
+    const recipe = this.store.openRecipe();
+    const generation = this.generation;
+    if (!recipe || this.photoInProgress === generation) return false;
+    this.photoInProgress = generation;
+    this.store.startPhoto(change);
+    try {
+      const photos = await run(recipe.id, recipe.photos);
+      if (generation !== this.generation) return false;
+      this.store.setPhotos(recipe.id, photos);
+      this.store.succeed('photo', change);
+      return true;
+    } catch (error) {
+      if (generation === this.generation) this.store.fail('photo', error as AppError);
+      return false;
+    } finally {
+      if (this.photoInProgress === generation) this.photoInProgress = null;
+    }
   }
 
   reset(): void {

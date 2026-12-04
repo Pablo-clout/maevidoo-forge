@@ -1,0 +1,67 @@
+/* The « Photos » section sits in the card's column like any section: it does not grow to fill it. */
+:host {
+  flex: none;
+}
+
+.photos {
+  display: grid;
+  /* two thumbnails across a 320 px phone, more as the column widens */
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.photos__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  /* a thumbnail is cut square to line up, never stretched; the photo opens whole */
+  object-fit: cover;
+}
+
+.photos__full {
+  color: var(--colour-text-doux);
+}
+
+.viewer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.viewer__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* the photo takes what the screen has left once the title, both actions and the « Fermer » bar
+     are counted: on a short phone (568 px) the actions stay in view without scrolling */
+  max-height: max(6rem, min(60dvh, 100dvh - 24rem));
+  object-fit: contain;
+  border-radius: var(--radius);
+  background: var(--colour-separator);
+}
+
+/* the cover: its sentence instead of « Mettre en couverture » — a little more room to give */
+.viewer--cover .viewer__image {
+  max-height: max(6rem, min(60dvh, 100dvh - 26rem));
+}
+
+/* a failure above the actions: the photo gives it its room */
+.viewer--message .viewer__image {
+  max-height: max(4rem, min(60dvh, 100dvh - 31rem));
+}
+
+.viewer__cover {
+  color: var(--colour-text-doux);
+}
+
+.viewer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* side by side only when each label fits on one line; stacked on a phone */
+.viewer__actions ui-button {
+  flex-basis: 15rem;
+}

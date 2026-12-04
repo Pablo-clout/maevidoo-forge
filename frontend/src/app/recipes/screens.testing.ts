@@ -63,6 +63,7 @@ export function recipe(partial: Partial<Recipe> = {}): Recipe {
     ],
     steps: [{ text: 'Mélanger.\nLaisser reposer.' }, { text: 'Cuire.' }],
     tags: [],
+    photos: [],
     version: 3,
     createdAt: '2026-12-01T09:00:00Z',
     editedAt: '2026-12-01T09:00:00Z',

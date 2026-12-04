@@ -3,11 +3,12 @@ import { UiBarActions, UiButton, UiDialogConfirmation, UiLink, UiMessage } from 
 import { TranslocoPipe } from '@jsverse/transloco';
 import { HeaderScreen } from '../header/header-screen';
 import { formatIngredient } from '../../core/format/ingredient';
-import { Recipe } from '../state/recipes';
+import { Recipe, photoAddress } from '../state/recipes';
 
 /**
- * A recipe's card (presentational): category and servings, its tags (each opens the list filtered on
- * it), ingredients, numbered steps, "Nutritional values" (a secondary link), "Delete" at the end of the card; in the bottom bar "Edit" and
+ * A recipe's card (presentational): category and servings, its cover photo large (when it has one),
+ * its tags (each opens the list filtered on it), ingredients, numbered steps, then what is projected
+ * (the « Photos » section), "Nutritional values" (a secondary link), "Delete" at the end of the card; in the bottom bar "Edit" and
  * "Cook" (its one main action, the widest: the kitchen mode).
  */
 @Component({
@@ -22,6 +23,10 @@ import { Recipe } from '../state/recipes';
       </p>
     </app-header-screen>
     <div class="content">
+      @if (cover(); as cover) {
+        <!-- the cover, whole (never cropped nor stretched); without a photo nothing takes its place -->
+        <img class="cover" [src]="cover" [alt]="'detail.photos.alt' | transloco: { title: recipe().title }" />
+      }
       @if (recipe().tags.length > 0) {
         <ul class="tags" [attr.aria-label]="'detail.tags' | transloco">
           @for (tag of recipe().tags; track tag) {
@@ -47,6 +52,7 @@ import { Recipe } from '../state/recipes';
           }
         </ol>
       </section>
+      <ng-content />
       <!-- a secondary way on from the card; the nutrition area's address, written as text: no import crosses the border -->
       <div>
         <ui-link [to]="['/nutrition', recipe().id]" variant="secondary">{{ 'detail.nutrition' | transloco }}</ui-link>
@@ -96,6 +102,11 @@ export class DetailView {
   readonly confirmDelete = output<void>();
 
   protected readonly ingredients = computed(() => this.recipe().ingredients.map(formatIngredient));
+  /** The address of the cover (the first photo) in full size, or null. */
+  protected readonly cover = computed(() => {
+    const first = this.recipe().photos[0];
+    return first ? photoAddress(this.recipe().id, first.id, 'full') : null;
+  });
   private readonly buttonDelete = viewChild.required<UiButton>('delete');
 
   /** Puts the focus back on "Delete". */

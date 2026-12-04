@@ -10,12 +10,17 @@ import app.maevidoo.recipes.api.RecipeEdit;
 import app.maevidoo.recipes.api.RecipeInput;
 import app.maevidoo.recipes.api.RecipeSummary;
 import app.maevidoo.recipes.api.TagSummary;
+import app.maevidoo.recipes.data.RecipeCover;
 import app.maevidoo.recipes.data.RecipeEntity;
+import app.maevidoo.recipes.data.RecipePhotoRepository;
 import app.maevidoo.recipes.data.RecipeRepository;
 import app.maevidoo.recipes.data.RecipeSpecifications;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -26,24 +31,37 @@ import org.springframework.transaction.annotation.Transactional;
 public class RecipeService {
 
     private final RecipeRepository recipes;
+    private final RecipePhotoRepository photos;
     private final Clock clock;
 
-    RecipeService(RecipeRepository recipes, Clock clock) {
+    RecipeService(RecipeRepository recipes, RecipePhotoRepository photos, Clock clock) {
         this.recipes = recipes;
+        this.photos = photos;
         this.clock = clock;
     }
 
     /**
      * One page of the recipes that match {@code filter}, sorted by title ignoring case and accents.
-     * The tags of the page come in one query ({@code @BatchSize}); ingredients and steps are not read.
+     * The tags of the page come in one query ({@code @BatchSize}), the covers in one more; ingredients and steps
+     * are not read.
      */
     @Transactional(readOnly = true)
     public PageResult<RecipeSummary> list(PageQuery query, RecipeFilter filter) {
         Page<RecipeEntity> page = recipes.findAll(
                 RecipeSpecifications.matching(filter.words(), filter.category(), filter.tags()),
                 PageRequest.of(query.page(), query.size(), RecipeSpecifications.LIST_ORDER));
-        return new PageResult<>(page.getContent().stream().map(RecipeMapper::toSummary).toList(), query.page(),
-                query.size(), page.getTotalElements(), page.getTotalPages());
+        Map<Long, Long> covers = covers(page.getContent());
+        return new PageResult<>(page.getContent().stream().map(r -> RecipeMapper.toSummary(r, covers.get(r.id())))
+                .toList(), query.page(), query.size(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    /** The cover photo of each recipe of the page that has one, by recipe id, in one query. */
+    private Map<Long, Long> covers(List<RecipeEntity> page) {
+        if (page.isEmpty()) {
+            return Map.of();
+        }
+        return photos.findCovers(page.stream().map(RecipeEntity::id).toList()).stream()
+                .collect(Collectors.toMap(RecipeCover::recipeId, RecipeCover::photoId));
     }
 
     /**
@@ -61,14 +79,14 @@ public class RecipeService {
 
     @Transactional(readOnly = true)
     public Recipe read(long id) {
-        return RecipeMapper.toRecipe(find(id));
+        return RecipeMapper.toRecipe(find(id), photos.findIds(id));
     }
 
     @Transactional
     public Recipe create(RecipeInput input) {
         RecipeInput cleaned = RecipeValidator.validate(input);
         RecipeEntity recipe = recipes.saveAndFlush(new RecipeEntity(cleaned, now()));
-        return RecipeMapper.toRecipe(recipe);
+        return RecipeMapper.toRecipe(recipe, List.of());
     }
 
     /**
@@ -84,9 +102,10 @@ public class RecipeService {
         }
         recipe.replaceWith(cleaned, after(recipe.editedAt()));
         recipes.flush(); // so that the incremented version is visible
-        return RecipeMapper.toRecipe(recipe);
+        return RecipeMapper.toRecipe(recipe, photos.findIds(id));
     }
 
+    /** Deletes the recipe; its ingredients, steps, tags and photos go with it (foreign keys). */
     @Transactional
     public void delete(long id) {
         if (recipes.removeById(id) == 0) {

@@ -2,9 +2,11 @@ import { ChangeDetectionStrategy, Component, ElementRef, input, output, viewChil
 
 /**
  * Look of a button: one `main` per view; `danger` for a destructive action; `card` for a whole block
- * of text that opens something (an item of a list: its lines may wrap, aligned to the start).
+ * of text that opens something (an item of a list: its lines may wrap, aligned to the start);
+ * `picture` for an image that opens something (a thumbnail): the projected image fills the button,
+ * edge to edge — give the button an `accessibleName`, the image an empty `alt`.
  */
-export type ButtonVariant = 'main' | 'secondary' | 'danger' | 'subtle' | 'card';
+export type ButtonVariant = 'main' | 'secondary' | 'danger' | 'subtle' | 'card' | 'picture';
 
 /**
  * Height of a button: `regular` (48 px target), `large` (56 px, pressed often with a busy hand) or

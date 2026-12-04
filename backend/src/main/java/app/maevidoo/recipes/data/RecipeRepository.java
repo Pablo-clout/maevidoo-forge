@@ -2,10 +2,13 @@ package app.maevidoo.recipes.data;
 
 import app.maevidoo.common.data.TextFold;
 import app.maevidoo.recipes.api.TagSummary;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -24,7 +27,15 @@ public interface RecipeRepository extends JpaRepository<RecipeEntity, Long>, Jpa
                     + " where t.foldKey like :pattern escape '\\'")
     Page<TagSummary> findTags(@Param("pattern") String pattern, Pageable pageable);
 
-    /** Deletes in one query; ingredients, steps and tags go through the foreign key. Returns the number of rows. */
+    /**
+     * The recipe, its row locked until the end of the transaction ({@code select … for update}): the changes
+     * to its photos run one at a time (at most 10, positions unique). The version is not incremented.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from RecipeEntity r where r.id = :id")
+    Optional<RecipeEntity> findLockedById(@Param("id") long id);
+
+    /** Deletes in one query; ingredients, steps, tags and photos go through the foreign key. Returns the number of rows. */
     @Modifying
     @Query("delete from RecipeEntity r where r.id = :id")
     int removeById(@Param("id") long id);

@@ -2,7 +2,9 @@
 // functions and never query a wrapper's inner DOM, so changing the wrappers' markup (or adopting a
 // component framework) touches this file only. Specs only.
 
-const text = (e: Element | null | undefined): string => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+// White space is squeezed as the page shows it, except the non-breaking space (U+00A0) the French
+// texts put before « ? », « ! », « : » — a spec compares it with the text of fr.json as written.
+const text = (e: Element | null | undefined): string => (e?.textContent ?? '').replace(/[^\S\u00a0]+/g, ' ').trim();
 
 /** A text field (`ui-field-text`). */
 export interface FieldHarness {
