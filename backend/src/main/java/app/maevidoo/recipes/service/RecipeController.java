@@ -88,10 +88,15 @@ class RecipeController {
     }
 
     /** A non-numeric id (or one too large) designates no recipe: 404, like an unknown id. */
-    private static long parseId(String raw) {
-        if (raw.isEmpty() || raw.length() > ID_MAX_DIGITS || !raw.chars().allMatch(c -> c >= '0' && c <= '9')) {
+    static long parseId(String raw) {
+        if (!isId(raw)) {
             throw new RecipeNotFoundException();
         }
         return Long.parseLong(raw);
+    }
+
+    /** Whether a path segment is an id: digits only, short enough to always fit in a {@code long}. */
+    static boolean isId(String raw) {
+        return !raw.isEmpty() && raw.length() <= ID_MAX_DIGITS && raw.chars().allMatch(c -> c >= '0' && c <= '9');
     }
 }
