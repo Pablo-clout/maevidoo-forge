@@ -140,10 +140,10 @@ export class FormRecipe {
   /** Set after a successful save: leaving no longer asks. */
   private readonly released = signal(false);
   /**
-   * Nothing can be typed or changed: while a save runs, and once it succeeded until the screen is
-   * left — a change made then would be dropped by the save's answer without a word.
+   * Nothing can be typed or changed: while a photo is read, while a save runs, and once it succeeded
+   * until the screen is left — a change made then would be dropped by the answer without a word.
    */
-  protected readonly locked = computed(() => this.sendInProgress() || this.released());
+  protected readonly frozen = computed(() => this.locked() || this.sendInProgress() || this.released());
 
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);

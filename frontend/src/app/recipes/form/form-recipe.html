@@ -1,7 +1,7 @@
 <form
   class="form"
   novalidate
-  [attr.inert]="locked() ? '' : null"
+  [attr.inert]="frozen() ? '' : null"
   [attr.aria-busy]="locked() ? 'true' : null"
   (submit)="$event.preventDefault()"
 >
