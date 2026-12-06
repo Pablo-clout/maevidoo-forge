@@ -133,10 +133,12 @@ describe('Recipe detail — photos', () => {
     choose(root, second);
     await stable();
     expect(facade.callsOf('savePhoto')).toEqual([[first]]);
-    expect(messages(root).map((m) => [m.text(), m.role()])).toContainEqual([text('detail.photos.busy'), 'status']);
+    expect(messages(root).map((m) => [m.text(), m.role(), m.variant()])).toContainEqual([text('detail.photos.busy'), 'status', 'warning']);
 
     end();
     await vi.waitFor(() => expect(aButton(root, text('common.retry'))).toBe(true));
+    // the change that stood in the way ended: « en cours » no longer stands
+    expect(messages(root).map((m) => m.text())).not.toContain(text('detail.photos.busy'));
     answer(facade, photos(4, 8))();
     button(root, text('common.retry')).press();
     await vi.waitFor(() => expect(thumbnails(root)).toHaveLength(2));

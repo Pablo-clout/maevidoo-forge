@@ -12,7 +12,6 @@ import app.maevidoo.recipes.business.RecipeNotFoundException;
 import app.maevidoo.recipes.business.RecipeService;
 import java.net.URI;
 import java.util.List;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -79,13 +78,7 @@ class RecipeController {
     @PostMapping
     ResponseEntity<Recipe> create(@RequestBody RecipeInput input,
                                   @RequestHeader(name = RecipeInput.IDEMPOTENCY_KEY, required = false) String key) {
-        Recipe recipe;
-        try {
-            recipe = service.create(input, key);
-        } catch (DataIntegrityViolationException e) {
-            // the same key sent twice at once: the second one lost on the unique key, the first one is the answer
-            recipe = service.created(key).orElseThrow(() -> e);
-        }
+        Recipe recipe = service.create(input, key);
         return ResponseEntity.created(URI.create(PATH + "/" + recipe.id())).body(recipe);
     }
 

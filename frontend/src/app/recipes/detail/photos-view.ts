@@ -42,7 +42,7 @@ import { LIMITS, PhotoFailure, PhotoRef, photoAddress } from '../state/recipes';
         </ui-message>
       }
       @if (pickIgnored()) {
-        <ui-message variant="info" announcement="status">
+        <ui-message variant="warning" announcement="status">
           <p>{{ 'detail.photos.busy' | transloco }}</p>
         </ui-message>
       }

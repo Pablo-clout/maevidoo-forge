@@ -42,7 +42,7 @@ public final class InputText {
 
     /**
      * Whether a text holds only characters a person can type and read back: no control character other than
-     * the spaces (tab, line end…) and no lone half of a surrogate pair. A name with one ({@code "sel\u0007"})
+     * tab, carriage return and line feed, and no lone half of a surrogate pair. A name with one ({@code "sel\u0007"})
      * is refused rather than stored, so that whatever reads it later (the nutrition zone) never chokes on it.
      */
     public static boolean isText(String text) {
@@ -50,8 +50,7 @@ public final class InputText {
             char c = text.charAt(i);
             if (Character.isHighSurrogate(c) && i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
                 i++;
-            } else if (Character.isSurrogate(c)
-                    || (Character.getType(c) == Character.CONTROL && !Character.isWhitespace(c))) {
+            } else if (isRefused(c)) {
                 return false;
             }
         }
@@ -59,8 +58,8 @@ public final class InputText {
     }
 
     /**
-     * The text without the characters {@link #isText} refuses (control characters other than spaces, lone
-     * surrogate halves). Null stays null.
+     * The text without the characters {@link #isText} refuses (control characters other than tab, carriage
+     * return and line feed, lone surrogate halves). Null stays null.
      */
     public static String withoutControls(String text) {
         if (text == null || isText(text)) {
@@ -71,12 +70,17 @@ public final class InputText {
             char c = text.charAt(i);
             if (Character.isHighSurrogate(c) && i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
                 kept.append(c).append(text.charAt(++i));
-            } else if (!Character.isSurrogate(c)
-                    && !(Character.getType(c) == Character.CONTROL && !Character.isWhitespace(c))) {
+            } else if (!isRefused(c)) {
                 kept.append(c);
             }
         }
         return kept.toString();
+    }
+
+    /** A lone surrogate half, or a control character other than tab, carriage return and line feed. */
+    private static boolean isRefused(char c) {
+        return Character.isSurrogate(c)
+                || (Character.getType(c) == Character.CONTROL && c != '\t' && c != '\r' && c != '\n');
     }
 
     private static boolean isBlank(char c) {

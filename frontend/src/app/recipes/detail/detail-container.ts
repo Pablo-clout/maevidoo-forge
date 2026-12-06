@@ -69,7 +69,7 @@ export function stateOpening(facade: RecipesFacade): StateOpening | null {
           [failureInSection]="failureInSection()"
           [retryable]="retryable()"
           [failureInViewer]="failureInViewer()"
-          [pickIgnored]="pickIgnored()"
+          [pickIgnored]="busyNotice()"
           (picked)="addPhoto($event)"
           (retry)="retryPhoto()"
           (opened)="openPhoto($event)"
@@ -102,10 +102,12 @@ export class DetailContainer {
   private readonly viewerActed = signal(false);
   /** The last picture chosen, kept until it is added: « Retry » sends it again (a camera shot is nowhere else). */
   private readonly lastPicked = signal<File | null>(null);
-  /** A picture was chosen while another change of the photos ran: it was not added, and the card says so. */
-  protected readonly pickIgnored = signal(false);
+  /** A picture was chosen while another change of the photos ran: it was not added. */
+  private readonly pickIgnored = signal(false);
 
   private readonly photoLoading = computed(() => this.facade.statusPhoto() === 'loading');
+  /** The card says a picture was not added only while the change that stood in its way runs. */
+  protected readonly busyNotice = computed(() => this.pickIgnored() && this.photoLoading());
   private readonly failedChange = computed(() => (this.facade.statusPhoto() === 'error' ? this.facade.photoChange() : null));
   protected readonly sending = computed(() => this.photoLoading() && this.facade.photoChange() === 'add');
   protected readonly changing = computed(() => this.photoLoading() && this.facade.photoChange() !== 'add');
@@ -138,6 +140,7 @@ export class DetailContainer {
 
   protected retry(): void {
     this.viewing.set(null);
+    this.pickIgnored.set(false);
     this.photoConfirmation.set(false);
     this.facade.select(this.id);
     // once the error heading is gone, the focus goes to the heading that replaces it
@@ -195,6 +198,7 @@ export class DetailContainer {
 
   protected async cover(photoId: number): Promise<void> {
     this.viewerActed.set(true);
+    this.pickIgnored.set(false);
     this.announcer.clear();
     const covered = await this.facade.selectCover(photoId);
     if (this.left) return;
@@ -214,6 +218,7 @@ export class DetailContainer {
     const place = this.facade.recipe()?.photos.findIndex((p) => p.id === photoId) ?? -1;
     if (photoId === null || place < 0) return;
     this.viewerActed.set(true);
+    this.pickIgnored.set(false);
     this.announcer.clear();
     const deleted = await this.facade.removePhoto(photoId);
     if (this.left) return;

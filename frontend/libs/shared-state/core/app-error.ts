@@ -30,3 +30,17 @@ export interface AppError {
 export function appError(status: number, code: string | null = null, fields: readonly FieldErrorOf[] = []): AppError {
   return { status, code, fields };
 }
+
+/** The `code` of an AppError made of a 200 answer that is not the contract's shape. */
+export const MALFORMED_ANSWER = 'malformed_answer';
+
+/**
+ * The one rule for a 200 answer the app cannot read (not the contract's shape): it is logged once to
+ * the console — what was asked and what came, for whoever investigates a contract broken between the
+ * front and the API — and becomes a server fault, 500 `malformed_answer`, never "no answer" (0).
+ * A repository calls it where its mapper or shape check refuses the answer, and rejects with it.
+ */
+export function malformedAnswer(request: string, answer: unknown): AppError {
+  console.error(`${request}: the answer is not the one of the contract`, answer);
+  return appError(500, MALFORMED_ANSWER);
+}

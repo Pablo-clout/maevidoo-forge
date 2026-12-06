@@ -343,7 +343,7 @@ describe('New recipe (form)', () => {
     await vi.waitFor(() => expect(router.url).toBe('/recipes/12'));
   });
 
-  it('leaving while a save runs that then fails asks « Quitter sans enregistrer ? » as usual', async () => {
+  it('leaving while a save runs that then is refused (4xx) asks « Quitter sans enregistrer ? » as usual', async () => {
     const { root, facade, router, fill, save } = await openNew();
     let end!: (r: ReturnType<typeof recipe> | null) => void;
     facade.responseSave = () => {
@@ -356,14 +356,51 @@ describe('New recipe (form)', () => {
     // one turn of the event loop: the guard has run (a navigation waits, so the fixture is never stable)
     await new Promise((turn) => setTimeout(turn));
     expect(dialogOpen(root)).toBeNull();
-    facade.errorSave.set(appError(0));
+    facade.errorSave.set(appError(400, 'invalid_input'));
     facade.statusSave.set('error');
     end(null);
     await vi.waitFor(() => expect(dialogOpen(root)).not.toBeNull());
+    expect(dialogOpen(root)!.title()).toBe(text('form.exit.title'));
+    expect(dialogOpen(root)!.text()).toBe(text('form.exit.text'));
     expect(button(root, T.cancel).isDisabled()).toBe(false);
     dialogOpen(root)!.button(text('form.exit.leave')).press();
     expect(await exit).toBe(true);
     expect(router.url).toBe('/elsewhere');
+  });
+
+  // recipes/T05 mend R2: an outcome nobody knows (no answer, a timeout, a server error) is said when leaving
+  it.each([
+    ['no answer or a timeout', appError(0)],
+    ['a server error', appError(504)],
+    ['an answer the app could not read', appError(500, 'malformed_answer')],
+  ])('leaving after a save whose outcome is unknown (%s) says the recipe may already be saved', async (_, error) => {
+    const { root, facade, router, fill, save, stable } = await openNew();
+    let end!: (r: ReturnType<typeof recipe> | null) => void;
+    facade.responseSave = () => {
+      facade.statusSave.set('loading');
+      return new Promise((ok) => (end = ok));
+    };
+    await fill();
+    await save();
+    // back while it runs: the save is waited for, then the question says what may have happened
+    const exit = router.navigateByUrl('/elsewhere');
+    await new Promise((turn) => setTimeout(turn));
+    facade.errorSave.set(error);
+    facade.statusSave.set('error');
+    end(null);
+    await vi.waitFor(() => expect(dialogOpen(root)).not.toBeNull());
+    expect(dialogOpen(root)!.title()).toBe(text('form.exit.maybeSaved.title'));
+    expect(dialogOpen(root)!.text()).toBe(text('form.exit.maybeSaved.text'));
+    dialogOpen(root)!.button(text('form.exit.stay')).press();
+    expect(await exit).toBe(false);
+    await stable();
+    expect(dialogOpen(root)).toBeNull();
+
+    // « Annuler » afterwards says it too
+    button(root, T.cancel).press();
+    await vi.waitFor(() => expect(dialogOpen(root)?.title()).toBe(text('form.exit.maybeSaved.title')));
+    dialogOpen(root)!.button(text('form.exit.leave')).press();
+    await vi.waitFor(() => expect(router.url).toBe('/recipes'));
   });
 
   // recipes/T05 AC-2
@@ -410,7 +447,8 @@ describe('New recipe (form)', () => {
     chipsField(root, text('form.tags')).type('court,각각각,');
     await stable();
     await save();
-    await vi.waitFor(() => expect(chipsField(root, text('form.tags')).error()).toContain(text('errors.tags.too_long', { max: 30 })));
+    await vi.waitFor(() => expect(chipsField(root, text('form.tags')).error()).toContain(text('errors.tags.entry_too_long')));
+    expect(chipsField(root, text('form.tags')).error()).not.toContain('30');
     expect(selectField(root, text('form.category')).error()).toContain(text('errors.category.format'));
     expect(messages(root)).toHaveLength(0);
 

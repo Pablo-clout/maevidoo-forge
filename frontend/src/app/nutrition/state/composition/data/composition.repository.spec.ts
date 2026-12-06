@@ -131,4 +131,16 @@ describe('CompositionRepository', () => {
     expect(req.cancelled).toBe(true);
     await expect(aborted).rejects.toMatchObject({ status: 0 });
   });
+
+  it('a 200 answer that is not the contract: logged once, rejects as 500 malformed_answer (the shared rule)', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const foods = repository.searchFoods('lait');
+      http.expectOne((r) => r.url === '/api/nutrition/foods').flush({ items: null });
+      await expect(foods).rejects.toEqual({ status: 500, code: 'malformed_answer', fields: [] });
+      expect(log).toHaveBeenCalledTimes(1);
+    } finally {
+      log.mockRestore();
+    }
+  });
 });

@@ -3,9 +3,6 @@ import { AppError, appError } from '@app/shared-state/core';
 import { CookingRecipe } from '../model/cooking.model';
 import { RecipeDto } from './cooking.dto';
 
-/** The code of the error made of an answer that is not the contract's recipe (see `isRecipeDto`). */
-export const MALFORMED_ANSWER = 'malformed_answer';
-
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const isNumberOrNull = (v: unknown) => v === null || typeof v === 'number';
 const isStringOrNull = (v: unknown) => v === null || typeof v === 'string';
@@ -24,14 +21,6 @@ export function isRecipeDto(value: unknown): value is RecipeDto {
     Array.isArray(value['steps']) &&
     value['steps'].every((s) => isObject(s) && typeof s['text'] === 'string')
   );
-}
-
-/**
- * An answer the server gave but the app cannot read (not the contract's recipe) → a server fault
- * (500, `malformed_answer`), never "no answer" (0): the screen shows it as an error.
- */
-export function malformedAnswer(): AppError {
-  return appError(500, MALFORMED_ANSWER);
 }
 
 export function toCookingRecipe(dto: RecipeDto): CookingRecipe {

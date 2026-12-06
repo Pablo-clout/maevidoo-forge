@@ -38,6 +38,7 @@ import {
   RecipeInput,
   validateInput,
   toDisplayedLines,
+  TAG_ENTRY,
 } from '../state/recipes';
 import { Text, messageOfField } from './messages';
 
@@ -119,9 +120,19 @@ export class FormRecipe {
   protected readonly tags = signal<readonly string[]>([]);
   protected readonly ingredients = signal<readonly EditedIngredientLine[]>([]);
   protected readonly steps = signal<readonly EditedStepLine[]>([]);
-  /** The errors shown, by field key ("title", "i<row key>.name"…), each with the value it was found on. */
-  protected readonly errors = signal<ReadonlyMap<string, ShownError>>(new Map());
+  /** The errors found by the last check, by field key ("title", "i<row key>.name"…), each with the value it was found on. */
+  private readonly found = signal<ReadonlyMap<string, ShownError>>(new Map());
+  /**
+   * The errors shown: those found whose field still holds the value they were found on. An error goes as
+   * soon as its field is changed (the person is correcting it); the others stay until the next check.
+   */
+  protected readonly errors = computed<ReadonlyMap<string, ShownError>>(() => {
+    const found = this.found();
+    return new Map([...found].filter(([key, { value }]) => this.valueOf(key) === value));
+  });
   protected readonly dialogExit = signal(false);
+  /** The question to leave says the recipe may already be saved (a creation whose outcome is unknown). */
+  protected readonly exitMaybeSaved = signal(false);
   protected readonly dialogReload = signal(false);
 
   private readonly draft = computed<DraftRecipe>(() => {
@@ -182,14 +193,6 @@ export class FormRecipe {
         this.displayErrors(toDisplayedLines(server, this.match));
       });
     });
-    // effect: an error goes as soon as its field is changed (the person is correcting it); the others
-    // stay until the next save checks everything again.
-    effect(() => {
-      const shown = this.errors();
-      if (shown.size === 0) return;
-      const kept = new Map([...shown].filter(([key, { value }]) => this.valueOf(key) === value));
-      if (kept.size < shown.size) untracked(() => this.errors.set(kept));
-    });
     afterNextRender(() => {
       if (this.focusTitle()) this.fieldTitle().focus();
       // the tag field offers the most used tags as soon as it is entered
@@ -197,9 +200,13 @@ export class FormRecipe {
     });
   }
 
-  /** Asks "Leave without saving?"; resolves true when the person leaves. */
-  confirmExit(): Promise<boolean> {
+  /**
+   * Asks "Leave without saving?" — or, with `maybeSaved` (a save whose outcome is unknown: no answer,
+   * a server error), says the recipe may already be saved; resolves true when the person leaves.
+   */
+  confirmExit(maybeSaved = false): Promise<boolean> {
     this.resolveExit?.(false);
+    this.exitMaybeSaved.set(maybeSaved);
     this.dialogExit.set(true);
     return new Promise((resolve) => (this.resolveExit = resolve));
   }
@@ -290,7 +297,7 @@ export class FormRecipe {
       this.displayErrors(result.errors);
       return;
     }
-    this.errors.set(new Map());
+    this.found.set(new Map());
     this.match = result.match;
     this.save.emit(result.input);
   }
@@ -302,7 +309,7 @@ export class FormRecipe {
     this.tags.set([...draft.tags]);
     this.ingredients.set(draft.ingredients.map((l) => ingredient(l.quantity, l.unit, l.name)));
     this.steps.set(draft.steps.map((t) => step(t)));
-    this.errors.set(new Map());
+    this.found.set(new Map());
     this.match = null;
     this.start.set(JSON.stringify(this.draft()));
   }
@@ -314,13 +321,15 @@ export class FormRecipe {
       const key = this.fieldKey(error.field);
       if (key && !byKey.has(key)) byKey.set(key, { error, value: untracked(() => this.valueOf(key)) });
     }
-    this.errors.set(byKey);
+    this.found.set(byKey);
     afterNextRender(() => this.focusFirstError(), { injector: this.injector });
   }
 
-  /** "ingredients[2].name" → "i<row key>.name"; null when no displayed field matches. */
+  /** "ingredients[2].name" → "i<row key>.name", "tags[1]" → "tags"; null when no displayed field matches. */
   private fieldKey(field: string): string | null {
     if (['title', 'servings', 'category', 'tags', 'ingredients', 'steps'].includes(field)) return field;
+    // the tags are one field: an error on one of them (`tags[1]` from the API) shows under it
+    if (TAG_ENTRY.test(field)) return 'tags';
     const m = /^(ingredients|steps)\[(\d+)\]\.(quantity|unit|name|text)$/.exec(field);
     if (!m) return null;
     const line = (m[1] === 'ingredients' ? this.ingredients() : this.steps())[Number(m[2])];

@@ -59,6 +59,13 @@ class ErrorHandler {
         return response(status(code.kind()), code, fields);
     }
 
+    /** A write sent by a page of another site ({@link OriginCheck}): 403 {@code forbidden_origin}. */
+    @ExceptionHandler(ForbiddenOriginException.class)
+    ResponseEntity<ErrorBody> forbiddenOrigin(ForbiddenOriginException ex) {
+        return response(HttpStatus.FORBIDDEN, ForbiddenOriginException.CODE, ForbiddenOriginException.TITLE_KEY,
+                ForbiddenOriginException.DETAIL_KEY, null);
+    }
+
     /** Two edits with the same version: the second one fails when writing (version column). */
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ResponseEntity<ErrorBody> staleVersion(OptimisticLockingFailureException ex) {
@@ -117,7 +124,6 @@ class ErrorHandler {
     private static HttpStatus status(ErrorKind kind) {
         return switch (kind) {
             case INVALID, UNREADABLE -> HttpStatus.BAD_REQUEST;
-            case FORBIDDEN -> HttpStatus.FORBIDDEN;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case CONFLICT -> HttpStatus.CONFLICT;
             case UNPROCESSABLE -> HttpStatus.UNPROCESSABLE_CONTENT;
@@ -150,11 +156,15 @@ class ErrorHandler {
     }
 
     private ResponseEntity<ErrorBody> response(HttpStatusCode status, ErrorCode code, List<FieldError> fields) {
+        return response(status, code.code(), code.titleKey(), code.detailKey(), fields);
+    }
+
+    private ResponseEntity<ErrorBody> response(HttpStatusCode status, String code, String titleKey, String detailKey,
+                                               List<FieldError> fields) {
         List<ErrorBody.Field> errors = fields == null ? null : fields.stream()
                 .map(f -> new ErrorBody.Field(f.field(), f.code().value(), text(f.messageKey(), f.arguments().toArray())))
                 .toList();
-        ErrorBody body = new ErrorBody(TYPE, text(code.titleKey()), status.value(), text(code.detailKey()),
-                code.code(), errors);
+        ErrorBody body = new ErrorBody(TYPE, text(titleKey), status.value(), text(detailKey), code, errors);
         return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(body);
     }
 

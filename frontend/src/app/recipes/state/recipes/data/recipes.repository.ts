@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, firstValueFrom, fromEvent, takeUntil, timeout } from 'rxjs';
+import { malformedAnswer } from '@app/shared-state/core';
 import {
   LIST_PAGE_SIZE,
   NO_FILTER,
@@ -26,8 +27,8 @@ const IDEMPOTENCY_KEY = 'Idempotency-Key';
 /**
  * Data access of the recipes domain over HTTP. Every method returns a Promise of models, accepts
  * an AbortSignal, and rejects with an AppError (never an HTTP error): no answer within
- * REQUEST_TIMEOUT_MS (a reading: its own timeout) or an answer that is not the contract's shape rejects
- * as unanswered (status 0), like the network.
+ * REQUEST_TIMEOUT_MS (a reading: its own timeout) rejects as unanswered (status 0), like the network; an
+ * answer that is not the contract's shape, by the shared rule (`malformedAnswer`: logged, 500).
  */
 @Injectable()
 export class RecipesRepository {
@@ -127,15 +128,22 @@ export class RecipesRepository {
 
   /**
    * The answer of `request`, turned into a model by `map`. Any failure rejects with an AppError: no answer
-   * within `timeoutMs` and an answer that `map` cannot read (not the contract's shape: a TypeError, never
-   * shown) both read as unanswered (status 0), so « Retry » stays offered.
+   * within `timeoutMs` reads as unanswered (status 0); an answer that `map` cannot read (not the contract's
+   * shape) as a server fault (`malformedAnswer`: 500 `malformed_answer`, logged). « Retry » stays offered
+   * for both, and a creation keeps its key (its outcome is unknown).
    */
   private async wait<T, M>(request: Observable<T>, map: (dto: T) => M, signal?: AbortSignal, timeoutMs = REQUEST_TIMEOUT_MS): Promise<M> {
     const timed = request.pipe(timeout(timeoutMs));
+    let answer: T;
     try {
-      return map(await firstValueFrom(signal ? timed.pipe(takeUntil(fromEvent(signal, 'abort'))) : timed));
+      answer = await firstValueFrom(signal ? timed.pipe(takeUntil(fromEvent(signal, 'abort'))) : timed);
     } catch (error) {
       throw toAppError(error);
+    }
+    try {
+      return map(answer);
+    } catch {
+      throw malformedAnswer('An answer of the recipes API', answer);
     }
   }
 }
