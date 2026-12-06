@@ -33,6 +33,7 @@ Pablo : « faire la photo d'une recette écrite dans un livre ou sur une feuille
 | AC-7 | Tous les textes dans `public/i18n/fr.json` (aucun texte en dur) ; bouton ≥ 48 px de haut, lisible à 320 px de large ; lint vert | `npm --prefix frontend run lint`, `npm --prefix frontend test`, capture 390 px et 320 px dans `evidence/` |
 
 ## Shared shapes
+- exposes (T01, 54ba80a) : `POST /api/recipes/readings` (multipart, part `file`) → 200 `RecipeReading` `{title: string|null; servings: number|null; category: Category|null; ingredients: {quantity|null, unit|null, name}[]; steps: {text}[]; tags: string[]}`, aucun champ absent (`null` ou `[]`). Erreurs (`ErrorBody.code`) : 400 `invalid_input` (sur `file` : `required` | `format` | `too_long`), 422 `no_recipe_found`, 502 `reading_failed`, 503 `reading_unavailable`. Contrat : docs/api-recipes.md § Reading a recipe from a photo, qui finit par « Front end: written by import-photo/T02. » (à remplacer).
 - Lit de T01 : `POST /api/recipes/readings` → `RecipeReading` et les codes `invalid_input` (field `file`), `no_recipe_found` (422), `reading_failed` (502), `reading_unavailable` (503) — voir T01 § Shared shapes.
 - `FormRecipe` gagne `prefill(draft: DraftRecipe)` : remplit le formulaire sans remettre son point de départ, donc compte comme modifié (AC-4).
 - `draftFromReading` : `category` = code du contrat (`main`…) tel quel, `null` → `main` ; `quantity` → texte comme pour l'édition (`toDraft` existant).
