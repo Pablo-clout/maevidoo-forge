@@ -44,6 +44,11 @@
 - Files to touch: `core/navigation/focus-arrival.ts` (+ spec), `core/opening/*` (new), the two containers (+ cook spec), `e2e/recipes/journey.spec.ts`, delete the two states files.
 - Reuse: `FocusArrival.focusTitle()`, `HttpStatus`/`Status`/`AppError` of `@app/shared-state/core`, `UiButton`/`UiLink`/`UiLoading`; the template is the existing `cook-states.ts`, moved.
 
+### Mend
+- Finding (adversary + flow tester, Medium): "Tout afficher" on `/recipes?q=…` → `/recipes` is query-only, `FocusArrival` skips it, the link is removed when the list comes back → focus on `<body>`.
+- Approach (general, in `FocusArrival`, covers every screen): on a query-only navigation, note the element that has the focus; while it is still in the page, nothing changes; if the screen removes it (and the focus has not gone elsewhere), put the focus on the heading (`focusTitle()`). Watched with the same MutationObserver + 10 s limit as `focusTitle()`; a new navigation stops it. Focus already on `<body>` at the navigation → unchanged (no new rule).
+- Places concerned: `core/navigation/focus-arrival.ts` — change; `focus-arrival.spec.ts` — new case; `e2e/recipes/journey.spec.ts` — the reviewer's reproduction; `chips-field.ts` (removing a chip) — no change: it focuses its field itself before the chip goes.
+
 ## Decisions
 
 ## Code handoff
@@ -59,6 +64,14 @@ read: `epics/sweeps/code-2026-12-04.md` § C-1, § C-4 · `docs/code-ledger/shar
 - Reuse decision: searched `idFrom|CookStates|NutritionStates|CookOpening|NutritionOpening|arrived` in `frontend/src` + `e2e` → only the two containers and the two states files; extended nothing else; `recipes/detail` left as the task's Boundary says.
 - Follow-up: `recipes/detail/detail-container.ts` + `loading-states.ts` can now use `OpeningStates`/`openingOf`/`focusOnArrival` (task Boundary: idea). Ledger: kitchen C-28 lists `idFrom` in `cook-container.ts` as an export used only there — that part is gone (moved to core, used twice); the rest of C-28 (`cook-view.ts`) untouched, entry left as is. kitchen C-25 cites `cook-states.ts:26` — that line now lives in `core/opening/opening-states.ts:29`. C-1 and C-4 to be marked fixed at close (DoD).
 - Backlog picked up: none (the entries whose `where` is in my files are behaviour changes — C-25 — or outside the files I changed — C-28's rest in `cook-view.ts`).
+
+### Mend
+read: `review.md` § End review, `task.md`, `notes.md`, `forge/packs/core/personas/code-fix-round.md`, `code.md` · nothing else of § Load re-read (only `FocusArrival` changes).
+- exposes: unchanged.
+- What changed: `FocusArrival` notes the focused element at `NavigationStart`; on a query-only `NavigationEnd` (`keepFocus()`), the focus stays while that element is in the page; when the screen removes it and the focus has fallen to `<body>` — at once or later, when the data arrives (MutationObserver on `main`, 10 s limit as `focusTitle()`) — the `<h1>` takes the focus. Focus moved elsewhere meanwhile → watching stops. Nothing focused at the start (`<body>`) → unchanged.
+- assumption: the rule also applies to `FOCUS_BY_SCREEN` screens on a query-only navigation (kitchen step change): a removed control now gives the h1 instead of `<body>`; a screen that moves the focus itself first is left alone (kitchen e2e green).
+- decided for you: browser Back after adding a tag (a query-only history entry) keeps the focus where it is and announces nothing, as built (undo: in `FocusArrival.start()`, treat a `NavigationStart` with `navigationTrigger === 'popstate'` as a screen change → `focusTitle()`).
+- Left as follow-up: none.
 
 ## Self-check
 - Plan written in § Plan before the first product-code edit: yes.
@@ -79,3 +92,12 @@ read: `epics/sweeps/code-2026-12-04.md` § C-1, § C-4 · `docs/code-ledger/shar
 - Neighbour flows: list search/category/tags/more/open card, kitchen journey (steps, panel, keys, swipe, servings, quit/finish, states), nutrition journey (values, picker, states) — all in the e2e run before (unchanged suite) and after: green.
 - Not verified: Prettier is not a project command (untouched files already fail `prettier --check`), not applied. Screen reader not tried (focus target measured instead).
 - PASS (ready to be judged).
+
+### Mend
+- Plan (§ Plan › Mend) written before the code: yes.
+- Baseline `npm --prefix frontend test -- --include src/app/core/navigation` → 4 passed. New spec case on the old code → fails `expected <body> to be <h1>` (the finding, reproduced).
+- Reviewer's reproduction, now passing: e2e `recipes/journey.spec.ts` "\"Show all\" on a search without result…": `/recipes?q=zzqqxx-nothing`, focus « Tout afficher », Enter → `/recipes`, 1 card, h1 « Mes recettes » focused. On the old `focus-arrival.ts` → fails (`Received: inactive`).
+- `npm --prefix frontend test -- --include src/app/core` → 5 files, 15 tests passed.
+- `npm --prefix frontend run e2e -- --trace off e2e/recipes/journey.spec.ts` → 6 passed (AC-1/AC-2 test still green: search, tags, category keep the focus). `e2e/kitchen` → 10 passed (query-only step changes).
+- `npm --prefix frontend run lint` → All files pass linting.
+- Not run: the whole suite (main runs it); UI probe (nothing visible changed, only the focus target).

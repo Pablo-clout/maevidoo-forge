@@ -207,3 +207,20 @@ test('searching with a pause, choosing tags or a category: the focus stays in th
   await expect(page).toHaveURL(/\?category=dessert$/);
   await expect(dessert).toBeFocused();
 });
+
+// screen-arrival/T01 end review (mend): "Tout afficher" goes away with the result: the focus goes to the heading, not <body>
+test('"Show all" on a search without result puts the focus on the heading', async ({ page }) => {
+  const at = new Date().toISOString();
+  const base = { servings: 4, steps: [{ text: 'Cuire.' }], version: 0, createdAt: at, editedAt: at, tags: [] };
+  await simulateApi(page, [
+    { ...base, id: 1, title: 'Poulet rôti', category: 'main', ingredients: [{ quantity: null, unit: null, name: 'poulet' }] },
+  ]);
+  await page.goto('/recipes?q=zzqqxx-nothing');
+  await expect(page.getByText(fr.list.noResult)).toBeVisible();
+  const showAll = page.getByRole('link', { name: fr.list.clearFilters });
+  await showAll.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/recipes$/);
+  await expect(page.locator('.recipes').getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1, name: fr.list.title })).toBeFocused();
+});

@@ -1,12 +1,21 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { FOCUS_BY_SCREEN, FocusArrival } from './focus-arrival';
 
 /** A screen with a heading and a field, as the recipe list (search) is. */
 @Component({ template: '<h1>Mes recettes</h1><input aria-label="search" />' })
 class List {}
+
+/** A screen whose link is shown only for some queries (as « Tout afficher » when nothing matches). */
+@Component({ template: '<h1>Mes recettes</h1>@if (filtered()) {<a href="/search">Tout afficher</a>}' })
+class Search {
+  private readonly route = inject(ActivatedRoute);
+  private readonly query = toSignal(this.route.queryParamMap);
+  protected readonly filtered = computed(() => !!this.query()?.get('q'));
+}
 
 @Component({ template: '<h1>Crêpes</h1>' })
 class Card {}
@@ -21,6 +30,7 @@ async function start() {
       provideRouter([
         { path: 'recipes', component: List },
         { path: 'recipes/:id', component: Card },
+        { path: 'search', component: Search },
         { path: 'cook/:id', component: OwnFocus, data: { [FOCUS_BY_SCREEN]: true } },
       ]),
     ],
@@ -77,6 +87,18 @@ describe('FocusArrival', () => {
     await go('/cook/8');
     expect(document.activeElement).toBe(field(root));
     await go('/recipes');
+    await vi.waitFor(() => expect(document.activeElement).toBe(heading(root)));
+  });
+
+  // End review (mend): a query-only navigation whose control disappears must not leave the focus on <body>
+  it('a change of the query only that removes the focused control puts the focus on the heading', async () => {
+    const { root, go } = await start();
+    await go('/search?q=zzqqxx-nothing');
+    const showAll = root.querySelector('a') as HTMLAnchorElement;
+    showAll.focus();
+    expect(document.activeElement).toBe(showAll);
+    await go('/search');
+    expect(showAll.isConnected).toBe(false);
     await vi.waitFor(() => expect(document.activeElement).toBe(heading(root)));
   });
 });

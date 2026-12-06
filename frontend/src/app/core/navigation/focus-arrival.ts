@@ -1,5 +1,5 @@
 import { DOCUMENT, Injectable, inject } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 
 /** Route `data` flag: the screen puts the focus itself (e.g. on its first field). */
 export const FOCUS_BY_SCREEN = 'focusByScreen';
@@ -16,7 +16,9 @@ function pathOf(url: string): string {
  * reader reads where the person arrived), waiting for it when the screen shows it once loaded.
  * Screens call `focusTitle()` themselves after a retry replaced their content. A navigation that
  * only changes the query (a search, a filter, a step written in the address) is not a screen change:
- * the focus stays where the person is typing or choosing.
+ * the focus stays where the person is typing or choosing — as long as that control is still in the
+ * page; when the screen removes it (e.g. « Tout afficher », shown only when nothing matches), the
+ * focus goes to the `<h1>`, never lost to the page.
  */
 @Injectable({ providedIn: 'root' })
 export class FocusArrival {
@@ -26,13 +28,16 @@ export class FocusArrival {
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** The path of the screen arrived on last, or null before the first navigation. */
   private path: string | null = null;
+  /** The element that had the focus when the current navigation started (the control used). */
+  private held: Element | null = null;
 
   /** Starts listening to navigations (called once by the app shell). */
   start(): void {
     this.router.events.subscribe((event) => {
+      if (event instanceof NavigationStart) this.held = this.document.activeElement;
       if (!(event instanceof NavigationEnd)) return;
       const path = pathOf(event.urlAfterRedirects);
-      if (path === this.path) return;
+      if (path === this.path) return this.keepFocus();
       this.path = path;
       let route = this.router.routerState.snapshot.root;
       while (route.firstChild) route = route.firstChild;
@@ -47,6 +52,28 @@ export class FocusArrival {
     if (this.focus()) return;
     const main = this.document.querySelector('main') ?? this.document.body;
     this.observer = new MutationObserver(() => this.focus() && this.stop());
+    this.observer.observe(main, { childList: true, subtree: true });
+    this.timer = setTimeout(() => this.stop(), WAIT_MAX_MS);
+  }
+
+  /**
+   * A query-only navigation: the focus stays on the control that had it while that control is in
+   * the page; once the screen removes it (now or when its data arrives), the heading takes the focus.
+   */
+  private keepFocus(): void {
+    this.stop();
+    const held = this.held;
+    const body = this.document.body;
+    if (!held || held === body) return; // nothing had the focus: nothing to keep
+    const lost = () => !held.isConnected && (this.document.activeElement === body || !this.document.activeElement);
+    if (lost()) return this.focusTitle();
+    if (!held.isConnected) return; // removed, but the focus is already elsewhere
+    const main = this.document.querySelector('main') ?? body;
+    this.observer = new MutationObserver(() => {
+      if (held.isConnected) return;
+      if (lost()) this.focusTitle();
+      else this.stop();
+    });
     this.observer.observe(main, { childList: true, subtree: true });
     this.timer = setTimeout(() => this.stop(), WAIT_MAX_MS);
   }
