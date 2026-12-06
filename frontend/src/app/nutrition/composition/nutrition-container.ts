@@ -12,21 +12,25 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { HttpStatus } from '@app/shared-state/core';
 import { FocusArrival } from '../../core/navigation/focus-arrival';
 import { TitleDocument } from '../../core/navigation/document-title';
+import { ArrivalFocus, focusOnArrival, idFrom, openingOf } from '../../core/opening/opening';
+import { OpeningStates, OpeningTexts } from '../../core/opening/opening-states';
 import { Choice, CompositionFacade, Food, searchText } from '../state/composition';
 import { FoodPicker } from './food-picker';
-import { NutritionOpening, NutritionStates } from './nutrition-states';
 import { NutritionView } from './nutrition-view';
 
 /** The pause after the last key before a food search is sent (as the recipes' search). */
 export const SEARCH_DELAY_MS = 300;
 
-/** "/nutrition/:id" as a number; anything else is NaN (shown as not found). */
-export function idFrom(raw: string | undefined): number {
-  return raw && /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
-}
+/** The texts of the nutrition screen's opening states. */
+const OPENING_TEXTS: OpeningTexts = {
+  back: 'nutrition.back',
+  loading: 'nutrition.loading',
+  missing: 'nutrition.missing',
+  error: 'nutrition.error',
+  backToList: 'nutrition.backToList',
+};
 
 /** A change of food that failed, kept to be sent again by "Retry". */
 type Attempt = { readonly save: Choice } | { readonly remove: string };
@@ -40,10 +44,10 @@ type Attempt = { readonly save: Choice } | { readonly remove: string };
 @Component({
   selector: 'app-nutrition-container',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FoodPicker, NutritionStates, NutritionView],
+  imports: [FoodPicker, OpeningStates, NutritionView],
   template: `
     @if (opening(); as opening) {
-      <app-nutrition-states [state]="opening" [recipeId]="id()" (retry)="retry()" />
+      <app-opening-states [state]="opening" [recipeId]="id()" [texts]="openingTexts" (retry)="retry()" />
     } @else if (facade.recipe(); as recipe) {
       <app-nutrition-view
         [recipe]="recipe"
@@ -95,14 +99,13 @@ export class NutritionContainer {
   /** The food being saved (null while going back to the automatic choice). */
   protected readonly savingCode = signal<string | null>(null);
   private timer: ReturnType<typeof setTimeout> | null = null;
-  /** Whether the focus was put on the heading of the screen arrived on. */
-  private arrived = false;
+  protected readonly openingTexts = OPENING_TEXTS;
 
-  protected readonly opening = computed<NutritionOpening | null>(() => {
-    if (this.facade.statusRecipe() === 'success' && this.facade.recipe()) return null;
-    if (this.facade.statusRecipe() !== 'error') return NutritionOpening.Loading;
-    return this.facade.errorRecipe()?.status === HttpStatus.NotFound ? NutritionOpening.Missing : NutritionOpening.Error;
-  });
+  protected readonly opening = computed(() =>
+    openingOf(this.facade.statusRecipe(), this.facade.recipe(), this.facade.errorRecipe()),
+  );
+  /** On arrival the focus goes to the heading of what is shown (the screen, or the state that replaced it). */
+  private readonly arrival: ArrivalFocus;
   protected readonly picked = computed(() => {
     const index = this.pickedIndex();
     return index === null ? null : (this.facade.composition()?.ingredients[index] ?? null);
@@ -115,23 +118,20 @@ export class NutritionContainer {
     effect(() => {
       const id = idFrom(this.id());
       untracked(() => {
-        this.arrived = false;
+        this.arrival.again();
         this.closePicker(false);
         this.whole.set(false);
         this.facade.select(id);
       });
     });
-    // effect: the document title names the recipe once loaded; on arrival the focus goes to the
-    // heading of what is shown (the screen, or the state that replaced it).
+    // created after the effect above, so an opening of another recipe re-arms it before it runs
+    this.arrival = focusOnArrival(this.opening);
+    // effect: the document title names the recipe once loaded.
     effect(() => {
       const opening = this.opening();
       const recipe = this.facade.recipe();
       if (recipe && !opening) title.translate('titles.nutritionOf', { title: recipe.title });
       else title.translate('titles.nutrition');
-      if (opening !== NutritionOpening.Loading && !this.arrived) {
-        this.arrived = true;
-        afterNextRender(() => this.focus.focusTitle(), { injector: this.injector });
-      }
     });
     inject(DestroyRef).onDestroy(() => {
       this.cancelSearch();
@@ -140,7 +140,7 @@ export class NutritionContainer {
   }
 
   protected retry(): void {
-    this.arrived = false;
+    this.arrival.again();
     this.facade.select(idFrom(this.id()));
   }
 

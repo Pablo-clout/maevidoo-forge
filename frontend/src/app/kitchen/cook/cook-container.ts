@@ -13,17 +13,20 @@ import {
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { HttpStatus } from '@app/shared-state/core';
-import { FocusArrival } from '../../core/navigation/focus-arrival';
 import { TitleDocument } from '../../core/navigation/document-title';
+import { ArrivalFocus, focusOnArrival, idFrom, openingOf } from '../../core/opening/opening';
+import { OpeningStates, OpeningTexts } from '../../core/opening/opening-states';
 import { CookingFacade, ScreenWake, screenFrom, servingsFrom } from '../state/cooking';
-import { CookOpening, CookStates } from './cook-states';
 import { CookView } from './cook-view';
 
-/** "/cook/:id" as a number; anything else is NaN (shown as not found). */
-export function idFrom(raw: string | undefined): number {
-  return raw && /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
-}
+/** The texts of the kitchen mode's opening states. */
+const OPENING_TEXTS: OpeningTexts = {
+  back: 'cook.quit',
+  loading: 'cook.loading',
+  missing: 'cook.missing',
+  error: 'cook.error',
+  backToList: 'cook.backToList',
+};
 
 /**
  * The kitchen mode of a recipe (/cook/:id?step=&servings=): the screen and the servings live in the
@@ -34,10 +37,10 @@ export function idFrom(raw: string | undefined): number {
 @Component({
   selector: 'app-cook-container',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CookStates, CookView],
+  imports: [OpeningStates, CookView],
   template: `
     @if (opening(); as opening) {
-      <app-cook-states [state]="opening" [recipeId]="id()" (retry)="retry()" />
+      <app-opening-states [state]="opening" [recipeId]="id()" [texts]="openingTexts" (retry)="retry()" />
     } @else if (facade.recipe(); as recipe) {
       <app-cook-view
         [recipe]="recipe"
@@ -59,6 +62,9 @@ export function idFrom(raw: string | undefined): number {
       display: flex;
       flex-direction: column;
       flex: 1 0 auto;
+      /* the opening states read as the kitchen mode's own headings */
+      --opening-title-size: var(--text-sous-title);
+      --opening-gap: var(--space-4);
     }
   `,
 })
@@ -71,50 +77,46 @@ export class CookContainer {
   protected readonly facade = inject(CookingFacade);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly focus = inject(FocusArrival);
   private readonly injector = inject(Injector);
   private readonly view = viewChild(CookView);
   protected readonly unavailable = ScreenWake.Unavailable;
   protected readonly panelOpen = signal(false);
-  /** Whether the focus was put on the heading of the screen arrived on. */
-  private arrived = false;
+  protected readonly openingTexts = OPENING_TEXTS;
 
-  protected readonly opening = computed<CookOpening | null>(() => {
-    if (this.facade.statusRecipe() === 'success' && this.facade.recipe()) return null;
-    if (this.facade.statusRecipe() !== 'error') return CookOpening.Loading;
-    return this.facade.errorRecipe()?.status === HttpStatus.NotFound ? CookOpening.Missing : CookOpening.Error;
-  });
+  protected readonly opening = computed(() =>
+    openingOf(this.facade.statusRecipe(), this.facade.recipe(), this.facade.errorRecipe()),
+  );
+  /** On arrival the focus goes to the heading of what is shown (the recipe, or the state that replaced it). */
+  private readonly arrival: ArrivalFocus;
   protected readonly screen = computed(() => screenFrom(this.step(), this.facade.recipe()?.steps.length ?? 0));
   protected readonly servingsChosen = computed(() => servingsFrom(this.servings(), this.facade.recipe()?.servings ?? 1));
 
   constructor() {
     const title = inject(TitleDocument);
     // effect: opens the recipe of the address — again when the address names another one (the
-    // router reuses this screen from /cook/7 to /cook/8).
+    // router reuses this screen from /cook/7 to /cook/8: the ingredients panel of the previous one closes).
     effect(() => {
       const id = idFrom(this.id());
       untracked(() => {
-        this.arrived = false;
+        this.arrival.again();
+        this.panelOpen.set(false);
         this.facade.select(id);
       });
     });
-    // effect: the document title is the recipe's title once loaded; on arrival the focus goes to
-    // the heading of what is shown (the recipe, or the state that replaced it).
+    // created after the effect above, so an opening of another recipe re-arms it before it runs
+    this.arrival = focusOnArrival(this.opening);
+    // effect: the document title is the recipe's title once loaded.
     effect(() => {
       const opening = this.opening();
       const recipe = this.facade.recipe();
       if (recipe && !opening) title.set(recipe.title);
       else title.translate('titles.cook');
-      if (opening !== CookOpening.Loading && !this.arrived) {
-        this.arrived = true;
-        afterNextRender(() => this.focus.focusTitle(), { injector: this.injector });
-      }
     });
     inject(DestroyRef).onDestroy(() => this.facade.reset());
   }
 
   protected retry(): void {
-    this.arrived = false;
+    this.arrival.again();
     this.facade.select(idFrom(this.id()));
   }
 
