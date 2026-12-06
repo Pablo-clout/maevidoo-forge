@@ -1,7 +1,7 @@
 # Task: Arrivée sur un écran — garder le focus sur un changement d'adresse sans changer d'écran, et un seul écran « ouverture d'une recette »
 
 ## Meta
-- status: planned
+- status: in_progress
 - type: bug
 - ceremony: standard
 - ceremony_reason: auto — corrige deux écrans en service (liste, mode cuisine, nutrition) et du code partagé ; pas de migration, pas de référence visuelle ; worker_tier fast
