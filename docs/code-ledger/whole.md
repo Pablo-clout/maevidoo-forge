@@ -8,14 +8,15 @@
 - kind: debt · size: S
 - where: `forge/project.md:26` (`rm -rf backend/data`); `backend/src/main/resources/application.properties:8` (seule base, chemin relatif); `forge/packs/core/tools/regression.mjs:158-164`; `/forge-sweep` § 0, `/forge-ux-sweep`, `/forge-chaos-sweep`; lentille sécurité (`forge/packs/core/rules/execution-contract.md:127`); racine `data/` non ignorée par git
 - check: `grep -n reset forge/project.md`; `git check-ignore data/maevidoo.mv.db; echo $?` → 1
-- status: open · attend la décision de Pablo (`backend/data` contient-il de vraies recettes ?)
-- first seen: 2026-12-04 · last seen: 2026-12-04
+- status: deferred 2026-12-06 — Pablo : `backend/data` ne contient que les données initiales de l'app, pas de vraies recettes ; `reset` peut l'effacer
+- first seen: 2026-12-04 · last seen: 2026-12-06
+- reopens when: l'app sert de vrai livre de recettes (base et hébergement décidés), ou une vraie recette est saisie dans `backend/data`
 
 ### C-7 · Moyenne — Rien n'est vérifié avant une fusion, et les parcours e2e ne sont dans aucune commande courante
 - kind: debt · size: S
 - where: pas de `.github/workflows/`, pas de hook git ; `forge/project.md:22` (`test` sans lint, `areas-check`, e2e); `frontend/package.json` sans `engines`
 - check: `ls .github .git/hooks`
-- status: open · attend la décision de Pablo (GitHub Actions ou hook local)
+- status: fixed 75c1eae (ci/T01) — Pablo : « égal » ; choisi : un workflow GitHub Actions (visible sur chaque PR, rien à installer sur sa machine ; annuler : supprimer le workflow et mettre un hook `pre-push`)
 - first seen: 2026-12-04 · last seen: 2026-12-04
 
 ### P-1 · Proposition — Un contrat d'API écrit une fois, par le backend, lu par le front

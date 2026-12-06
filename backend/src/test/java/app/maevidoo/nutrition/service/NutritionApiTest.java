@@ -185,10 +185,10 @@ class NutritionApiTest {
                 // D3: no piece weight for a duck egg → the piece weight of the automatic match (Oeuf cru, 50 g)
                 .andExpect(jsonPath("$.ingredients[0].weight").value("estimated"))
                 .andExpect(jsonPath("$.ingredients[0].grams").value(100));
-        // D1: one key for « d'oeuf », « Oeuf (bio) », « oeufs »
+        // D1: one key for « d'oeuf » and « oeufs »; « Oeuf (bio) » is a variant with its own key (nutrition/T03)
         composition("{\"servings\": 1, \"ingredients\": [{\"quantity\": 1, \"unit\": null, \"name\": \"d'oeuf\"},"
                 + " {\"quantity\": 1, \"unit\": null, \"name\": \"Oeuf (bio)\"}]}")
-                .andExpect(jsonPath("$.ingredients[*].matchedBy").value(contains("chosen", "chosen")));
+                .andExpect(jsonPath("$.ingredients[*].matchedBy").value(contains("chosen", "automatic")));
 
         // a second choice replaces the first
         mvc.perform(json(put("/api/nutrition/choices"), "{\"ingredient\": \"oeufs\", \"foodCode\": \"22001\"}"))
@@ -203,6 +203,76 @@ class NutritionApiTest {
                 .andExpect(jsonPath("$.ingredients[0].matchedBy").value("automatic"));
         // nothing to forget: 204 too
         mvc.perform(delete("/api/nutrition/choices").param("ingredient", "oeufs")).andExpect(status().isNoContent());
+    }
+
+    /** The flours of nutrition/T03: two variants in brackets and the plain name, in one recipe. */
+    private static final String FLOURS = """
+            {"servings": 1, "ingredients": [
+              {"quantity": 100, "unit": "g", "name": "farine (T110)"},
+              {"quantity": 100, "unit": "g", "name": "Farines (t110)"},
+              {"quantity": 100, "unit": "g", "name": "la farine (T110)"},
+              {"quantity": 100, "unit": "g", "name": "farine (T45)"},
+              {"quantity": 100, "unit": "g", "name": "farine"},
+              {"quantity": 100, "unit": "g", "name": "Farines"},
+              {"quantity": 100, "unit": "g", "name": "de la farine"}]}
+            """;
+
+    // nutrition/T03 AC-3: no choice → the automatic match of each name, as before
+    @Test
+    void withoutAChoiceEachFlourKeepsItsAutomaticMatch() throws Exception {
+        composition(FLOURS)
+                .andExpect(jsonPath("$.ingredients[*].matchedBy").value(everyItem(is("automatic"))))
+                .andExpect(jsonPath("$.ingredients[3].food.code").value("9440"))
+                .andExpect(jsonPath("$.ingredients[4].food.code").value("9436"));
+    }
+
+    // nutrition/T03 AC-1: a choice for « farine (T110) » holds for its spellings only, not for « farine (T45) » nor « farine »
+    @Test
+    void aChoiceForAVariantHoldsForThatVariantOnly() throws Exception {
+        mvc.perform(json(put("/api/nutrition/choices"), "{\"ingredient\": \"farine (T110)\", \"foodCode\": \"9410\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ingredient").value("farine (T110)"));
+        composition(FLOURS)
+                .andExpect(jsonPath("$.ingredients[*].matchedBy").value(contains("chosen", "chosen", "chosen",
+                        "automatic", "automatic", "automatic", "automatic")))
+                .andExpect(jsonPath("$.ingredients[*].food.code").value(contains("9410", "9410", "9410", "9440", "9436",
+                        "9436", "9436")));
+        assertThat(jdbc.queryForList("select ingredient_key from nutrition_ingredient_choice", String.class))
+                .containsExactly("farine t110");
+
+        // forgetting it by another spelling of the same variant
+        mvc.perform(delete("/api/nutrition/choices").param("ingredient", "Farines (t110)")).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select count(*) from nutrition_ingredient_choice", Long.class)).isZero();
+    }
+
+    // nutrition/T03 AC-2: a choice for « farine » holds for its spellings, not for « farine (T45) » nor « farine (T110) »
+    @Test
+    void aChoiceForThePlainNameLeavesTheVariants() throws Exception {
+        mvc.perform(json(put("/api/nutrition/choices"), "{\"ingredient\": \"farine\", \"foodCode\": \"9410\"}"))
+                .andExpect(status().isOk());
+        composition(FLOURS)
+                .andExpect(jsonPath("$.ingredients[*].matchedBy").value(contains("automatic", "automatic", "automatic",
+                        "automatic", "chosen", "chosen", "chosen")))
+                .andExpect(jsonPath("$.ingredients[*].food.code").value(contains("9436", "9436", "9436", "9440", "9410",
+                        "9410", "9410")));
+    }
+
+    // nutrition/T03 AC-6: a key stored before the change (brackets dropped) is read as the key of the plain name
+    @Test
+    void aKeyStoredBeforeTheChangeHoldsForThePlainName() throws Exception {
+        // what « PUT farine (T110) » stored before nutrition/T03
+        jdbc.update("insert into nutrition_ingredient_choice (ingredient_key, food_code) values (?, ?)", "farine", "9410");
+        composition(FLOURS)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ingredients[*].matchedBy").value(contains("automatic", "automatic", "automatic",
+                        "automatic", "chosen", "chosen", "chosen")))
+                .andExpect(jsonPath("$.ingredients[4].food.code").value("9410"));
+        // and it is replaced, then forgotten, by the plain name
+        mvc.perform(json(put("/api/nutrition/choices"), "{\"ingredient\": \"Farines\", \"foodCode\": \"9436\"}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForList("select food_code from nutrition_ingredient_choice", String.class)).containsExactly("9436");
+        mvc.perform(delete("/api/nutrition/choices").param("ingredient", "farine")).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select count(*) from nutrition_ingredient_choice", Long.class)).isZero();
     }
 
     @Test
