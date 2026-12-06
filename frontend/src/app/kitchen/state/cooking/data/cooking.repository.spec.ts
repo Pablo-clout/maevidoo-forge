@@ -64,4 +64,34 @@ describe('CookingRepository', () => {
     expect(req.cancelled).toBe(true);
     await expect(aborted).rejects.toMatchObject({ status: 0 });
   });
+
+  // kitchen/T02 AC-5
+  it('an answer that is not a recipe of the contract: logged to the console, rejects as a server fault (not "no answer")', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      for (const answer of [
+        null,
+        'Bad gateway',
+        { id: 7, title: 'Crêpes', servings: 4, ingredients: [], steps: null },
+        { id: 7, title: 'Crêpes', servings: 4, ingredients: [{ quantity: '200', unit: 'g', name: 'farine' }], steps: [] },
+        { id: 7, title: 'Crêpes', servings: 4, ingredients: [], steps: [{ text: 1 }] },
+        { id: '7', title: 'Crêpes', servings: 4, ingredients: [], steps: [] },
+      ]) {
+        log.mockClear();
+        const read = repository.read(7);
+        http.expectOne('/api/recipes/7').flush(answer);
+        await expect(read).rejects.toEqual({ status: 500, code: 'malformed_answer', fields: [] });
+        expect(log).toHaveBeenCalledTimes(1);
+        expect(log.mock.calls[0]).toContain(answer);
+      }
+      // transport failures are not logged: the screen already says them
+      log.mockClear();
+      const broken = repository.read(3);
+      http.expectOne('/api/recipes/3').flush('Bad gateway', { status: 502, statusText: 'Bad Gateway' });
+      await expect(broken).rejects.toMatchObject({ status: 502 });
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
 });

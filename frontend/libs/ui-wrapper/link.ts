@@ -20,6 +20,7 @@ export type LinkQuery = Readonly<Record<string, string | readonly string[] | nul
     #link
     [routerLink]="to()"
     [queryParams]="query()"
+    [replaceUrl]="replaceUrl()"
     [class]="'link link--' + variant()"
     [attr.aria-current]="current() ? 'true' : null"
     ><ng-content
@@ -35,6 +36,11 @@ export class UiLink {
   readonly query = input<LinkQuery | null>(null);
   /** The link points where the person already is (the filter in force). */
   readonly current = input(false);
+  /**
+   * The target takes the place of the current page in the history (the phone's Back does not come
+   * back to it): for a link that leaves a screen one should not return to, such as the kitchen mode.
+   */
+  readonly replaceUrl = input(false);
 
   private readonly link = viewChild.required<ElementRef<HTMLAnchorElement>>('link');
 

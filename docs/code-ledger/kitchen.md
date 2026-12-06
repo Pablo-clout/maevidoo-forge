@@ -54,7 +54,7 @@
 - kind: debt · size: S
 - where: `cook-view.ts` (`focusIngredients`, `SWIPE_MIN_PX`, `NavigationKey`) — la partie `idFrom` est partie avec screen-arrival/T01
 - check: `grep -rn "focusIngredients\|SWIPE_MIN_PX\|NavigationKey" frontend/src`
-- status: backlog
+- status: fixed 2026-12-06 (kitchen/T02) — `focusIngredients()` et sa référence `#ingredientsButton` retirés, `SWIPE_MIN_PX` et `NavigationKey` ne sont plus exportés
 - first seen: 2026-12-04
 
 ### C-29 · Basse — « screen » désigne trois choses différentes

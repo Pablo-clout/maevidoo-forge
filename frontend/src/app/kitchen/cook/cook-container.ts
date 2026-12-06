@@ -31,8 +31,9 @@ const OPENING_TEXTS: OpeningTexts = {
 /**
  * The kitchen mode of a recipe (/cook/:id?step=&servings=): the screen and the servings live in the
  * address, so a reload or the browser history keeps the place. Changing them replaces the address
- * (history keeps one entry per visit: "Back" leaves the kitchen mode). Opens the recipe and keeps
- * the screen on through the facade; leaving forgets it and lets the screen sleep.
+ * (history keeps one entry per visit: "Back" leaves the kitchen mode). Leaving it ("Quit", "Finish")
+ * replaces that entry too, so the phone's Back from the recipe card does not reopen it. Opens the
+ * recipe and keeps the screen on through the facade; leaving forgets it and lets the screen sleep.
  */
 @Component({
   selector: 'app-cook-container',
@@ -40,7 +41,7 @@ const OPENING_TEXTS: OpeningTexts = {
   imports: [OpeningStates, CookView],
   template: `
     @if (opening(); as opening) {
-      <app-opening-states [state]="opening" [recipeId]="id()" [texts]="openingTexts" (retry)="retry()" />
+      <app-opening-states [state]="opening" [recipeId]="id()" [texts]="openingTexts" [replaceUrl]="true" (retry)="retry()" />
     } @else if (facade.recipe(); as recipe) {
       <app-cook-view
         [recipe]="recipe"
@@ -143,7 +144,8 @@ export class CookContainer {
     });
   }
 
+  /** Back to the recipe card, in place of the kitchen mode in the history. */
   protected finish(id: number): void {
-    void this.router.navigate(['/recipes', id]);
+    void this.router.navigate(['/recipes', id], { replaceUrl: true });
   }
 }

@@ -27,7 +27,7 @@ export interface OpeningTexts {
   template: `
     <header class="top">
       @if (state() !== 'missing') {
-        <ui-link [to]="['/recipes', recipeId()]" variant="back">{{ texts().back | transloco }}</ui-link>
+        <ui-link [to]="['/recipes', recipeId()]" variant="back" [replaceUrl]="replaceUrl()">{{ texts().back | transloco }}</ui-link>
       }
     </header>
     <div class="content">
@@ -38,7 +38,7 @@ export interface OpeningTexts {
         @case ('missing') {
           <h1 tabindex="-1">{{ texts().missing | transloco }}</h1>
           <div>
-            <ui-link to="/recipes">{{ texts().backToList | transloco }}</ui-link>
+            <ui-link to="/recipes" [replaceUrl]="replaceUrl()">{{ texts().backToList | transloco }}</ui-link>
           </div>
         }
         @case ('error') {
@@ -47,7 +47,7 @@ export interface OpeningTexts {
             <ui-button variant="main" (press)="retry.emit()">{{ 'common.retry' | transloco }}</ui-button>
           </div>
           <div>
-            <ui-link to="/recipes">{{ texts().backToList | transloco }}</ui-link>
+            <ui-link to="/recipes" [replaceUrl]="replaceUrl()">{{ texts().backToList | transloco }}</ui-link>
           </div>
         }
       }
@@ -60,5 +60,7 @@ export class OpeningStates {
   /** The recipe's id as written in the address, for the link back to its card. */
   readonly recipeId = input.required<string>();
   readonly texts = input.required<OpeningTexts>();
+  /** Leaving by these links replaces the screen in the history (the kitchen mode: Back does not reopen it). */
+  readonly replaceUrl = input(false);
   readonly retry = output<void>();
 }

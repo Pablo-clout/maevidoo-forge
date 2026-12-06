@@ -56,9 +56,9 @@ ui-bar-actions .nav-button {
   padding-bottom: var(--space-8);
 }
 
-/* the browser keeps vertical scrolling; a sideways move is read as a swipe */
+/* the browser keeps vertical scrolling and the two-finger zoom; a sideways move is read as a swipe */
 .swipe {
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .title {

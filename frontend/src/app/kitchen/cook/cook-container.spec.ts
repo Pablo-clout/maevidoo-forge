@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { appError } from '@app/shared-state/core';
@@ -5,6 +6,7 @@ import { aButton, button, link, loadingVisible, panel, stepper, textsMessages } 
 import { text } from '../../core/i18n/transloco-test';
 import { open, recipe } from '../screens.testing';
 import { CookContainer } from './cook-container';
+import { SCREEN_CHANGE_GAP_MS } from './cook-view';
 
 const loaded = { statusRecipe: 'success' as const, recipe: recipe() };
 const h1 = (root: HTMLElement) => root.querySelector('h1')?.textContent?.trim();
@@ -21,21 +23,32 @@ function key(name: string): KeyboardEvent {
   return event;
 }
 
-/** A finger move on the screen's content, from (x, y) by (dx, dy). */
-function swipe(root: HTMLElement, dx: number, dy = 0): void {
+/** A pointer event on the screen's content (jsdom has no PointerEvent: a MouseEvent carrying its fields). */
+function pointer(root: HTMLElement, type: string, x: number, y: number, fields: Partial<PointerEventInit> = {}): void {
   const area = root.querySelector('.swipe') as HTMLElement;
-  const at = (type: string, x: number, y: number) =>
-    area.dispatchEvent(
-      Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }), {
-        pointerId: 1,
-        isPrimary: true,
-      }),
-    );
-  at('pointerdown', 200, 300);
-  at('pointerup', 200 + dx, 300 + dy);
+  const init = { pointerId: 1, isPrimary: true, pointerType: 'touch', ...fields };
+  area.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }), init));
+}
+
+/** A move on the screen's content, from (200, 300) by (dx, dy): a finger unless `pointerType` says otherwise. */
+function swipe(root: HTMLElement, dx: number, dy = 0, pointerType = 'touch'): void {
+  pointer(root, 'pointerdown', 200, 300, { pointerType });
+  pointer(root, 'pointerup', 200 + dx, 300 + dy, { pointerType });
+}
+
+/**
+ * Lets `SCREEN_CHANGE_GAP_MS` pass (the clock is faked: Date only, the router's timers run). No
+ * `vi.waitFor` between: with fake timers it moves the clock on each of its tries.
+ */
+function later(ms = SCREEN_CHANGE_GAP_MS): void {
+  vi.setSystemTime(Date.now() + ms);
 }
 
 describe('Kitchen mode', () => {
+  // the clock of the 400 ms between two changes of screen (kitchen/T02 AC-1): `later()` moves it
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+  afterEach(() => vi.useRealTimers());
+
   // AC-1, AC-2, AC-9
   it('opens the recipe of the address on its ingredients screen; the document title is the recipe', async () => {
     const { facade, root } = await open('/cook/7', CookContainer, loaded);
@@ -60,8 +73,10 @@ describe('Kitchen mode', () => {
     await stable();
     expect(stepText(root)).toBe('Cuire.');
     expect(live(root)).toBe(text('cook.step', { number: 2, total: 3 }));
+    later();
     button(root, text('cook.previous')).press();
     await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
+    later();
     button(root, text('cook.previous')).press();
     await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=0'));
     await stable();
@@ -103,8 +118,117 @@ describe('Kitchen mode', () => {
     swipe(root, -120);
     await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=2'));
     await stable();
+    later();
     swipe(root, 120);
     await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
+  });
+
+  describe('kitchen/T02', () => {
+    // kitchen/T02 AC-1
+    it('a double tap on Next moves one screen (and never finishes); two taps 400 ms apart move two', async () => {
+      const { root, router, stable } = await open('/cook/7?step=1', CookContainer, loaded);
+      button(root, text('cook.next')).press();
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+      later(SCREEN_CHANGE_GAP_MS - 1);
+      button(root, text('cook.next')).press(); // the same tap, made twice
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+      later(1);
+      button(root, text('cook.next')).press();
+      await stable();
+      expect(router.url).toBe('/cook/7?step=3');
+      button(root, text('cook.finish')).press(); // a double tap that reached the last step does not finish
+      await stable();
+      expect(router.url).toBe('/cook/7?step=3');
+      later();
+      button(root, text('cook.finish')).press();
+      await stable();
+      expect(router.url).toBe('/recipes/7');
+    });
+
+    // kitchen/T02 AC-1
+    it('a double tap on Previous, or a swipe right after a tap, moves one screen', async () => {
+      const { root, router, stable } = await open('/cook/7?step=3', CookContainer, loaded);
+      button(root, text('cook.previous')).press();
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+      button(root, text('cook.previous')).press();
+      swipe(root, 120);
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+      later();
+      swipe(root, 120);
+      await stable();
+      expect(router.url).toBe('/cook/7?step=1');
+      swipe(root, -120);
+      await stable();
+      expect(router.url).toBe('/cook/7?step=1');
+      later();
+      swipe(root, -120);
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+    });
+
+    // kitchen/T02 AC-4, AC-3
+    it('a mouse drag selects text and never swipes; a finger and a pen do; a second finger (pinch) cancels it', async () => {
+      const { root, router, stable } = await open('/cook/7?step=1', CookContainer, loaded);
+      swipe(root, -120, 0, 'mouse');
+      await stable();
+      expect(router.url).toBe('/cook/7?step=1');
+      swipe(root, -120, 0, 'pen');
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+      later();
+      pointer(root, 'pointerdown', 200, 300);
+      pointer(root, 'pointerdown', 260, 320, { pointerId: 2, isPrimary: false }); // the second finger of a pinch
+      pointer(root, 'pointerup', 60, 300);
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+      swipe(root, 120, 0, 'touch');
+      await stable();
+      expect(router.url).toBe('/cook/7?step=1');
+    });
+
+    // kitchen/T02 AC-2
+    it('"Finish" takes the place of the kitchen mode in the history: Back from the card does not reopen it', async () => {
+      const { root, router, stable } = await open('/cook/7', CookContainer, loaded);
+      await router.navigateByUrl('/recipes/7');
+      await router.navigateByUrl('/cook/7?step=3');
+      await stable();
+      button(root, text('cook.finish')).press();
+      await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
+      TestBed.inject(Location).back();
+      await stable();
+      await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
+      expect(TestBed.inject(Location).path()).toBe('/recipes/7');
+    });
+
+    // kitchen/T02 AC-2
+    it('"Quit" too, and the links that leave a failed opening', async () => {
+      const { root, router, stable } = await open('/cook/7', CookContainer, loaded);
+      await router.navigateByUrl('/recipes/7');
+      await router.navigateByUrl('/cook/7?step=2');
+      await stable();
+      link(root, text('cook.quit')).click();
+      await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
+      TestBed.inject(Location).back();
+      await stable();
+      expect(TestBed.inject(Location).path()).toBe('/recipes/7');
+
+      TestBed.resetTestingModule();
+      const failed = await open('/cook/7', CookContainer, { statusRecipe: 'error', errorRecipe: appError(500) });
+      await failed.router.navigateByUrl('/recipes/7');
+      await failed.router.navigateByUrl('/cook/7');
+      await failed.stable();
+      link(failed.root, text('cook.quit')).click();
+      await failed.stable();
+      expect(failed.router.url).toBe('/recipes/7');
+      const location = TestBed.inject(Location);
+      location.back();
+      await failed.stable();
+      expect(location.path()).toBe('/recipes/7');
+    });
   });
 
   // AC-3
