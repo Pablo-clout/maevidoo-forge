@@ -18,6 +18,7 @@ Demande de Pablo (6 déc. 2026, fil « Importer une recette depuis une photo »)
 - Garder la photo lue comme photo de la recette (c'est une page de livre, pas le plat) — idée si Pablo le veut.
 - Plusieurs photos pour une même recette (recette sur deux pages) — idée.
 - Lecture hors ligne (OCR local) : écartée par Pablo le 6 déc.
+- **Ollama d'abord, Claude sur demande** (Pablo, 6 déc. 18:33) : la lecture passe par Ollama sur son PC ; si elle échoue, l'app demande s'il faut relire avec Claude — applies to: T03 (T01, T02 modifiés par T03). Undo : `?reader=claude` par défaut.
 
 ## Decisions & risks
 - **Lecture par Claude (API Anthropic, vision)**, appelée par le serveur, jamais par le navigateur — applies to: T01, T02. Décidé par Pablo (carte du 6 déc. 2026, option « Claude (API Anthropic) ») : lit l'écrit à la main ; la photo part chez Anthropic. Undo: remplacer l'implémentation de `RecipeReader` (T01) ; T02 ne change pas.
