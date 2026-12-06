@@ -28,6 +28,7 @@ export interface FoodDto {
 export interface AmountDto {
   value: number;
   complete: boolean;
+  known: boolean;
 }
 
 export interface NutrientsDto {

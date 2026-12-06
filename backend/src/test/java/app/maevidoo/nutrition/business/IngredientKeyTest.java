@@ -65,6 +65,23 @@ class IngredientKeyTest {
         assertThat(IngredientKey.of("beurre (pourri)")).isEqualTo("beurre pourri"); // a word, not a part of one
     }
 
+    // nutrition/T04 mend N1: a bracket is split on its commas; a part is a note only when it starts with a note word
+    // or is a quantity with its unit — any other part stays in the key
+    @Test
+    void onlyThePartsOfABracketThatAreNotesAreLeftOut() {
+        assertThat(IngredientKey.of("sucre (glace, pour décorer)")).isEqualTo("sucre glace");
+        assertThat(IngredientKey.of("sucre (pour décorer, glace)")).isEqualTo("sucre glace");
+        assertThat(IngredientKey.of("farine (T45 de préférence)")).isEqualTo("farine t45 de preference");
+        assertThat(IngredientKey.of("chocolat (noir pour pâtisserie)")).isEqualTo("chocolat noir pour patisserie");
+        assertThat(IngredientKey.of("farine (T45, environ 200 g)")).isEqualTo("farine t45");
+        assertThat(IngredientKey.of("beurre (50 g, mou)")).isEqualTo("beurre mou");
+        assertThat(IngredientKey.of("lait (1,5 l, entier)")).isEqualTo("lait entier");
+        assertThat(IngredientKey.of("beurre (pour le moule, facultatif)")).isEqualTo("beurre");
+        // a quantity with more than its unit is not a note
+        assertThat(IngredientKey.of("beurre (50 g ramolli)")).isEqualTo("beurre 50 g ramolli");
+        assertThat(IngredientKey.of("sel (, )")).isEqualTo("sel");
+    }
+
     // nutrition/T04 AC-2: a name with no word outside its brackets is an empty name
     @Test
     void aNameInBracketsOnlyIsEmpty() {

@@ -124,6 +124,7 @@ class NutritionApiTest {
                     .isEqualByComparingTo(total.divide(BigDecimal.valueOf(4), scale, RoundingMode.HALF_UP));
             assertThat((Boolean) JsonPath.read(body, "$.total." + nutrient + ".complete")).as(nutrient).isEqualTo(complete);
             assertThat((Boolean) JsonPath.read(body, "$.perServing." + nutrient + ".complete")).isEqualTo(complete);
+            assertThat((Boolean) JsonPath.read(body, "$.total." + nutrient + ".known")).as(nutrient).isTrue();
         }
         // by hand, kcal per 100 g × grams / 100: 350 × 2.5 + 399 + 140 + 0 × 0.005 + 899 × 0.15 + 42.5 × 0.4 = 1565.85
         assertThat(((Number) JsonPath.read(body, "$.total.energyKcal.value")).intValue()).isEqualTo(1566);
@@ -154,7 +155,19 @@ class NutritionApiTest {
                 .andExpect(jsonPath("$.estimated").value(false))
                 .andExpect(jsonPath("$.total.energyKcal.value").value(0))
                 .andExpect(jsonPath("$.total.energyKcal.complete").value(true))
+                // nutrition/T04 mend N2: no counted ingredient at all → every value is unknown, not 0
+                .andExpect(jsonPath("$.total.energyKcal.known").value(false))
+                .andExpect(jsonPath("$.perServing.salt.known").value(false))
                 .andExpect(jsonPath("$.perServing.salt.value").value(0.0));
+    }
+
+    // nutrition/T04 mend N2: a value is known as soon as one counted food has it, even when it is 0
+    @Test
+    void aValueIsKnownWhenACountedFoodHasIt() throws Exception {
+        composition("{\"servings\": 1, \"ingredients\": [{\"quantity\": 1, \"unit\": \"g\", \"name\": \"sel\"}]}")
+                .andExpect(jsonPath("$.total.energyKcal.value").value(0))
+                .andExpect(jsonPath("$.total.energyKcal.known").value(true))
+                .andExpect(jsonPath("$.total.energyKcal.complete").value(true));
     }
 
     @Test
@@ -165,8 +178,15 @@ class NutritionApiTest {
         composition("{\"servings\": 1, \"ingredients\": [{\"quantity\": 100, \"unit\": \"g\", \"name\": \"Mungo\"}]}")
                 .andExpect(jsonPath("$.total.sugars.value").value(0.0))
                 .andExpect(jsonPath("$.total.sugars.complete").value(false))
+                .andExpect(jsonPath("$.total.sugars.known").value(false))
                 .andExpect(jsonPath("$.total.energyKcal.value").value(343))
-                .andExpect(jsonPath("$.total.energyKcal.complete").value(true));
+                .andExpect(jsonPath("$.total.energyKcal.complete").value(true))
+                .andExpect(jsonPath("$.total.energyKcal.known").value(true));
+        // beside a food that has a value for the sugars: known, still incomplete
+        composition("{\"servings\": 1, \"ingredients\": [{\"quantity\": 100, \"unit\": \"g\", \"name\": \"Mungo\"},"
+                + " {\"quantity\": 10, \"unit\": \"g\", \"name\": \"sucre\"}]}")
+                .andExpect(jsonPath("$.total.sugars.complete").value(false))
+                .andExpect(jsonPath("$.total.sugars.known").value(true));
     }
 
     // AC-5

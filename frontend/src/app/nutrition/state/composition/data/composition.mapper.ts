@@ -22,7 +22,7 @@ export function toFood(dto: FoodDto): Food {
 }
 
 function toAmount(dto: AmountDto): Amount {
-  return { value: dto.value, complete: dto.complete };
+  return { value: dto.value, complete: dto.complete, known: dto.known };
 }
 
 function toNutrients(dto: NutrientsDto): Nutrients {

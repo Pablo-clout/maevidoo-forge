@@ -177,6 +177,11 @@ test('nutrition/T04: notes in brackets, a name in brackets only, a stock cube, a
   await expect(empty).toContainText(fr.nutrition.picker.blank);
   await expect(empty.getByRole('alert')).toHaveCount(0);
   expect(api.state.requests.filter((r) => r.startsWith('GET /api/nutrition/foods'))).toEqual([]);
+  // mend N3: a typed text with no word is not sent either; the picker still asks for a food name
+  await empty.getByRole('searchbox').fill('(T45)');
+  await expect(empty).toContainText(fr.nutrition.picker.blank);
+  await expect(empty).not.toContainText(fr.nutrition.picker.searchError);
+  expect(api.state.requests.filter((r) => r.startsWith('GET /api/nutrition/foods'))).toEqual([]);
   await empty.getByRole('button', { name: fr.nutrition.picker.close }).click();
 
   // AC-4: the words find nothing for « crème fraîche », its default food is offered; AC-1: the note is not in the key
@@ -187,4 +192,26 @@ test('nutrition/T04: notes in brackets, a name in brackets only, a stock cube, a
   await expect(picker).toBeHidden();
   expect([...api.choices.entries()]).toEqual([['sel', '19410']]);
   await expect(ingredient(page, 'sel (facultatif)')).toContainText('Crème 30% MG, épaisse, rayon frais');
+});
+
+test('nutrition/T04 mend: a note in a bracket leaves its variant; a recipe with nothing counted shows « — »', async ({ page }) => {
+  const api = await simulateApi(page, [
+    recipe({ ingredients: [{ quantity: 1, unit: 'pincée', name: 'sel (fin, pour la pâte)' }] }),
+    recipe({ id: 2, ingredients: [{ quantity: null, unit: null, name: 'sel' }] }),
+  ]);
+  await page.goto('/nutrition/1');
+  await expect(ingredient(page, 'sel (fin, pour la pâte)')).toContainText('Sel blanc alimentaire');
+  // N1: « fin » stays in the key of the choice, « pour la pâte » is a note
+  await ingredient(page, 'sel (fin, pour la pâte)').click();
+  const picker = page.getByRole('dialog', { name: t(fr.nutrition.picker.title, { name: 'sel (fin, pour la pâte)' }) });
+  await picker.getByRole('searchbox').fill('crème fraîche');
+  await picker.getByRole('button', { name: 'Crème 30% MG, épaisse, rayon frais' }).click();
+  await expect(picker).toBeHidden();
+  expect([...api.choices.entries()]).toEqual([['sel fin', '19410']]);
+
+  // N2: no ingredient counted → every value unknown, « — », never « 0 kcal »
+  await page.goto('/nutrition/2');
+  await expect(value(page, 'energyKcal')).toContainText(fr.nutrition.unknownValue);
+  await expect(value(page, 'energyKcal')).not.toContainText('kcal');
+  await expect(value(page, 'salt')).toContainText(fr.nutrition.unknownValue);
 });

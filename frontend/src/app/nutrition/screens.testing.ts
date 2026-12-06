@@ -67,7 +67,7 @@ export function recipe(partial: Partial<NutritionRecipe> = {}): NutritionRecipe 
   };
 }
 
-const amount = (value: number, complete = true) => ({ value, complete });
+const amount = (value: number, complete = true, known = true) => ({ value, complete, known });
 
 /** Values of a label; each one may be replaced. */
 export function nutrients(partial: Partial<Nutrients> = {}): Nutrients {

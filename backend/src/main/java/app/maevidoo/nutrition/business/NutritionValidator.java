@@ -73,7 +73,7 @@ public final class NutritionValidator {
             errors.add(FieldError.of(QUERY, FieldCode.TOO_LONG, "error.nutrition.query.too_long", QUERY_MAX));
             return List.of();
         }
-        if (!isText(q)) {
+        if (!InputText.isText(q)) {
             errors.add(FieldError.of(QUERY, FieldCode.FORMAT, "error.nutrition.query.format"));
             return List.of();
         }
@@ -95,7 +95,7 @@ public final class NutritionValidator {
             errors.add(FieldError.of(INGREDIENT, FieldCode.REQUIRED, "error.nutrition.ingredient.required"));
         } else if (cleaned.length() > NAME_MAX) {
             errors.add(FieldError.of(INGREDIENT, FieldCode.TOO_LONG, "error.nutrition.ingredient.too_long", NAME_MAX));
-        } else if (!isText(cleaned)) {
+        } else if (!InputText.isText(cleaned)) {
             errors.add(FieldError.of(INGREDIENT, FieldCode.FORMAT, "error.nutrition.ingredient.format"));
         } else {
             String key = IngredientKey.of(cleaned);
@@ -106,23 +106,6 @@ public final class NutritionValidator {
             }
         }
         return cleaned;
-    }
-
-    /**
-     * False when the text holds a control character other than the spaces {@link InputText} reduces (NUL, U+0007…)
-     * or half of a surrogate pair: such a name cannot be shown nor stored as typed.
-     */
-    static boolean isText(String text) {
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (Character.isHighSurrogate(c) && i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
-                i++;
-            } else if (Character.isSurrogate(c)
-                    || (Character.getType(c) == Character.CONTROL && !Character.isWhitespace(c))) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /** A food code that is not one of the table. */
@@ -164,7 +147,7 @@ public final class NutritionValidator {
             errors.add(FieldError.of(prefix + NAME, FieldCode.TOO_LONG, "error.nutrition.ingredient.name.too_long",
                     number, NAME_MAX));
         }
-        if (name != null && !name.isEmpty() && name.length() <= NAME_MAX && !isText(name)) {
+        if (name != null && !name.isEmpty() && name.length() <= NAME_MAX && !InputText.isText(name)) {
             errors.add(FieldError.of(prefix + NAME, FieldCode.FORMAT, "error.nutrition.ingredient.name.format", number));
         }
         checkQuantity(sent.quantity(), prefix + QUANTITY, number, errors);
@@ -175,7 +158,7 @@ public final class NutritionValidator {
         if (unit != null && unit.length() > UNIT_MAX) {
             errors.add(FieldError.of(prefix + UNIT, FieldCode.TOO_LONG, "error.nutrition.ingredient.unit.too_long",
                     number, UNIT_MAX));
-        } else if (unit != null && !isText(unit)) {
+        } else if (unit != null && !InputText.isText(unit)) {
             errors.add(FieldError.of(prefix + UNIT, FieldCode.FORMAT, "error.nutrition.ingredient.unit.format", number));
         }
         return new IngredientLine(sent.quantity(), unit, name);

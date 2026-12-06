@@ -86,7 +86,7 @@ const DEFAULT_FOODS: Record<string, string> = {
 };
 /** unit-foods.csv (its line for these foods): "ingredient|unit" → code — « 1 cube » of stock is the dehydrated stock. */
 const UNIT_FOODS: Record<string, string> = { 'bouillon|cube': '11174' };
-/** note-words.csv: a bracket holding one of these (in a row) is a note, not a variant. */
+/** note-words.csv: a part of a bracket starting with one of these is a note, not a variant. */
 const NOTE_WORDS = ['facultatif', 'facultative', 'optionnel', 'optionnelle', 'environ', 'env', 'pour', 'selon', 'au goût', 'à volonté', 'si besoin', 'si nécessaire', 'de préférence'];
 /** pieces.csv (its line for these foods): grams of one piece. */
 const PIECES: Record<string, number> = { '22000': 50 };
@@ -140,25 +140,35 @@ const clean = (name: string) => name.trim().replace(/\s+/g, ' ');
 const unitKey = (unit: string) => wordsOf(unit.replace(/\./g, '')).join(' ');
 const UNIT_BY_KEY = new Map(UNITS.map(([unit, grams, exact]) => [unitKey(unit), { grams, exact }]));
 const NOTES = NOTE_WORDS.map((note) => wordsOf(note).join(' '));
-/** A bracket that is a note (NameWords): a note word, or a quantity followed by a unit (« 200 g », « 200g »). */
-function isNote(bracket: string): boolean {
-  const words = split(bracket, true).map(singular);
-  const joined = ` ${words.join(' ')} `;
-  if (NOTES.some((note) => joined.includes(` ${note} `))) return true;
-  return words.some((w, i) => {
-    const glued = /^\p{N}+(\p{L}+)$/u.exec(w);
-    if (glued) return UNIT_BY_KEY.has(glued[1]);
-    return /^\p{N}+$/u.test(w) && [1, 2, 3, 4].some((n) => i + 1 + n <= words.length && UNIT_BY_KEY.has(words.slice(i + 1, i + 1 + n).join(' ')));
-  });
+/**
+ * A part of a bracket that is a note (NameWords): it starts with a note word, or it is a quantity followed by a unit
+ * (« 200 g », « 200g », « 1,5 l »).
+ */
+function isNote(part: string): boolean {
+  const words = split(part, true).map(singular);
+  if (NOTES.some((note) => words.slice(0, note.split(' ').length).join(' ') === note)) return true;
+  let unitAt = 0;
+  while (unitAt < words.length && /^\p{N}+$/u.test(words[unitAt])) unitAt++;
+  const glued = unitAt === words.length - 1 ? /^\p{N}+(\p{L}+)$/u.exec(words[unitAt]) : null;
+  if (glued && UNIT_BY_KEY.has(glued[1])) return true;
+  return unitAt > 0 && unitAt < words.length && UNIT_BY_KEY.has(words.slice(unitAt).join(' '));
 }
-/** The name without its bracket notes; empty when no word stands outside its brackets (contract § Ingredient name key). */
+/**
+ * The name without the notes of its brackets (a bracket split on its commas, not one between two digits; only the
+ * note parts go); empty when no word stands outside its brackets (contract § Ingredient name key).
+ */
 function withoutNotes(name: string): string {
   if (split(name).length === 0) return '';
-  return name.replace(/\([^)]*\)?/g, (bracket) => (isNote(bracket) ? ' ' : bracket));
+  return name.replace(/\([^)]*\)?/g, (bracket) => {
+    const inner = bracket.slice(1, bracket.endsWith(')') ? -1 : undefined);
+    const kept = inner.split(/(?<!\p{N}),|,(?!\p{N})/u).filter((part) => !isNote(part));
+    return kept.length === 0 ? ' ' : ` (${kept.join(',')}) `;
+  });
 }
 /**
  * The key of a choice (contract § Ingredient name key): the words in brackets are kept, « farine (T45) » ≠ « farine »,
- * but not a note (« sel (facultatif) » = « sel »); a name in brackets only has an empty key.
+ * but not a note (« sel (facultatif) » = « sel », « sucre (glace, pour décorer) » = « sucre glace »); a name in
+ * brackets only has an empty key.
  */
 export const keyOf = (name: string) => ingredientWords(withoutNotes(name), true).join(' ');
 
@@ -202,7 +212,10 @@ function weigh(line: Line, food: TableFood | null, fallback: TableFood | null): 
 }
 
 function compose(body: { servings: number; ingredients: Line[] }, choices: Map<string, string>) {
-  const total = Object.fromEntries(NUTRIENTS.map((k) => [k, { value: 0, complete: true }])) as Record<Key, { value: number; complete: boolean }>;
+  const total = Object.fromEntries(NUTRIENTS.map((k) => [k, { value: 0, complete: true, known: false }])) as Record<
+    Key,
+    { value: number; complete: boolean; known: boolean }
+  >;
   let estimated = false;
   let counted = 0;
   const ingredients = body.ingredients.map((line) => {
@@ -216,7 +229,10 @@ function compose(body: { servings: number; ingredients: Line[] }, choices: Map<s
       for (const k of NUTRIENTS) {
         const per100 = food.per100[k];
         if (per100 === null) total[k].complete = false;
-        else total[k].value += (per100 * grams) / 100;
+        else {
+          total[k].value += (per100 * grams) / 100;
+          total[k].known = true;
+        }
       }
     }
     return {
@@ -230,7 +246,7 @@ function compose(body: { servings: number; ingredients: Line[] }, choices: Map<s
   });
   const round = (k: Key, v: number) => (k === 'energyKcal' ? Math.round(v) : Math.round(v * 10) / 10);
   const out = (divide: number) =>
-    Object.fromEntries(NUTRIENTS.map((k) => [k, { value: round(k, total[k].value / divide), complete: total[k].complete }]));
+    Object.fromEntries(NUTRIENTS.map((k) => [k, { value: round(k, total[k].value / divide), complete: total[k].complete, known: total[k].known }]));
   return { servings: body.servings, total: out(1), perServing: out(body.servings), ingredients, estimated, uncounted: ingredients.length - counted };
 }
 
