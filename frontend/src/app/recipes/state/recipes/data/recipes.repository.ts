@@ -1,9 +1,21 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, firstValueFrom, fromEvent, takeUntil } from 'rxjs';
-import { LIST_PAGE_SIZE, NO_FILTER, PhotoRef, Recipe, RecipeFilter, RecipePage, RecipeInput, TAG_SUGGESTIONS, TagSummary } from '../model/recipes.model';
-import { PhotoListDto, RecipeDto, RecipeEditDto, RecipePageDto, TagPageDto } from './recipes.dto';
-import { toAppError, toInputDto, toPage, toPhotos, toRecipe, toTags } from './recipes.mapper';
+import { Observable, firstValueFrom, fromEvent, takeUntil, timeout } from 'rxjs';
+import {
+  LIST_PAGE_SIZE,
+  NO_FILTER,
+  PhotoRef,
+  READING_TIMEOUT_MS,
+  Recipe,
+  RecipeFilter,
+  RecipePage,
+  RecipeInput,
+  RecipeReading,
+  TAG_SUGGESTIONS,
+  TagSummary,
+} from '../model/recipes.model';
+import { PhotoListDto, RecipeDto, RecipeEditDto, RecipePageDto, RecipeReadingDto, TagPageDto } from './recipes.dto';
+import { toAppError, toInputDto, toPage, toPhotos, toReading, toRecipe, toTags } from './recipes.mapper';
 
 const BASE = '/api/recipes';
 
@@ -76,6 +88,24 @@ export class RecipesRepository {
   async deletePhoto(recipeId: number, photoId: number, signal?: AbortSignal): Promise<PhotoRef[]> {
     const url = `${BASE}/${recipeId}/photos/${photoId}`;
     return toPhotos(await this.wait(this.http.delete<PhotoListDto>(url), signal));
+  }
+
+  /**
+   * POST /api/recipes/readings, the picture as the multipart part `file` → the recipe read on it, a
+   * draft nothing stores. A reading takes 5 to 30 s; past READING_TIMEOUT_MS it fails as unanswered
+   * (status 0). Aborting stops the wait only: the server finishes its reading.
+   */
+  async readPhoto(photo: Blob, signal?: AbortSignal): Promise<RecipeReading> {
+    const body = new FormData();
+    body.append('file', photo, 'photo.jpg');
+    const request = this.http.post<RecipeReadingDto>(`${BASE}/readings`, body).pipe(timeout(READING_TIMEOUT_MS));
+    const dto = await this.wait(request, signal);
+    try {
+      return toReading(dto);
+    } catch {
+      // an answer that is not the contract's shape: a failed reading, never a TypeError on screen
+      throw toAppError(null);
+    }
   }
 
   private async wait<T>(request: Observable<T>, signal?: AbortSignal): Promise<T> {

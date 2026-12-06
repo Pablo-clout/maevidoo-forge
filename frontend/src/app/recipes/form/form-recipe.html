@@ -1,4 +1,10 @@
-<form class="form" novalidate (submit)="$event.preventDefault()">
+<form
+  class="form"
+  novalidate
+  [attr.inert]="locked() ? '' : null"
+  [attr.aria-busy]="locked() ? 'true' : null"
+  (submit)="$event.preventDefault()"
+>
   <div class="group">
     <ui-field-text
       #fieldTitle
@@ -118,7 +124,7 @@
   </section>
 </form>
 
-<ui-bar-actions>
+<ui-bar-actions [attr.inert]="locked() ? '' : null">
   @if (message(); as m) {
     <ui-message bar-message variant="error" announcement="alert">
       <p>{{ m.key | transloco: m.params }}</p>

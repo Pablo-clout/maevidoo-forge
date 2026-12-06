@@ -91,6 +91,8 @@ export class FormRecipe {
   readonly focusTitle = input(false);
   /** The existing tags suggested for the text typed in the tag field. */
   readonly tagSuggestions = input<readonly string[]>([]);
+  /** Nothing can be typed nor saved (a photo is being read): the fields and the bar are inert. */
+  readonly locked = input(false);
   readonly save = output<RecipeInput>();
   readonly abandon = output<void>();
   /** The person confirmed replacing the draft with the recipe as saved. */
@@ -173,6 +175,18 @@ export class FormRecipe {
     this.resolveExit?.(false);
     this.dialogExit.set(true);
     return new Promise((resolve) => (this.resolveExit = resolve));
+  }
+
+  /**
+   * Fills the form with a draft that does not come from what is stored (a recipe read on a photo):
+   * what was typed is replaced, but the starting point is kept, so the form counts as modified —
+   * leaving asks, as after typing. The focus goes to the title.
+   */
+  prefill(draft: DraftRecipe): void {
+    const start = this.start();
+    this.fill(draft);
+    this.start.set(start);
+    afterNextRender(() => this.fieldTitle().focus(), { injector: this.injector });
   }
 
   /** After a successful save: leaving no longer asks. */

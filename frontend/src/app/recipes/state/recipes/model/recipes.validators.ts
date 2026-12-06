@@ -158,6 +158,11 @@ export function toDisplayedLines(errors: readonly ErrorInput[], match: Match): E
 /** An empty ingredient row. */
 export const EMPTY_INGREDIENT_LINE: LineIngredient = { quantity: '', unit: '', name: '' };
 
+/** A stored quantity as the form shows it: decimal comma, empty when there is none. */
+export function quantityText(quantity: number | null): string {
+  return quantity === null ? '' : String(quantity).replace('.', ',');
+}
+
 /** The draft of a recipe being changed: what is stored, as texts (decimal comma). */
 export function toDraft(recipe: Recipe): DraftRecipe {
   return {
@@ -165,7 +170,7 @@ export function toDraft(recipe: Recipe): DraftRecipe {
     servings: String(recipe.servings),
     category: recipe.category,
     ingredients: recipe.ingredients.map((i) => ({
-      quantity: i.quantity === null ? '' : String(i.quantity).replace('.', ','),
+      quantity: quantityText(i.quantity),
       unit: i.unit ?? '',
       name: i.name,
     })),

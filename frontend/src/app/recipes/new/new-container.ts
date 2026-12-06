@@ -7,20 +7,35 @@ import { ScreenWithInput } from '../form/input-guard';
 import { Text, saveMessage } from '../form/messages';
 import { DraftRecipe, ErrorInput, DEFAULT_SERVINGS, RecipeInput, RecipesFacade, newDraft } from '../state/recipes';
 import { errorsOfFields } from '../form/server-errors';
+import { ImportPhotoView } from './import-photo-view';
 
 /** A new form: one empty ingredient row, one empty step row, 4 servings, the category "Plat". */
 const EMPTY_DRAFT: DraftRecipe = newDraft(DEFAULT_SERVINGS);
 
-/** "EMPTY_DRAFT recipe" (/recipes/new): creates the recipe, then opens its card. */
+/**
+ * "New recipe" (/recipes/new): creates the recipe, then opens its card. « Import from a photo » fills
+ * the form with the recipe read on a photo (nothing is stored until « Enregistrer »); a picture
+ * chosen on the list (held by the facade) is read as soon as the screen opens.
+ */
 @Component({
   selector: 'app-new-container',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HeaderScreen, FormRecipe, TranslocoPipe],
+  imports: [HeaderScreen, FormRecipe, ImportPhotoView, TranslocoPipe],
   template: `
     <app-header-screen [title]="'form.titleNew' | transloco" />
+    <app-import-photo-view
+      [reading]="reading()"
+      [disabled]="facade.statusSave() === 'loading'"
+      [confirmFirst]="typed()"
+      [failure]="facade.failureReading()"
+      [read]="read()"
+      (picked)="readPhoto($event)"
+      (stopReading)="cancelReading()"
+    />
     <app-form-recipe
       [initialValue]="start"
       [focusTitle]="true"
+      [locked]="reading()"
       [sendInProgress]="facade.statusSave() === 'loading'"
       [serverErrors]="serverErrors()"
       [message]="message()"
@@ -37,6 +52,14 @@ export class NewContainer implements ScreenWithInput {
   protected readonly tagSuggestions = computed(() => this.facade.tagSuggestions().map((t) => t.name));
   private readonly router = inject(Router);
   private readonly form = viewChild.required(FormRecipe);
+  /** The form, read without throwing before it is created (the import action sits above it). */
+  private readonly formShown = viewChild(FormRecipe);
+  /** The person typed something: importing asks to replace it first. */
+  protected readonly typed = computed(() => this.formShown()?.edited() ?? false);
+  private readonly importView = viewChild.required(ImportPhotoView);
+  protected readonly reading = computed(() => this.facade.statusReading() === 'loading');
+  /** The last reading filled the form: the screen asks to check it. */
+  protected readonly read = signal(false);
   protected readonly start = EMPTY_DRAFT;
   protected readonly serverErrors = signal<readonly ErrorInput[]>([]);
   protected readonly message = signal<Text | null>(null);
@@ -44,9 +67,16 @@ export class NewContainer implements ScreenWithInput {
   private left = false;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => (this.left = true));
+    inject(DestroyRef).onDestroy(() => {
+      this.left = true;
+      // a reading nobody will see: stop waiting for it
+      if (this.reading()) this.facade.cancelReading();
+    });
+    // a picture chosen on the list, taken before reset (which keeps it anyway)
+    const held = this.facade.takePhotoToRead();
     // a new form: a save still running from an earlier form is abandoned and blocks nothing here
     this.facade.reset();
+    if (held) void this.readPhoto(held);
   }
 
   hasChanges(): boolean {
@@ -72,6 +102,28 @@ export class NewContainer implements ScreenWithInput {
     const fields = errorsOfFields(error);
     this.serverErrors.set(fields);
     this.message.set(saveMessage(error, fields.length > 0));
+  }
+
+  /** Reads the picture; once read, the form is filled (focus on the title) and asks to be checked. */
+  protected async readPhoto(file: Blob): Promise<void> {
+    this.read.set(false);
+    const draft = await this.facade.readPhoto(file);
+    if (this.left) return;
+    if (draft) {
+      this.serverErrors.set([]);
+      this.message.set(null);
+      this.form().prefill(draft);
+      this.read.set(true);
+    } else if (this.facade.failureReading()) {
+      // the failure is announced; the focus stays on (or goes back to) the action, to try another photo
+      this.importView().focusAction();
+    }
+  }
+
+  /** « Annuler » while reading: the form stays as it was, the focus goes back to the action. */
+  protected cancelReading(): void {
+    this.facade.cancelReading();
+    this.importView().focusAction();
   }
 
   protected cancel(): void {

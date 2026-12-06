@@ -12,7 +12,8 @@ export interface RecipeListing {
 /**
  * One status per resource: the list (its first page), the next page asked for, the tags in use, the
  * recipe opened, the last save, the last removal, the last change of the opened recipe's photos (its
- * value: which change it was). `filter` is what the list shown was asked with.
+ * value: which change it was), the last reading of a photo (`reading`: its outcome is handed to the
+ * screen, only its status is kept). `filter` is what the list shown was asked with.
  */
 export interface RecipesState {
   filter: RecipeFilter;
@@ -23,6 +24,7 @@ export interface RecipesState {
   save: Resource<Recipe | null>;
   delete: Resource<null>;
   photo: Resource<PhotoChange | null>;
+  reading: Resource<null>;
 }
 
 type Key = keyof RecipesState;
@@ -36,6 +38,7 @@ const initial: RecipesState = {
   save: resource<Recipe | null>(null),
   delete: resource<null>(null),
   photo: resource<PhotoChange | null>(null),
+  reading: resource<null>(null),
 };
 
 function listing(shown: readonly RecipeSummary[], page: RecipePage): RecipeListing {
@@ -108,6 +111,10 @@ export const RecipesStore = signalStore(
           },
         };
       });
+    },
+    /** Forgets the last reading of a photo (cancelled): back to idle, no failure shown. */
+    forgetReading(): void {
+      patchState(store, { reading: initial.reading });
     },
     /** Removes a recipe from the list without reloading it. */
     removeFromList(id: number): void {

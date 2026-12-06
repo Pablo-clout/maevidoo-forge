@@ -1,7 +1,7 @@
 // DTOs of the HTTP contract `/api/recipes` (docs/api-recipes.md),
 // written by hand. They never leave data/: the mapper turns them into models.
 
-export interface RecipeResumeDto {
+export interface RecipeSummaryDto {
   id: number;
   title: string;
   servings: number;
@@ -39,7 +39,7 @@ export interface TagPageDto {
 
 /** `GET /api/recipes`: one page of the list. */
 export interface RecipePageDto {
-  items: RecipeResumeDto[];
+  items: RecipeSummaryDto[];
   page: number;
   size: number;
   totalItems: number;
@@ -82,6 +82,16 @@ export interface RecipeInputDto {
 
 export interface RecipeEditDto extends RecipeInputDto {
   version: number;
+}
+
+/** `POST /api/recipes/readings`: the draft read on a photo; no field is ever absent (null or []). */
+export interface RecipeReadingDto {
+  title: string | null;
+  servings: number | null;
+  category: string | null;
+  ingredients: IngredientDto[];
+  steps: StepDto[];
+  tags: string[];
 }
 
 /** RFC 9457 problem body. Only `code` and `errors[].field|code` are read; texts never are. */

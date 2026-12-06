@@ -40,7 +40,8 @@
     "noResult": "Aucune recette ne correspond.",
     "clearFilters": "Tout afficher",
     "tagsHint": "Tapez quelques lettres puis choisissez. Plusieurs étiquettes : les recettes qui les ont toutes.",
-    "removeTag": "Retirer le filtre « {{tag}} »"
+    "removeTag": "Retirer le filtre « {{tag}} »",
+    "import": "Importer depuis une photo"
   },
   "detail": {
     "loading": "Chargement de la recette…",
@@ -138,7 +139,29 @@
       "step": "une étape"
     },
     "removeTag": "Retirer l'étiquette « {{tag}} »",
-    "newTag": "Ajouter « {{tag}} »"
+    "newTag": "Ajouter « {{tag}} »",
+    "import": {
+      "action": "Importer depuis une photo",
+      "hint": "Une page de livre ou une recette écrite à la main : le formulaire est rempli avec ce qui est lu.",
+      "reading": "Lecture de la recette sur la photo… Cela prend souvent 10 à 30 secondes.",
+      "cancel": "Annuler",
+      "cancelName": "Annuler la lecture de la photo",
+      "read": "Recette lue sur la photo. Vérifiez chaque champ avant d'enregistrer.",
+      "replace": {
+        "title": "Remplacer votre saisie ?",
+        "text": "La recette lue sur la photo remplacera ce que vous avez saisi.",
+        "keep": "Garder ma saisie",
+        "confirm": "Remplacer"
+      },
+      "failure": {
+        "unreadable": "Cette image n'a pas pu être lue. Choisissez-en une autre.",
+        "format": "Ce fichier n'est pas une photo. Choisissez-en une autre.",
+        "tooLarge": "Cette photo est trop lourde ({{size}} Mo au plus). Choisissez-en une autre.",
+        "noRecipe": "Aucune recette lue sur cette photo. Essayez avec une photo plus nette, la recette bien cadrée.",
+        "unavailable": "L'import par photo n'est pas configuré. Vous pouvez saisir la recette à la main.",
+        "failed": "La lecture a échoué, réessayez."
+      }
+    }
   },
   "errors": {
     "required": "Ce champ est obligatoire.",

@@ -1,6 +1,7 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { AppError, HttpStatus, LastWins, appError } from '@app/shared-state/core';
 import { RecipeImages } from '../data/recipes.image';
+import { draftFromReading } from '../data/recipes.mapper';
 import { RecipesRepository } from '../data/recipes.repository';
 import {
   ApiErrorCode,
@@ -12,7 +13,9 @@ import {
   RecipeFilter,
   RecipeInput,
   photoFailureOf,
+  readingFailureOf,
 } from '../model/recipes.model';
+import { DraftRecipe } from '../model/recipes.validators';
 import { RecipesStore } from '../store/recipes.store';
 import { ListPage, TargetEdit, RecipesFacade } from './recipes.facade';
 
@@ -31,6 +34,9 @@ export class RecipesFacadeImpl extends RecipesFacade {
   private readonly requestMore = new LastWins();
   private readonly requestTags = new LastWins();
   private readonly requestRecipe = new LastWins();
+  private readonly requestReading = new LastWins();
+  /** A picture chosen on the list, kept for the "new recipe" screen. */
+  private photoToRead: Blob | null = null;
   /**
    * Bumped by `select` and `reset` (a screen opening): a save or removal started before it is
    * abandoned — its outcome is not written into the state, and it no longer blocks a new one.
@@ -60,6 +66,11 @@ export class RecipesFacadeImpl extends RecipesFacade {
   readonly failurePhoto = computed(() => {
     const error = this.store.photo().error;
     return error ? photoFailureOf(error) : null;
+  });
+  readonly statusReading = computed(() => this.store.reading().status);
+  readonly failureReading = computed(() => {
+    const error = this.store.reading().error;
+    return error ? readingFailureOf(error) : null;
   });
 
   load(page: ListPage = ListPage.First, filter?: RecipeFilter): void {
@@ -254,8 +265,45 @@ export class RecipesFacadeImpl extends RecipesFacade {
     }
   }
 
+  async readPhoto(file: Blob): Promise<DraftRecipe | null> {
+    // a newer reading (or a cancel, or a screen opening) aborts this one: its outcome is dropped
+    const signal = this.requestReading.next();
+    this.store.start('reading');
+    try {
+      const image = await this.images.prepare(file);
+      if (signal.aborted) return null;
+      if (!(image instanceof Blob)) {
+        // refused before sending, with the field code the API would give (or `unreadable`)
+        throw appError(HttpStatus.BadRequest, ApiErrorCode.InvalidInput, [{ field: PhotoErrorField.File, code: image }]);
+      }
+      const reading = await this.repository.readPhoto(image, signal);
+      if (signal.aborted) return null;
+      this.store.succeed('reading', null);
+      return draftFromReading(reading);
+    } catch (error) {
+      if (!signal.aborted) this.store.fail('reading', error as AppError);
+      return null;
+    }
+  }
+
+  cancelReading(): void {
+    this.requestReading.cancel();
+    this.store.forgetReading();
+  }
+
+  holdPhotoToRead(file: Blob): void {
+    this.photoToRead = file;
+  }
+
+  takePhotoToRead(): Blob | null {
+    const file = this.photoToRead;
+    this.photoToRead = null;
+    return file;
+  }
+
   reset(): void {
     this.generation++;
+    this.requestReading.cancel();
     this.requestList.cancel();
     this.requestMore.cancel();
     this.requestTags.cancel();

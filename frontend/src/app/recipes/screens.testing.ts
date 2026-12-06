@@ -26,13 +26,19 @@ const ROUTES: Routes = [
   { path: 'elsewhere', component: Elsewhere },
 ];
 
-/** Opens `url` with the mock facade in the given state. */
-export async function open<T>(url: string, type: Type<T>, state: Partial<RecipesMockState> = {}) {
+/** Opens `url` with the mock facade in the given state; `before` acts on the facade before the screen opens. */
+export async function open<T>(
+  url: string,
+  type: Type<T>,
+  state: Partial<RecipesMockState> = {},
+  before?: (facade: RecipesFacadeMock) => void,
+) {
   TestBed.configureTestingModule({
     imports: [testTranslations()],
     providers: [provideRouter(ROUTES, withComponentInputBinding()), provideRecipesDomainMock(state)],
   });
   const facade = TestBed.inject(RecipesFacade) as RecipesFacadeMock;
+  before?.(facade);
   const harness = await RouterTestingHarness.create();
   const screen = await harness.navigateByUrl(url, type);
   await harness.fixture.whenStable();

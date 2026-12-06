@@ -1,5 +1,6 @@
 import { appError } from '@app/shared-state/core';
-import { button, chipsField, field, fields, dialog, dialogOpen, messages, selectField } from '@app/ui-wrapper/testing';
+import { DraftRecipe, ReadingFailure } from '../state/recipes';
+import { aButton, button, chipsField, field, fields, dialogOpen, messages, selectField } from '@app/ui-wrapper/testing';
 import { text } from '../../core/i18n/transloco-test';
 import { open, recipe } from '../screens.testing';
 import { NewContainer } from './new-container';
@@ -248,7 +249,7 @@ describe('New recipe (form)', () => {
 
     let navigation = router.navigateByUrl('/elsewhere');
     await vi.waitFor(() => expect(dialogOpen(root)).not.toBeNull());
-    const d = dialog(root);
+    const d = dialogOpen(root)!;
     expect(d.title()).toBe(text('form.exit.title'));
     expect(d.text()).toBe(text('form.exit.text'));
     expect(d.button(text('form.exit.stay')).hasFocus()).toBe(true);
@@ -258,14 +259,14 @@ describe('New recipe (form)', () => {
 
     navigation = router.navigateByUrl('/elsewhere');
     await vi.waitFor(() => expect(dialogOpen(root)).not.toBeNull());
-    dialog(root).escape();
+    dialogOpen(root)!.escape();
     expect(await navigation).toBe(false);
     expect(field(root, T.title).value()).toBe('Crêpes');
     await stable();
 
     button(root, text('form.cancel')).press();
     await vi.waitFor(() => expect(dialogOpen(root)).not.toBeNull());
-    dialog(root).button(text('form.exit.leave')).press();
+    dialogOpen(root)!.button(text('form.exit.leave')).press();
     await vi.waitFor(() => expect(router.url).toBe('/recipes'));
   });
 
@@ -291,7 +292,7 @@ describe('New recipe (form)', () => {
     // the person leaves while the save runs ("Leave")
     const exit = router.navigateByUrl('/elsewhere');
     await vi.waitFor(() => expect(dialogOpen(root)).not.toBeNull());
-    dialog(root).button(text('form.exit.leave')).press();
+    dialogOpen(root)!.button(text('form.exit.leave')).press();
     expect(await exit).toBe(true);
     const navigation = vi.spyOn(router, 'navigate');
     end(recipe({ id: 12 }));
@@ -301,3 +302,238 @@ describe('New recipe (form)', () => {
     expect(router.url).toBe('/elsewhere');
   });
 });
+
+const fileInput = (root: Element) => root.querySelector<HTMLInputElement>('app-import-photo-view input[type="file"]')!;
+
+/** Chooses `file` in the phone's picker (what the browser does once the person picked it). */
+function choose(root: Element, file: File): void {
+  const input = fileInput(root);
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  input.dispatchEvent(new Event('change'));
+}
+
+/** A draft as the facade gives it after a reading. */
+const readDraft: DraftRecipe = {
+  title: 'Tarte aux pommes',
+  servings: '6',
+  category: 'dessert',
+  ingredients: [
+    { quantity: '0,5', unit: 'kg', name: 'pommes' },
+    { quantity: '', unit: '', name: 'sel' },
+  ],
+  steps: ['Éplucher.', 'Cuire.'],
+  tags: ['automne'],
+};
+
+describe('New recipe: import from a photo', () => {
+  const IMPORT = text('form.import.action');
+  const photo = new File(['jpeg'], 'IMG_0001.jpg', { type: 'image/jpeg' });
+
+  /** A reading the test ends by hand; the mock's status follows it as the real facade's does. */
+  function pendingReading(facade: Awaited<ReturnType<typeof openNew>>['facade']) {
+    let end!: (draft: DraftRecipe | null, failure?: ReadingFailure) => void;
+    facade.responseReading = () => {
+      facade.statusReading.set('loading');
+      facade.failureReading.set(null);
+      return new Promise((ok) => {
+        end = (draft, failure) => {
+          facade.statusReading.set(draft ? 'success' : failure ? 'error' : 'idle');
+          facade.failureReading.set(failure ?? null);
+          ok(draft);
+        };
+      });
+    };
+    return { end: (draft: DraftRecipe | null, failure?: ReadingFailure) => end(draft, failure) };
+  }
+
+  // AC-1
+  it('« Importer depuis une photo » opens the phone picker: camera or gallery, any image', async () => {
+    const { root } = await openNew();
+    const input = fileInput(root);
+    expect(input.accept).toBe('image/*');
+    expect(input.hasAttribute('capture')).toBe(false);
+    expect(input.hidden).toBe(true);
+    const picker = vi.spyOn(input, 'click').mockImplementation(() => undefined);
+    button(root, IMPORT).press();
+    expect(picker).toHaveBeenCalledTimes(1);
+    expect(root.textContent).toContain(text('form.import.hint'));
+  });
+
+  // AC-2, AC-3
+  it('reading: announced, action busy, form inert; then filled, « vérifiez » said, focus on the title', async () => {
+    const { root, facade, stable } = await openNew();
+    const reading = pendingReading(facade);
+    choose(root, photo);
+    await stable();
+    expect(facade.callsOf('readPhoto')).toEqual([[photo]]);
+    const waiting = messages(root);
+    expect(waiting.map((m) => m.text())).toEqual([expect.stringContaining(text('form.import.reading'))]);
+    expect(waiting[0].role()).toBe('status');
+    expect(button(root, IMPORT).isBusy()).toBe(true);
+    expect(root.querySelector('form')!.hasAttribute('inert')).toBe(true);
+    expect(root.querySelector('ui-bar-actions')!.hasAttribute('inert')).toBe(true);
+
+    reading.end(readDraft);
+    await stable();
+    await vi.waitFor(() => expect(field(root, T.title).value()).toBe('Tarte aux pommes'));
+    expect(root.querySelector('form')!.hasAttribute('inert')).toBe(false);
+    expect(field(root, T.servings).value()).toBe('6');
+    expect(selectField(root, text('form.category')).value()).toBe('dessert');
+    expect(fields(root, T.quantity).map((f) => f.value())).toEqual(['0,5', '']);
+    expect(fields(root, T.unit).map((f) => f.value())).toEqual(['kg', '']);
+    expect(fields(root, T.name).map((f) => f.value())).toEqual(['pommes', 'sel']);
+    expect([field(root, T.step(1)).value(), field(root, T.step(2)).value()]).toEqual(['Éplucher.', 'Cuire.']);
+    expect(chipsField(root, text('form.tags')).chips()).toEqual(['automne']);
+    const done = messages(root);
+    expect(done.map((m) => m.text())).toEqual([text('form.import.read')]);
+    expect(done[0].role()).toBe('status');
+    await vi.waitFor(() => expect(field(root, T.title).hasFocus()).toBe(true));
+  });
+
+  // AC-3 (end of the journey): the form read is saved as any typed one
+  it('a form filled by a photo is saved as typed: Enregistrer sends it', async () => {
+    const { root, facade, router, stable } = await openNew();
+    facade.responseReading = async () => readDraft;
+    facade.responseSave = async () => recipe({ id: 21 });
+    choose(root, photo);
+    await vi.waitFor(() => expect(field(root, T.title).value()).toBe('Tarte aux pommes'));
+    await stable();
+    button(root, T.save).press();
+    await stable();
+    expect(facade.callsOf('save')[0][0]).toEqual({
+      title: 'Tarte aux pommes', servings: 6, category: 'dessert',
+      ingredients: [{ quantity: 0.5, unit: 'kg', name: 'pommes' }, { quantity: null, unit: null, name: 'sel' }],
+      steps: [{ text: 'Éplucher.' }, { text: 'Cuire.' }], tags: ['automne'],
+    });
+    await vi.waitFor(() => expect(router.url).toBe('/recipes/21'));
+  });
+
+  // AC-2
+  it('« Annuler » stops the wait: the form stays as it was, the focus goes back to the action', async () => {
+    const { root, facade, stable } = await openNew();
+    const reading = pendingReading(facade);
+    choose(root, photo);
+    await stable();
+    const cancel = button(root, text('form.import.cancelName'));
+    expect(cancel.text()).toBe(text('form.import.cancel'));
+    cancel.press();
+    expect(facade.callsOf('cancelReading')).toHaveLength(1);
+    // the real facade resolves null and goes back to idle
+    reading.end(null);
+    await stable();
+    expect(messages(root)).toHaveLength(0);
+    expect(aButton(root, text('form.import.cancelName'))).toBe(false);
+    expect(field(root, T.title).value()).toBe('');
+    expect(root.querySelector('form')!.hasAttribute('inert')).toBe(false);
+    expect(button(root, IMPORT).hasFocus()).toBe(true);
+  });
+
+  // AC-4
+  it('a form filled by a photo counts as modified: leaving asks « Quitter sans enregistrer ? »', async () => {
+    const { root, facade, router, screen, stable } = await openNew();
+    facade.responseReading = async () => readDraft;
+    choose(root, photo);
+    await vi.waitFor(() => expect(field(root, T.title).value()).toBe('Tarte aux pommes'));
+    await stable();
+    expect(screen.hasChanges()).toBe(true);
+    const navigation = router.navigateByUrl('/elsewhere');
+    await vi.waitFor(() => expect(dialogOpen(root)?.title()).toBe(text('form.exit.title')));
+    dialogOpen(root)!.button(text('form.exit.stay')).press();
+    expect(await navigation).toBe(false);
+  });
+
+  // AC-5
+  it('with a typing already there: asks to replace it before the picker; « Garder ma saisie » keeps it', async () => {
+    const { root, facade, stable } = await openNew();
+    field(root, T.title).type('Ma tarte');
+    await stable();
+    const picker = vi.spyOn(fileInput(root), 'click').mockImplementation(() => undefined);
+    button(root, IMPORT).press();
+    await stable();
+    let d = dialogOpen(root)!;
+    expect(d.title()).toBe(text('form.import.replace.title'));
+    expect(d.text()).toBe(text('form.import.replace.text'));
+    expect(d.button(text('form.import.replace.keep')).hasFocus()).toBe(true);
+    expect(picker).not.toHaveBeenCalled();
+    d.button(text('form.import.replace.keep')).press();
+    await stable();
+    expect(dialogOpen(root)).toBeNull();
+    expect(picker).not.toHaveBeenCalled();
+    expect(field(root, T.title).value()).toBe('Ma tarte');
+
+    button(root, IMPORT).press();
+    await stable();
+    d = dialogOpen(root)!;
+    d.button(text('form.import.replace.confirm')).press();
+    expect(picker).toHaveBeenCalledTimes(1);
+    await stable();
+    expect(dialogOpen(root)).toBeNull();
+    // nothing replaced until a photo is read
+    expect(field(root, T.title).value()).toBe('Ma tarte');
+    facade.responseReading = async () => readDraft;
+    choose(root, photo);
+    await vi.waitFor(() => expect(field(root, T.title).value()).toBe('Tarte aux pommes'));
+  });
+
+  // AC-6
+  it.each([
+    ['unreadable', text('form.import.failure.unreadable')],
+    ['format', text('form.import.failure.format')],
+    ['tooLarge', text('form.import.failure.tooLarge', { size: 5 })],
+    ['noRecipe', text('form.import.failure.noRecipe')],
+    ['unavailable', text('form.import.failure.unavailable')],
+    ['failed', text('form.import.failure.failed')],
+  ] as const)('a failure « %s » says its text as an alert; the form is intact; the action is focused', async (failure, said) => {
+    const { root, facade, stable } = await openNew();
+    field(root, T.title).type('Ma tarte');
+    await stable();
+    const reading = pendingReading(facade);
+    choose(root, photo);
+    await stable();
+    reading.end(null, failure);
+    await stable();
+    const shown = messages(root);
+    expect(shown.map((m) => m.text())).toEqual([said]);
+    expect(shown[0].role()).toBe('alert');
+    expect(field(root, T.title).value()).toBe('Ma tarte');
+    expect(button(root, IMPORT).hasFocus()).toBe(true);
+  });
+
+  it('the texts of the failures say what the contract asks', () => {
+    expect(text('form.import.failure.unavailable')).toContain("L'import par photo n'est pas configuré");
+    expect(text('form.import.failure.noRecipe')).toContain('Aucune recette lue sur cette photo');
+    expect(text('form.import.failure.failed')).toContain('La lecture a échoué, réessayez');
+  });
+
+  it('while a save runs, the import is not offered (busy save, action disabled)', async () => {
+    const { root, facade, stable } = await openNew();
+    facade.statusSave.set('loading');
+    await stable();
+    expect(button(root, IMPORT).isDisabled()).toBe(true);
+  });
+
+  // AC-1 (from the list): the picture held by the facade is read as soon as the screen opens
+  it('a picture chosen on the list is read when the screen opens, after the reset', async () => {
+    const { facade } = await openNewWithHeld(photo);
+    expect(facade.callsOf('readPhoto')).toEqual([[photo]]);
+    const order = facade.calls.map((c) => c.intent).filter((i) => ['takePhotoToRead', 'reset', 'readPhoto'].includes(i));
+    expect(order).toEqual(['takePhotoToRead', 'reset', 'readPhoto']);
+  });
+
+  it('leaving while reading stops the wait; its late answer fills nothing', async () => {
+    const { root, facade, router, stable } = await openNew();
+    const reading = pendingReading(facade);
+    choose(root, photo);
+    await stable();
+    await router.navigateByUrl('/elsewhere');
+    expect(facade.callsOf('cancelReading')).toHaveLength(1);
+    reading.end(readDraft);
+    await stable();
+    expect(router.url).toBe('/elsewhere');
+  });
+});
+
+/** Opens « New recipe » with a picture held by the facade (chosen on the list). */
+function openNewWithHeld(file: File) {
+  return open('/recipes/new', NewContainer, {}, (facade) => facade.holdPhotoToRead(file));
+}

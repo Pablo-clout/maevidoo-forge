@@ -218,6 +218,52 @@ export function photoFailureOf(error: { readonly status: number; readonly code: 
   return 'server';
 }
 
+/**
+ * A recipe read on a photo (a cookbook page, a handwritten sheet): a draft, never stored. Every
+ * value is within LIMITS; what the photo does not say is null or [] (docs/api-recipes.md § Reading
+ * a recipe from a photo). An unknown category reads as null.
+ */
+export interface RecipeReading {
+  readonly title: string | null;
+  readonly servings: number | null;
+  readonly category: RecipeCategory | null;
+  readonly ingredients: readonly Ingredient[];
+  readonly steps: readonly Step[];
+  readonly tags: readonly string[];
+}
+
+/** The longest the app waits for a reading: the server's 60 s timeout and a margin. */
+export const READING_TIMEOUT_MS = 90_000;
+
+/** Codes of a failed reading — the API's `code` of a 422 and a 503. */
+export const ReadingErrorCode = {
+  NoRecipeFound: 'no_recipe_found',
+  ReadingUnavailable: 'reading_unavailable',
+} as const;
+
+/**
+ * Why reading a photo failed, each with its own message: the picture could not be decoded, is not
+ * an image, is too heavy (refused before sending, or by the API's 400 on `file`); no recipe was found
+ * on it (422); reading is not configured on the server (503); anything else (502, network, timeout).
+ */
+export type ReadingFailure = 'unreadable' | 'format' | 'tooLarge' | 'noRecipe' | 'unavailable' | 'failed';
+
+/** What an error of a reading (as the repository reports it) means for the person. */
+export function readingFailureOf(error: { readonly status: number; readonly code: string | null; readonly fields: readonly { field: string; code: string }[] }): ReadingFailure {
+  const file = error.fields.find((f) => f.field === PhotoErrorField.File)?.code;
+  if (error.status === 400 && file !== undefined) {
+    if (file === FieldErrorCode.TooLong) return 'tooLarge';
+    if (file === FieldErrorCode.Format) return 'format';
+    // `required` (an empty part) or `unreadable`: the picture could not be read
+    return 'unreadable';
+  }
+  // a front proxy's own refusal of a body too large for it (no JSON code)
+  if (error.status === 413) return 'tooLarge';
+  if (error.status === 422 && error.code === ReadingErrorCode.NoRecipeFound) return 'noRecipe';
+  if (error.status === 503 && error.code === ReadingErrorCode.ReadingUnavailable) return 'unavailable';
+  return 'failed';
+}
+
 /** The size of a picture fitted within `max` px on its longest side (never enlarged), in whole pixels. */
 export function fitWithin(width: number, height: number, max: number): { width: number; height: number } {
   const scale = Math.min(1, max / Math.max(width, height));

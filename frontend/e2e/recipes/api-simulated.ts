@@ -1,7 +1,8 @@
 import { Page, Route } from '@playwright/test';
 
 // In-browser simulation of `/api/recipes`, after the contract of
-// docs/api-recipes.md (statuses, bodies, error codes), photos included (§ Photos of a recipe).
+// docs/api-recipes.md (statuses, bodies, error codes), photos included (§ Photos of a recipe), and
+// the reading of a recipe on a photo (§ Reading a recipe from a photo), whose answer the test sets.
 
 interface Recipe {
   id: number;
@@ -68,6 +69,23 @@ export function jpegSize(bytes: Buffer): { width: number; height: number } | nul
   return null;
 }
 
+/** What the simulated reading answers: a draft (200), or an error status with its code. */
+export type ReadingAnswer = { status: 200; json: unknown } | { status: 422 | 502 | 503; code: string };
+
+/** A draft as the API reads it on a photo of a cookbook page. */
+export const READ_DRAFT = {
+  title: 'Tarte aux pommes',
+  servings: 6,
+  category: 'dessert',
+  ingredients: [
+    { quantity: 0.5, unit: 'kg', name: 'pommes' },
+    { quantity: 200, unit: 'g', name: 'farine' },
+    { quantity: null, unit: null, name: 'sel' },
+  ],
+  steps: [{ text: 'Éplucher et couper les pommes.' }, { text: 'Cuire 30 min à 180 °C.' }],
+  tags: ['automne'],
+};
+
 /** Lower case, no accents: the API's comparison of words. */
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
 
@@ -91,6 +109,8 @@ export async function simulateApi(page: Page, start: Recipe[] = []) {
   /** The photos of each recipe, cover first. */
   const photos = new Map<number, PhotoStored[]>();
   let nextPhoto = 1;
+  /** The answer of the next readings; a test may make it wait (a promise it settles). */
+  const reading: { answer: () => Promise<ReadingAnswer> | ReadingAnswer } = { answer: () => ({ status: 200, json: READ_DRAFT }) };
   const photosOf = (id: number) => photos.get(id) ?? [];
   const photoList = (id: number) => ({ photos: photosOf(id).map((p) => ({ id: p.id })) });
   const now = () => new Date().toISOString();
@@ -106,6 +126,7 @@ export async function simulateApi(page: Page, start: Recipe[] = []) {
     const path = new URL(request.url()).pathname;
     const method = request.method();
     requests.push(`${method} ${path}`);
+    if (path === '/api/recipes/readings') return readingRoute(route);
     const photoPath = /^\/api\/recipes\/([^/]+)\/photos(?:\/([^/]+)(\/cover)?)?$/.exec(path);
     if (photoPath) return photoRoute(route, photoPath[1], photoPath[2], !!photoPath[3]);
     const raw = /^\/api\/recipes\/([^/]+)$/.exec(path)?.[1];
@@ -199,5 +220,19 @@ export async function simulateApi(page: Page, start: Recipe[] = []) {
     return error(route, 400, 'unreadable_request');
   }
 
-  return { recipes, requests, photos };
+  /** `POST /api/recipes/readings`: the file is checked as a photo's, then the answer set by the test. */
+  async function readingRoute(route: Route) {
+    const request = route.request();
+    if (request.method() !== 'POST') return error(route, 400, 'unreadable_request');
+    const file = multipartPart(request.postDataBuffer() ?? Buffer.alloc(0), (await request.allHeaders())['content-type'] ?? '', 'file');
+    if (!file || file.length === 0) return error(route, 400, 'invalid_input', [{ field: 'file', code: 'required' }]);
+    if (file.length > PHOTO_BYTES_MAX) return error(route, 400, 'invalid_input', [{ field: 'file', code: 'too_long' }]);
+    if (!imageType(file)) return error(route, 400, 'invalid_input', [{ field: 'file', code: 'format' }]);
+    const answer = await reading.answer();
+    // the page may have stopped waiting (« Annuler »): the route is then already gone
+    if (answer.status === 200) return route.fulfill({ json: answer.json }).catch(() => undefined);
+    return error(route, answer.status, answer.code).catch(() => undefined);
+  }
+
+  return { recipes, requests, photos, reading };
 }

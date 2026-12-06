@@ -28,6 +28,11 @@
   margin-top: var(--space-6);
 }
 
+/* side by side only when both labels fit on one line (« Garder ma saisie »), else one per row */
+.actions > ui-button {
+  flex-basis: auto;
+}
+
 @media (min-width: 600px) {
   .dialog {
     padding: var(--space-6);

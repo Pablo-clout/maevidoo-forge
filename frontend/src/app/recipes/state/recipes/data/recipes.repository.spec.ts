@@ -155,4 +155,47 @@ describe('RecipesRepository', () => {
       );
     await expect(full).rejects.toEqual({ status: 400, code: 'invalid_input', fields: [{ field: 'photos', code: 'list_too_long' }] });
   });
+
+  it('POST /api/recipes/readings sends the picture as the part `file` and reads the draft', async () => {
+    const reading = repository.readPhoto(new Blob(['jpeg'], { type: 'image/jpeg' }));
+    const req = http.expectOne('/api/recipes/readings');
+    expect(req.request.method).toBe('POST');
+    const file = (req.request.body as FormData).get('file') as File;
+    expect(file.type).toBe('image/jpeg');
+    expect(file.size).toBe(4);
+    req.flush({
+      title: 'Crêpes', servings: null, category: 'brunch',
+      ingredients: [{ quantity: 250, unit: 'g', name: 'farine' }], steps: [{ text: 'Mélanger.' }], tags: [],
+    });
+    expect(await reading).toEqual({
+      title: 'Crêpes', servings: null, category: null,
+      ingredients: [{ quantity: 250, unit: 'g', name: 'farine' }], steps: [{ text: 'Mélanger.' }], tags: [],
+    });
+  });
+
+  it('a refused reading is an AppError with its code; an answer of another shape fails without a TypeError', async () => {
+    const none = repository.readPhoto(new Blob(['x']));
+    http.expectOne('/api/recipes/readings').flush({ code: 'no_recipe_found' }, { status: 422, statusText: 'Unprocessable Content' });
+    await expect(none).rejects.toEqual({ status: 422, code: 'no_recipe_found', fields: [] });
+
+    const odd = repository.readPhoto(new Blob(['x']));
+    http.expectOne('/api/recipes/readings').flush({ unexpected: true });
+    await expect(odd).rejects.toEqual({ status: 0, code: null, fields: [] });
+  });
+
+  it('a reading answered after 90 s fails as unanswered', async () => {
+    vi.useFakeTimers();
+    try {
+      const slow = repository.readPhoto(new Blob(['x']));
+      const req = http.expectOne('/api/recipes/readings');
+      const outcome = expect(slow).rejects.toEqual({ status: 0, code: null, fields: [] });
+      vi.advanceTimersByTime(89_999);
+      expect(req.cancelled).toBe(false);
+      vi.advanceTimersByTime(1);
+      await outcome;
+      expect(req.cancelled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
