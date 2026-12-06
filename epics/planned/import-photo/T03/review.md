@@ -21,3 +21,14 @@ Relecteurs neufs : light tester (pass, 0 High/Medium), adversary, whole change, 
 | F7 | Low | T02 | photos-view.ts garde son input fichier, doublon de form/photo-picker.ts | whole change |
 | D1 | décision | T02/T03 | Quitter pendant une lecture Claude : payée et jetée sans prévenir | adversary |
 | L1 | Low | — | Chevron du select Catégorie trop serré (existait avant) → file du sweep | light tester |
+
+## Mend — 2026-12-06
+Un tour, deux auteurs en parallèle (back : mend-back 187bb9a ; front : mend-front fdc8c71), fusionnés en ef148ef.
+- A1 fixed (connexion Ollama 5 s) · A2 fixed (think false, keep_alive 30m, num_ctx 8192) · A3 fixed (DeferredResult + ReadingRunner : la lecture est coupée quand le client raccroche ; RecipeReadingDisconnectTest) · A4 fixed (ordre des champs fixe, repli `type:[x,"null"]` dans le README) · A5 fixed (Claude effort LOW, 90 s serveur, 120 s front) · A6 fixed (pare-feu limité à l'IP de l'API, ANTHROPIC_LOG)
+- F1w fixed (« La lecture sur votre PC n'est pas configurée. ») · F1f fixed (barre désactivée et grisée pendant la lecture, « Annuler la lecture ») · F2 fixed (« jusqu'à deux minutes ») · F3 fixed · F4 fixed · F6 fixed (contrôle dans le constructeur des records, sans nouvelle dépendance)
+- F5 decided for you: verbes de la facade gardés, écart noté dans T02/notes.md § Decisions (undo : renommer vers le vocabulaire)
+- F7 fixed (photos-view réutilise photo-picker)
+- D1 for the owner : quitter pendant une lecture Claude n'avertit pas (lecture payée, résultat jeté)
+- L1 : file du sweep (chevron du select Catégorie, existait avant)
+- Effet partagé à savoir : `libs/ui-wrapper/button.css` grise tout bouton désactivé (stepper aux limites, choix d'aliment désactivés).
+Checks après mend (ef148ef) : mvn verify 0 échec (310 tests) · npm test 320/320 · lint ok · build ok · e2e 32/32.
