@@ -82,6 +82,7 @@ export class FormRecipe {
   readonly initialValue = input.required<DraftRecipe>();
   /** Field errors of a 400, with the indexes of the arrays sent. */
   readonly serverErrors = input<readonly ErrorInput[]>([]);
+  /** A save is running: the fields are locked (inert) until it ends, so nothing typed meanwhile is lost. */
   readonly sendInProgress = input(false);
   /** A message about the last save, shown above the buttons and announced. */
   readonly message = input<Text | null>(null);
@@ -132,7 +133,12 @@ export class FormRecipe {
   /** Whether what is typed differs from what the form started from. */
   readonly edited = computed(() => JSON.stringify(this.draft()) !== this.start());
   /** Set after a successful save: leaving no longer asks. */
-  private releases = false;
+  private readonly released = signal(false);
+  /**
+   * Nothing can be typed or changed: while a save runs, and once it succeeded until the screen is
+   * left — a change made then would be dropped by the save's answer without a word.
+   */
+  protected readonly locked = computed(() => this.sendInProgress() || this.released());
 
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
@@ -177,12 +183,12 @@ export class FormRecipe {
 
   /** After a successful save: leaving no longer asks. */
   release(): void {
-    this.releases = true;
+    this.released.set(true);
   }
 
   /** Whether leaving now would lose what was typed. */
   hasChanges(): boolean {
-    return !this.releases && this.edited();
+    return !this.released() && this.edited();
   }
 
   protected answerExit(leave: boolean): void {

@@ -76,7 +76,8 @@ export abstract class RecipesFacade {
    * Adds a photo to the recipe opened: the picture is redrawn (JPEG, ≤ 1600 px, orientation applied)
    * and sent; the recipe's photos become those the API answers. Resolves true when added, false when
    * it failed (see `failurePhoto`), a change of the photos was already running (a double choice sends
-   * once), or a screen opened since abandoned it.
+   * once), or a screen opened since abandoned it. After an add whose outcome stayed unknown, the
+   * same `file` given again (« Retry ») first reads the recipe and is not sent when it was saved after all.
    */
   abstract savePhoto(file: Blob): Promise<boolean>;
   /** Makes a photo of the recipe opened its cover (first). Same outcome rules as `savePhoto`. */

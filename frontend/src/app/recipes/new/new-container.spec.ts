@@ -239,6 +239,38 @@ describe('New recipe (form)', () => {
     expect(facade.callsOf('save')).toHaveLength(1);
   });
 
+  // recipes/T04 AC-4: nothing typed while a save runs can be lost by its answer
+  it('while sending, the fields are locked; a refused save unlocks them, a saved one keeps them locked until the card opens', async () => {
+    const { root, facade, router, fill, save, stable } = await openNew();
+    const form = () => root.querySelector('form')!;
+    expect(form().hasAttribute('inert')).toBe(false);
+    let end!: (r: ReturnType<typeof recipe> | null) => void;
+    facade.responseSave = () => {
+      facade.statusSave.set('loading');
+      return new Promise((ok) => (end = ok));
+    };
+    await fill();
+    await save();
+    expect(form().hasAttribute('inert')).toBe(true);
+
+    // refused: the form is editable again, with what was typed
+    facade.errorSave.set(appError(500, 'internal_error'));
+    facade.statusSave.set('error');
+    end(null);
+    await stable();
+    expect(form().hasAttribute('inert')).toBe(false);
+    expect(field(root, T.title).value()).toBe('Crêpes');
+
+    // saved: still locked while the card is being opened, and leaving no longer asks
+    const opening = vi.spyOn(router, 'navigate').mockReturnValue(new Promise(() => undefined));
+    await save();
+    facade.statusSave.set('success');
+    end(recipe({ id: 12 }));
+    await vi.waitFor(() => expect(opening).toHaveBeenCalledWith(['/recipes', 12], { replaceUrl: true }));
+    await stable();
+    expect(form().hasAttribute('inert')).toBe(true);
+  });
+
   it('leaving with changes asks first (focus on "Stay"); Stay and Escape stay, Leave leaves', async () => {
     const { root, router, screen, stable } = await openNew();
     expect(screen.hasChanges()).toBe(false);

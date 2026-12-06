@@ -338,26 +338,98 @@ describe('RecipesFacadeImpl', () => {
 
     it('the re-read itself failed: the retry looks first, and sends only if the photo is still not there', async () => {
       await opened(4);
+      const picked = new Blob(['x']);
       repository.addPhoto.mockRejectedValue(appError(0));
       repository.read.mockRejectedValue(appError(0));
-      expect(await facade.savePhoto(new Blob(['x']))).toBe(false);
+      expect(await facade.savePhoto(picked)).toBe(false);
       expect(facade.failurePhoto()).toBe('network');
+      expect(repository.addPhoto).toHaveBeenCalledTimes(1);
+
+      // still offline: the retry cannot look, sends nothing, and the next retry looks again
+      expect(await facade.savePhoto(picked)).toBe(false);
       expect(repository.addPhoto).toHaveBeenCalledTimes(1);
 
       // back online: the first send had been saved → no second send
       repository.read.mockResolvedValue({ ...recipe, photos: [{ id: 4 }, { id: 9 }] });
-      expect(await facade.savePhoto(new Blob(['x']))).toBe(true);
+      expect(await facade.savePhoto(picked)).toBe(true);
       expect(repository.addPhoto).toHaveBeenCalledTimes(1);
       expect(ids()).toEqual([4, 9]);
 
       // next time, it was not saved: the retry sends
+      const other = new Blob(['y']);
       repository.read.mockRejectedValue(appError(0));
-      expect(await facade.savePhoto(new Blob(['y']))).toBe(false);
+      expect(await facade.savePhoto(other)).toBe(false);
       repository.read.mockResolvedValue({ ...recipe, photos: [{ id: 4 }, { id: 9 }] });
       repository.addPhoto.mockResolvedValue([{ id: 4 }, { id: 9 }, { id: 12 }]);
-      expect(await facade.savePhoto(new Blob(['y']))).toBe(true);
+      expect(await facade.savePhoto(other)).toBe(true);
       expect(repository.addPhoto).toHaveBeenCalledTimes(3);
       expect(ids()).toEqual([4, 9, 12]);
+    });
+
+    it('after an add of unknown outcome, another picture is sent, and the card says added only once it is saved', async () => {
+      await opened(4);
+      repository.addPhoto.mockRejectedValue(appError(0));
+      repository.read.mockRejectedValue(appError(0));
+      expect(await facade.savePhoto(new Blob(['first']))).toBe(false);
+
+      // the first one was saved after all: that does not count for the second picture
+      repository.read.mockResolvedValue({ ...recipe, photos: [{ id: 4 }, { id: 9 }] });
+      repository.addPhoto.mockRejectedValue(appError(400, 'invalid_input', [{ field: 'file', code: 'format' }]));
+      const second = new Blob(['second']);
+      expect(await facade.savePhoto(second)).toBe(false);
+      expect(repository.addPhoto).toHaveBeenCalledTimes(2);
+      expect(repository.addPhoto.mock.calls[1][1]).toBeInstanceOf(Blob);
+      expect(images.prepare).toHaveBeenLastCalledWith(second);
+
+      repository.addPhoto.mockResolvedValue([{ id: 4 }, { id: 9 }, { id: 13 }]);
+      expect(await facade.savePhoto(second)).toBe(true);
+      expect(repository.addPhoto).toHaveBeenCalledTimes(3);
+      expect(ids()).toEqual([4, 9, 13]);
+    });
+
+    it('the marker of an add of unknown outcome is forgotten when a recipe opens, the form resets, or the photos are read again', async () => {
+      const picked = new Blob(['x']);
+      const unknownAdd = async () => {
+        repository.addPhoto.mockRejectedValue(appError(0));
+        repository.read.mockRejectedValue(appError(0));
+        expect(await facade.savePhoto(picked)).toBe(false);
+        repository.addPhoto.mockClear();
+        repository.read.mockClear();
+        repository.addPhoto.mockResolvedValue([{ id: 4 }, { id: 9 }]);
+      };
+      /** The same picture again: sent without looking first. */
+      const sentWithoutLooking = async () => {
+        expect(await facade.savePhoto(picked)).toBe(true);
+        expect(repository.read).not.toHaveBeenCalled();
+        expect(repository.addPhoto).toHaveBeenCalledTimes(1);
+      };
+
+      // another recipe (or the same) opened again
+      await opened(4);
+      await unknownAdd();
+      await opened(4);
+      repository.read.mockClear();
+      await sentWithoutLooking();
+
+      // a reset (a new form opened), then the recipe opened again
+      await opened(4);
+      await unknownAdd();
+      facade.reset();
+      await opened(4);
+      repository.read.mockClear();
+      await sentWithoutLooking();
+
+      // a later add whose re-read succeeded: the photos are known again
+      await opened(4);
+      await unknownAdd();
+      const other = new Blob(['y']);
+      repository.addPhoto.mockRejectedValue(appError(500, 'internal_error'));
+      repository.read.mockResolvedValue({ ...recipe, photos: [{ id: 4 }] });
+      expect(await facade.savePhoto(other)).toBe(false);
+      repository.addPhoto.mockClear();
+      repository.read.mockClear();
+      repository.addPhoto.mockResolvedValue([{ id: 4 }, { id: 9 }]);
+      await sentWithoutLooking();
     });
 
     it('selectCover: the photos answered, that one first; a photo gone leaves the card and says so', async () => {

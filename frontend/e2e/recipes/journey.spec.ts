@@ -71,6 +71,36 @@ test('leaving a form with unsaved changes asks first', async ({ page }) => {
   await expect(page.getByLabel(fr.form.title)).toHaveValue('Tarte');
 });
 
+// recipes/T04 AC-4: what is typed while a save runs is never dropped by its answer
+test('while a save runs, the fields cannot be changed; the card opens with what was saved', async ({ page }) => {
+  const api = await simulateApi(page);
+  let answer!: () => void;
+  const held = new Promise<void>((ok) => (answer = ok));
+  // registered after the simulated API, so it is asked first: the creation waits for the test
+  await page.route('**/api/recipes', async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.fallback();
+  });
+  await page.goto('/recipes/new');
+  const title = page.getByLabel(fr.form.title);
+  await title.fill('Tarte');
+  await page.getByLabel(fr.form.name).fill('pommes');
+  await page.getByRole('textbox', { name: fr.form.step.replace('{{number}}', '1'), exact: true }).fill('Cuire.');
+  await page.getByRole('button', { name: fr.form.save }).click();
+  await expect(page.getByRole('button', { name: fr.form.saving })).toBeVisible();
+
+  // the title cannot be reached while the save runs
+  await title.click({ force: true });
+  await expect(title).not.toBeFocused();
+  await page.keyboard.type(' aux pommes');
+  await expect(title).toHaveValue('Tarte');
+
+  answer();
+  await expect(page).toHaveURL(/\/recipes\/1$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tarte');
+  expect(api.recipes.get(1)?.title).toBe('Tarte');
+});
+
 test('a long list comes in pages: "See more recipes" adds the next one', async ({ page }) => {
   const at = new Date().toISOString();
   const start = Array.from({ length: 25 }, (_, i) => ({

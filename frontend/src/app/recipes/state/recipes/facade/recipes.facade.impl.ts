@@ -39,8 +39,11 @@ export class RecipesFacadeImpl extends RecipesFacade {
   private saveInProgress: number | null = null;
   private deleteInProgress: number | null = null;
   private photoInProgress: number | null = null;
-  /** An add whose outcome is unknown, and how many photos the recipe had before it. */
-  private unconfirmedAdd: { recipeId: number; count: number } | null = null;
+  /**
+   * An add whose outcome is unknown: the picture sent, and how many photos the recipe had before it.
+   * Only a retry of that same picture looks first; it is forgotten when a screen opens or the photos are read again.
+   */
+  private unconfirmedAdd: { recipeId: number; count: number; file: Blob } | null = null;
 
   readonly list = this.store.listItems;
   readonly statusList = computed(() => this.store.list().status);
@@ -100,6 +103,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
 
   select(id: number): void {
     this.generation++;
+    this.unconfirmedAdd = null;
     const signal = this.requestRecipe.next();
     this.store.forgetRecipe();
     this.store.start('recipe');
@@ -159,11 +163,20 @@ export class RecipesFacadeImpl extends RecipesFacade {
 
   savePhoto(file: Blob): Promise<boolean> {
     return this.changePhotos('add', async (recipeId, photos) => {
-      // the last send's outcome is unknown (its answer lost, the card could not be re-read): look first
+      // « Retry » of a send whose outcome is unknown (its answer lost, the card could not be
+      // re-read): look first, so a photo saved after all is not sent twice. Another picture is
+      // simply sent: the one before stays as it is, saved or not.
       const unknown = this.unconfirmedAdd;
-      if (unknown?.recipeId === recipeId) {
-        const fresh = await this.repository.read(recipeId);
-        this.unconfirmedAdd = null;
+      this.unconfirmedAdd = null;
+      if (unknown?.recipeId === recipeId && unknown.file === file) {
+        let fresh: Recipe;
+        try {
+          fresh = await this.repository.read(recipeId);
+        } catch (error) {
+          // still unreachable: the next retry looks again
+          this.unconfirmedAdd = unknown;
+          throw error;
+        }
         if (fresh.photos.length > unknown.count) return fresh.photos;
       }
       const image = await this.images.prepare(file);
@@ -174,7 +187,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
       try {
         return await this.repository.addPhoto(recipeId, image);
       } catch (error) {
-        const saved = await this.reread(recipeId, photos.length, error as AppError);
+        const saved = await this.reread(recipeId, photos.length, file, error as AppError);
         if (saved) return saved;
         throw error;
       }
@@ -185,9 +198,10 @@ export class RecipesFacadeImpl extends RecipesFacade {
    * After an add that failed in a way that may hide the truth (answer lost, server error, the
    * recipe full or gone from another device), the card takes the recipe's photos as they are now.
    * Resolves those photos when, after a network or server failure, there are more than before the
-   * send (it was saved after all), else null. When they cannot be read, the next add looks before sending.
+   * send (it was saved after all), else null. When they cannot be read, a retry of the same picture
+   * looks before sending.
    */
-  private async reread(recipeId: number, countBefore: number, error: AppError): Promise<readonly PhotoRef[] | null> {
+  private async reread(recipeId: number, countBefore: number, file: Blob, error: AppError): Promise<readonly PhotoRef[] | null> {
     const failure = photoFailureOf(error);
     if (!REREAD_AFTER.includes(failure)) return null;
     // only a lost answer can hide a saved photo; a refusal (10 photos, recipe gone) saved nothing
@@ -198,7 +212,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
       this.store.setPhotos(recipeId, fresh.photos);
     } catch {
       // still unreachable: « Retry » stays offered, and the retry looks before sending again
-      if (unknownOutcome) this.unconfirmedAdd = { recipeId, count: countBefore };
+      if (unknownOutcome) this.unconfirmedAdd = { recipeId, count: countBefore, file };
     }
     return null;
   }
@@ -256,6 +270,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
 
   reset(): void {
     this.generation++;
+    this.unconfirmedAdd = null;
     this.requestList.cancel();
     this.requestMore.cancel();
     this.requestTags.cancel();

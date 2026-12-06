@@ -1,4 +1,4 @@
-<form class="form" novalidate (submit)="$event.preventDefault()">
+<form class="form" novalidate [attr.inert]="locked() ? '' : null" (submit)="$event.preventDefault()">
   <div class="group">
     <ui-field-text
       #fieldTitle
