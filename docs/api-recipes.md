@@ -91,3 +91,46 @@ type PhotoSize = 'full' | 'thumbnail';
 **Not found.** An unknown recipe → 404 `recipe_not_found`; a photo id unknown or belonging to another recipe → 404 `photo_not_found`. A non-numeric id in the path → 404, like an unknown id.
 
 **Front end.** Before sending, the app redraws the chosen picture (camera or gallery) as a JPEG of at most 1600 px on its longest side (quality 0.85, orientation of the camera applied): a phone photo of 4 to 12 MB becomes a few hundred kB.
+
+## Reading a recipe from a photo
+
+> Added with the plan of import-photo/T01–T02 (2026-12-06). Same conventions as above (errors as `ErrorBody`, the front end relies on `status` and `code` only).
+
+The cook takes (or picks) a photo of a recipe — a printed cookbook page or a handwritten sheet. The API has it read by Claude (Anthropic API, vision) and answers a **draft**: the front end opens the "new recipe" form filled with it, the cook corrects it and saves it with `POST /api/recipes` as usual. **Nothing is stored** by this route: neither a recipe nor the photo.
+
+```ts
+type RecipeReading = {
+  title: string | null;          // null when not read
+  servings: number | null;       // integer 1..100, null when not read
+  category: Category | null;     // null when not read
+  ingredients: Ingredient[];     // { quantity: number | null; unit: string | null; name: string }, in the order read; [] when none
+  steps: Step[];                 // { text: string }, in the order read; [] when none
+  tags: string[];                // cleaned as stored tags; [] when none
+};
+```
+
+| Method | Path | Body | Success | Failures |
+|--------|------|------|---------|----------|
+| POST | `/api/recipes/readings` | `multipart/form-data`, one part `file` | 200 `RecipeReading` | 400, 422, 502, 503 `ErrorBody` |
+
+**Failures.**
+- 400 `invalid_input`, on `errors[].field` `file`: `required` (no part, or empty), `format` (not a JPEG/PNG recognised by its content, or undecodable), `too_long` (over 5 MB, the multipart limit included) — the same rules and texts as a photo of a recipe (§ Photos of a recipe).
+- 422 `no_recipe_found`: the photo was read, but neither a title, an ingredient nor a step was found on it.
+- 502 `reading_failed`: the reading service failed, refused the photo, answered something unusable, or took longer than the timeout.
+- 503 `reading_unavailable`: no API key is configured on the server; the rest of the API works. The file is still checked first (a missing file is a 400).
+
+**Limits of the draft.** Every value of a `RecipeReading` is within § Limits, so the form never opens with a value the API would refuse without the cook having typed it. The server does not refuse what was read, it brings it within the limits: texts trimmed and cut to their maximum length (title 120, name 120, unit 20, step 2 000; never in the middle of a surrogate pair); lists cut to their maximum (100 ingredients, 100 steps, 10 tags) after blank lines are dropped; an ingredient without a name dropped; an empty unit → `null`; a quantity ≤ 0 or > 1 000 000 → `null`, more than 3 decimals → rounded half up (`null` when that gives 0); servings outside 1..100 or not whole → `null`; an unknown category → `null`; a tag holding commas split into several, each cleaned as stored tags (and cut to 30 characters), duplicates merged before the list is cut to 10. Texts stay in the language of the photo (no translation). What the photo does not say is `null` or `[]`: a draft may lack a title, servings, a category, ingredients or steps, which the form then asks for (save rules unchanged).
+
+**Duration.** A reading takes 5 to 30 s, at most the configured timeout (60 s by default; no retry on top of it).
+
+**Configuration** (server side only; `application.properties`):
+
+| Property | Default | Meaning |
+|----------|---------|---------|
+| `maevidoo.reading.api-key` | `${ANTHROPIC_API_KEY:}` | The Anthropic API key, read from the environment variable `ANTHROPIC_API_KEY`; never written in the repository. Empty → 503 `reading_unavailable`. |
+| `maevidoo.reading.model` | `claude-opus-5-5` | The Claude model that reads. |
+| `maevidoo.reading.timeout` | `60s` | The longest a reading may take; over it → 502 `reading_failed`. |
+
+The photo is sent to Anthropic (base64, never stored by the API) with a JSON schema of the answer (structured output) and the server-side refusal fallbacks (beta `server-side-fallback-2026-07-01`). Neither the key, the image nor the text read is ever logged: a failure logs only its kind (HTTP status of the Anthropic API, `stop_reason`, exception class). Each reading costs a few cents on the key's account. Java: `RecipeReadingController` → `RecipeReadingService` (checks, `RecipeReadingCleaner`) → `RecipeReader` (business interface), implemented by `ClaudeRecipeReader` (`recipes.service`, the official `com.anthropic:anthropic-java` client); replacing the reader changes neither the route nor the front end.
+
+Front end: written by import-photo/T02.

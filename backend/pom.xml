@@ -20,6 +20,7 @@
     <properties>
         <java.version>25</java.version>
         <archunit.version>1.5.1</archunit.version>
+        <anthropic.version>3.17.0</anthropic.version>
     </properties>
 
     <dependencies>
@@ -39,6 +40,12 @@
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
             <scope>runtime</scope>
+        </dependency>
+        <!-- Reading a recipe from a photo (import-photo/T01): the official Claude API client. -->
+        <dependency>
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java</artifactId>
+            <version>${anthropic.version}</version>
         </dependency>
 
         <dependency>

@@ -119,6 +119,9 @@ class ErrorHandler {
             case INVALID, UNREADABLE -> HttpStatus.BAD_REQUEST;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case CONFLICT -> HttpStatus.CONFLICT;
+            case UNPROCESSABLE -> HttpStatus.UNPROCESSABLE_CONTENT;
+            case UPSTREAM_FAILED -> HttpStatus.BAD_GATEWAY;
+            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
             case UNEXPECTED -> HttpStatus.INTERNAL_SERVER_ERROR;
         };
     }
