@@ -17,6 +17,7 @@ import {
   claudeMayRead,
   photoFailureOf,
   readingFailureOf,
+  saveOutcomeUnknown,
 } from '../model/recipes.model';
 import { DraftRecipe } from '../model/recipes.validators';
 import { RecipesStore } from '../store/recipes.store';
@@ -60,14 +61,6 @@ function addedSince(before: ReadonlySet<number>, photos: readonly PhotoRef[]): b
 function asAppError(error: unknown): AppError {
   const known = error as Partial<AppError> | null;
   return known && typeof known.status === 'number' && Array.isArray(known.fields) ? (error as AppError) : appError(HttpStatus.NoAnswer);
-}
-
-/**
- * Whether a failed creation may have created the recipe all the same: no answer (network, timeout, an
- * answer the app could not read) or a server error. A 4xx answer is a refusal: nothing was created.
- */
-function outcomeUnknown(error: AppError): boolean {
-  return error.status === HttpStatus.NoAnswer || error.status >= 500;
 }
 
 /** Coordination of the recipes domain: calls the repository, hands the outcome to the store. */
@@ -218,7 +211,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
     try {
       return await this.repository.create(input, key);
     } catch (error) {
-      if (generation === this.generation && outcomeUnknown(asAppError(error))) this.unconfirmedCreation = { key, sent };
+      if (generation === this.generation && saveOutcomeUnknown(asAppError(error))) this.unconfirmedCreation = { key, sent };
       throw error;
     }
   }

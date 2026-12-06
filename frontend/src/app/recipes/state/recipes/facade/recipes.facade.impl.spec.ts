@@ -191,8 +191,13 @@ describe('RecipesFacadeImpl', () => {
       expect(keySent(2)).not.toBe(keySent(0));
     });
 
-    it('after a server error too (500, the dev proxy\'s 502/504)', async () => {
-      repository.create.mockRejectedValueOnce(appError(500, 'internal_error')).mockRejectedValueOnce(appError(504)).mockResolvedValueOnce(recipe);
+    it('after a server error too (500, the dev proxy\'s 502/504, an answer the app could not read)', async () => {
+      repository.create
+        .mockRejectedValueOnce(appError(500, 'internal_error'))
+        .mockRejectedValueOnce(appError(504))
+        .mockRejectedValueOnce(appError(500, 'malformed_answer'))
+        .mockResolvedValueOnce(recipe);
+      await facade.save(input);
       await facade.save(input);
       await facade.save(input);
       await facade.save(input);

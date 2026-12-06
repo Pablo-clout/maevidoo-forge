@@ -32,6 +32,18 @@ class InputTextTest {
     }
 
     @Test
+    void isTextRefusesTheSeparatorsAndOtherSpacingControlsButKeepsTabLineEndsAndNoBreakSpace() {
+        for (char c = '\u001C'; c <= '\u001F'; c++) {
+            assertThat(InputText.isText("sel" + c)).as("U+%04X", (int) c).isFalse();
+        }
+        assertThat(InputText.isText("sel\u000B")).isFalse();
+        assertThat(InputText.isText("sel\u000C")).isFalse();
+        assertThat(InputText.isText("sel\tfin\r\n")).isTrue();
+        assertThat(InputText.isText("sel\u00A0fin")).isTrue();
+        assertThat(InputText.withoutControls("s\u001Ce\u001Fl\t")).isEqualTo("sel\t");
+    }
+
+    @Test
     void withoutControlsDropsWhatIsTextRefuses() {
         assertThat(InputText.withoutControls("s\u0007el 😀\ud83d\t")).isEqualTo("sel 😀\t");
         assertThat(InputText.withoutControls("sel")).isEqualTo("sel");

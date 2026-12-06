@@ -48,6 +48,7 @@ import { UiMessage } from './message';
     <ui-button variant="picture" accessibleName="Photo 1 of 2" (press)="presses = presses + 1"><img src="data:," alt="" /></ui-button>
     <ui-link to="/recipes" variant="back">My recipes</ui-link>
     <ui-message variant="error" announcement="alert">Failure</ui-message>
+    <ui-message variant="warning">Not done</ui-message>
     @if (load()) {
       <ui-loading label="Loading" />
     }
@@ -229,6 +230,8 @@ describe('ui-wrapper', () => {
     expect(link(root, 'quick').isCurrent()).toBe(true);
     expect(messages(root)[0].role()).toBe('alert');
     expect(messages(root)[0].text()).toBe('Failure');
+    expect(messages(root)[1].variant()).toBe('warning');
+    expect(messages(root)[1].role()).toBe('status');
   });
 
   it('loading: shown only after 300 ms', async () => {

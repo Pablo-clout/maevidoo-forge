@@ -10,7 +10,6 @@ import app.maevidoo.recipes.api.RecipeCategory;
 import app.maevidoo.recipes.api.RecipeEdit;
 import app.maevidoo.recipes.api.RecipeInput;
 import app.maevidoo.recipes.api.Step;
-import app.maevidoo.recipes.data.TagEntity;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -38,11 +37,8 @@ public final class RecipeValidator {
     static final BigDecimal QUANTITY_MAX = BigDecimal.valueOf(1_000_000);
     static final int TAGS_MAX = 10;
     static final int TAG_MAX = 30;
-    /**
-     * Longest tag once folded ({@link TextFold}, the key its suggestions search on): the column it is stored in.
-     * Folding may lengthen a tag (a hangul syllable becomes 2 or 3 letters), so a tag of 30 characters may not fit.
-     */
-    static final int TAG_FOLDED_MAX = TagEntity.FOLD_KEY_LENGTH;
+    /** Longest tag once folded ({@link TextFold}): {@link RecipeInput#TAG_FOLDED_MAX}. */
+    static final int TAG_FOLDED_MAX = RecipeInput.TAG_FOLDED_MAX;
     /** Separator of the tags in the form: a tag never holds one. */
     static final String TAG_SEPARATOR = ",";
 

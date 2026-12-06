@@ -184,9 +184,11 @@ describe('RecipesRepository', () => {
     http.expectOne('/api/recipes/readings?reader=ollama').flush({ code: 'no_recipe_found' }, { status: 422, statusText: 'Unprocessable Content' });
     await expect(none).rejects.toEqual({ status: 422, code: 'no_recipe_found', fields: [] });
 
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const odd = repository.readPhoto(new Blob(['x']), undefined, 'ollama');
     http.expectOne('/api/recipes/readings?reader=ollama').flush({ unexpected: true });
-    await expect(odd).rejects.toEqual({ status: 0, code: null, fields: [] });
+    await expect(odd).rejects.toEqual({ status: 500, code: 'malformed_answer', fields: [] });
+    log.mockRestore();
   });
 
   it.each([
@@ -258,14 +260,23 @@ describe('RecipesRepository', () => {
       }
     });
 
-    it('a 200 that is not the contract\'s shape rejects as an AppError, never a TypeError (AC-9)', async () => {
-      const read = repository.read(3);
-      http.expectOne('/api/recipes/3').flush({ id: 3, title: 'T' });
-      await expect(read).rejects.toEqual({ status: 0, code: null, fields: [] });
+    it('a 200 that is not the contract\'s shape: logged once, rejects as 500 malformed_answer, never a TypeError (AC-9)', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        const read = repository.read(3);
+        const odd = { id: 3, title: 'T' };
+        http.expectOne('/api/recipes/3').flush(odd);
+        await expect(read).rejects.toEqual({ status: 500, code: 'malformed_answer', fields: [] });
+        expect(log).toHaveBeenCalledTimes(1);
+        expect(log.mock.calls[0]).toContain(odd);
 
-      const list = repository.list(0);
-      http.expectOne('/api/recipes?page=0&size=20').flush('<html>proxy</html>');
-      await expect(list).rejects.toEqual({ status: 0, code: null, fields: [] });
+        const list = repository.list(0);
+        http.expectOne('/api/recipes?page=0&size=20').flush('<html>proxy</html>');
+        await expect(list).rejects.toEqual({ status: 500, code: 'malformed_answer', fields: [] });
+        expect(log).toHaveBeenCalledTimes(2);
+      } finally {
+        log.mockRestore();
+      }
     });
   });
 });

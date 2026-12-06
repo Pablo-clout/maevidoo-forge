@@ -5,7 +5,7 @@ import { HeaderScreen } from '../header/header-screen';
 import { FormRecipe } from '../form/form-recipe';
 import { ScreenWithInput } from '../form/input-guard';
 import { Text, saveMessage } from '../form/messages';
-import { DraftRecipe, ErrorInput, DEFAULT_SERVINGS, Recipe, RecipeInput, RecipesFacade, newDraft } from '../state/recipes';
+import { DraftRecipe, ErrorInput, DEFAULT_SERVINGS, Recipe, RecipeInput, RecipesFacade, newDraft, saveOutcomeUnknown } from '../state/recipes';
 import { errorsOfFields } from '../form/server-errors';
 import { ImportPhotoView } from './import-photo-view';
 
@@ -99,7 +99,9 @@ export class NewContainer implements ScreenWithInput {
 
   /**
    * While a save runs, leaving (back, a link) first waits for it: once saved, the recipe opens instead
-   * (`save` goes there, this navigation is dropped); once failed, "Leave without saving?" as usual.
+   * (`save` goes there, this navigation is dropped); once failed, "Leave without saving?" as usual — or,
+   * when its outcome is unknown (no answer, a server error), the question says the recipe may already be
+   * saved.
    */
   async confirmExit(): Promise<boolean> {
     if (this.saving) {
@@ -107,7 +109,9 @@ export class NewContainer implements ScreenWithInput {
       if (await this.saving) return false;
       this.leftByHistory = false;
     }
-    return !this.form().hasChanges() || this.form().confirmExit();
+    if (!this.form().hasChanges()) return true;
+    const error = this.facade.errorSave();
+    return this.form().confirmExit(error !== null && saveOutcomeUnknown(error));
   }
 
   protected async save(input: RecipeInput): Promise<void> {

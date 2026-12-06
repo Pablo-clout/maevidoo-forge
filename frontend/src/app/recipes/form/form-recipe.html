@@ -143,8 +143,8 @@
 
 <ui-dialog-confirmation
   [open]="dialogExit()"
-  [title]="'form.exit.title' | transloco"
-  [text]="'form.exit.text' | transloco"
+  [title]="(exitMaybeSaved() ? 'form.exit.maybeSaved.title' : 'form.exit.title') | transloco"
+  [text]="(exitMaybeSaved() ? 'form.exit.maybeSaved.text' : 'form.exit.text') | transloco"
   [labelCancel]="'form.exit.stay' | transloco"
   [labelConfirm]="'form.exit.leave' | transloco"
   variant="danger"

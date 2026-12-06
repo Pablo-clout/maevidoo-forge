@@ -114,6 +114,14 @@ test('a lost answer, then Save again: one recipe, and its card opens', async ({ 
   await expect(page).toHaveURL(/\/recipes\/new$/);
   expect(api.recipes.size).toBe(1); // created all the same, the answer lost on the way
 
+  // leaving now says the recipe may already be saved (mend R2); the person stays
+  await page.getByRole('button', { name: fr.form.cancel }).click();
+  const question = page.getByRole('dialog');
+  await expect(question).toContainText(fr.form.exit.maybeSaved.title);
+  await expect(question).toContainText(fr.form.exit.maybeSaved.text);
+  await question.getByRole('button', { name: fr.form.exit.stay }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
   await page.getByRole('button', { name: fr.form.save }).click();
   await expect(page).toHaveURL(/\/recipes\/1$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tarte');
@@ -150,6 +158,36 @@ test('back while a creation runs: « Annuler » unavailable, the screen waits, t
   // the form gave way to the card in the history: back goes to the list
   await page.goBack();
   await expect(page).toHaveURL(/\/recipes$/);
+});
+
+test('opened by its address, back while a creation runs: the browser asks before leaving; staying, the recipe opens', async ({ page }) => {
+  const api = await simulateApi(page);
+  let answer!: () => void;
+  const held = new Promise<void>((ok) => (answer = ok));
+  await page.route('**/api/recipes', async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.fallback();
+  });
+  await page.goto('/recipes');
+  // a page load of its own (address typed, reload): back leaves the document, no route guard can wait
+  await page.goto('/recipes/new');
+  await page.getByLabel(fr.form.title).fill('Tarte');
+  await page.getByLabel(fr.form.name).fill('pommes');
+  await page.getByRole('textbox', { name: fr.form.step.replace('{{number}}', '1'), exact: true }).fill('Cuire.');
+  await page.getByRole('button', { name: fr.form.save }).click();
+  await expect(page.getByRole('button', { name: fr.form.saving })).toBeVisible();
+
+  const asked: string[] = [];
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.type());
+    void dialog.dismiss(); // « Rester »
+  });
+  await page.goBack({ timeout: 2_000 }).catch(() => null);
+  expect(asked).toEqual(['beforeunload']);
+  await expect(page).toHaveURL(/\/recipes\/new$/);
+  answer();
+  await expect(page).toHaveURL(/\/recipes\/1$/);
+  expect(api.recipes.size).toBe(1);
 });
 
 test('a long list comes in pages: "See more recipes" adds the next one', async ({ page }) => {

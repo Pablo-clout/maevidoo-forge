@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, defer, firstValueFrom, fromEvent, takeUntil } from 'rxjs';
+import { malformedAnswer } from '@app/shared-state/core';
 import { Choice, Composition, Food, Ingredient, NutritionRecipe } from '../model/composition.model';
 import { ChoiceInputDto, CompositionDto, FoodPageDto, RecipeDto } from './composition.dto';
 import { toAppError, toComposition, toCompositionInput, toFood, toNutritionRecipe } from './composition.mapper';
@@ -47,12 +48,21 @@ export class CompositionRepository {
     return this.send(defer(() => this.http.delete<unknown>(`${NUTRITION}/choices`, { params })), () => undefined);
   }
 
-  /** Sends `request` (abandoned when `signal` aborts) and maps its answer; any failure → an AppError. */
+  /**
+   * Sends `request` (abandoned when `signal` aborts) and maps its answer; any failure → an AppError. An
+   * answer `map` cannot read (not the contract's shape) rejects by the shared rule (`malformedAnswer`).
+   */
   private async send<T, R>(request: Observable<T>, map: (dto: T) => R, signal?: AbortSignal): Promise<R> {
+    let answer: T;
     try {
-      return map(await firstValueFrom(signal ? request.pipe(takeUntil(fromEvent(signal, 'abort'))) : request));
+      answer = await firstValueFrom(signal ? request.pipe(takeUntil(fromEvent(signal, 'abort'))) : request);
     } catch (error) {
       throw toAppError(error);
+    }
+    try {
+      return map(answer);
+    } catch {
+      throw malformedAnswer('An answer of the nutrition API', answer);
     }
   }
 }
