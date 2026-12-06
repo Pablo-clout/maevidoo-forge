@@ -11,3 +11,11 @@ Package : `../../recipes/T05/evidence/review-run.diff` (revue commune des trois 
 - N6 Medium (ensemble ; seam avec recipes/T05) — `docs/api-nutrition.md` ne dit pas le 403 `forbidden_origin` sur les écritures.
 - N7 Medium (architecture) — `NameWords` relit les CSV dans un initialiseur statique hors du composant `NutritionFiles` (units.csv lu deux fois, javadoc « read once » fausse).
 - N8 Low (architecture, ensemble) — `GRAM_UNITS` / `unitWords` du front copient `units.csv` : au moins un test qui les épingle au fichier.
+
+## Mend
+Un tour, agent frais, commit 523c3fb. N1 à N8 corrigés, aucun disputé.
+- N1 : parenthèse coupée aux virgules ; une partie est une note seulement si elle commence par un mot de note ou n'est qu'une quantité + unité.
+- N2 : `Amount.known` ajouté au contrat ; « — » quand `known` est faux.
+- N3 : recherche sans mot non envoyée, indice « Tapez le nom d'un aliment. ».
+- N4 : decided for you — un choix fait dans le second sélecteur pendant l'enregistrement du premier attend et part ensuite (undo : retour en arrière dans `send` + message).
+- N5, N6, N7, N8 corrigés.

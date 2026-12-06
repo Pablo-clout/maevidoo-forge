@@ -8,3 +8,8 @@ Package : `../../recipes/T05/evidence/review-run.diff` (revue commune des trois 
 - K3 Medium (architecture) — Meta : `areas: [kitchen]` alors que `libs/ui-wrapper/link.ts` et `core/opening/` (partagés) changent.
 - K4 Low (architecture) — `UiLink.replaceUrl` sans test du wrapper ni entrée dans la vitrine des wrappers.
 - Note (flow) — les flèches ← → ne sont pas freinées : voulu (supposition de l'auteur, AC-1 ne nomme que boutons et glissements).
+
+## Mend
+Un tour, agent frais, commit df0594e.
+- K1 corrigé : ouvert depuis sa fiche, le mode cuisine se quitte par un retour d'historique ; sinon `replaceUrl`. Decided for you : après un rechargement dans le mode cuisine, la fiche peut rester deux fois dans l'historique (Retour ne rouvre jamais le mode cuisine).
+- K2 corrigé par recipes/T05 R13. K3 fait par main. K4 : test du wrapper ajouté ; il n'existe pas de vitrine des wrappers (seulement une idée, complétée).

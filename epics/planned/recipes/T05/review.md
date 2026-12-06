@@ -21,3 +21,12 @@ Package : `evidence/review-run.diff` (3a4cc4d..643e8a3, lots recipes/T05 + nutri
 - R16 Low (ensemble, architecture) — délai de 30 s seulement dans recipes. → suite, for: human.
 - R17 Low (ensemble) — origine jamais essayée à travers le vrai proxy de dev : le flow tester a fait POST /api/recipes à travers :4200 → 403 attendu sur une origine étrangère ; les écritures normales de l'app à travers le proxy ont réussi (light tester, flow, UI ont créé des recettes). Vérifié.
 - Hors tâche (UI, Low) : « Enregistrement… » se coupe en deux lignes à 360 px, la barre grandit (existait avant).
+
+## Mend
+Un tour, agent frais (l'auteur n'était plus joignable), commit b00309f.
+- R2 corrigé : Retour dans l'app attend l'enregistrement ; issue inconnue → « la recette a peut-être déjà été enregistrée, vérifiez la liste ». Limite : sur une page ouverte directement, Retour quitte le document et seule la question du navigateur peut apparaître.
+- R4 corrigé (message effacé à la fin du changement, variante `warning`) ; R5, R6, R7, R9, R11, R12, R13 (règle unique `malformedAnswer` dans libs/shared-state/core, 500 `malformed_answer` journalisé, pour recettes, cuisine et nutrition), R14 corrigés.
+- R10 disputé : `LayerBordersTest` interdit data → business ; la limite est déclarée une fois dans api (`RecipeInput.TAG_FOLDED_MAX`). Pour le propriétaire.
+- R15 : zones partagées déclarées par main dans Meta.
+- Pour le propriétaire (non corrigés) : R1 (liste blanche de Host contre le DNS rebinding), R3 (réponse perdue puis texte corrigé → doublon), R8 (caractères de contrôle dans titre/étapes/étiquettes), R16 (délai de 30 s pour toute l'app).
+- Contrôles après les reprises : backend verify vert, front 376 tests, lint, build, areas-check verts ; e2e 41/42 puis le test « searching with a pause… » vert 3 fois sur 3 seul (instable sous charge, à surveiller).

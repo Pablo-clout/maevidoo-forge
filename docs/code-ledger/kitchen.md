@@ -12,7 +12,7 @@
 - kind: defect · size: S
 - where: `frontend/src/app/kitchen/cook/cook.css:61` (sur `.scroller.swipe`, `cook-view.ts:49-57`)
 - check: `grep -n touch-action frontend/src/app/kitchen/cook/cook.css`; correction : `pan-y pinch-zoom`
-- status: backlog
+- status: fixed (kitchen/T02)
 - first seen: 2026-12-04
 
 ### C-23 · Moyenne — Au changement d'étape, ni le focus ni le retour en haut ne sont testés
@@ -26,21 +26,21 @@
 - kind: defect · size: S
 - where: `frontend/src/app/kitchen/cook/cook-view.ts:212-214` (pas de test de `pointerType`); helper de spec `cook-container.spec.ts:25-36`
 - check: lire `swipeStart`
-- status: backlog
+- status: fixed (kitchen/T02)
 - first seen: 2026-12-04
 
 ### C-25 · Basse — « Quitter » et « Terminer » ajoutent une entrée d'historique : Retour depuis la fiche rouvre le mode cuisine
 - kind: defect · size: S
 - where: `core/opening/opening-states.ts` (ex-`cook-states.ts:26`), `cook-view.ts:43` (routerLink), `cook-container.ts:144-146` (sans `replaceUrl`)
 - check: ouvrir le mode cuisine, Quitter, puis Retour du téléphone
-- status: backlog — change un comportement : demander avant de corriger
+- status: fixed (kitchen/T02)
 - first seen: 2026-12-04
 
 ### C-26 · Basse — Une réponse d'API mal formée s'affiche « erreur réseau, réessayer », sans trace
 - kind: debt · size: S
 - where: `kitchen/state/cooking/data/cooking.repository.ts:21-25`; `cooking.mapper.ts:21`
 - check: aucun `console`/`ErrorHandler` dans `src/app/kitchen`
-- status: backlog
+- status: fixed (kitchen/T02)
 - first seen: 2026-12-04
 
 ### C-27 · Basse — Le singulier/pluriel de « portion » est écrit à la main en cinq endroits, dans trois zones
