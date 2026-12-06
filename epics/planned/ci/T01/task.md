@@ -1,7 +1,7 @@
 # Task: Vérifier chaque branche et chaque PR avec GitHub Actions
 
 ## Meta
-- status: planned
+- status: in_progress
 - type: chore
 - ceremony: lite
 - ceremony_reason: auto — configuration de CI, aucun écran ni code produit touché ; la preuve est le workflow qui passe
