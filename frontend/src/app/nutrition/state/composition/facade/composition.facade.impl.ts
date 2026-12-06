@@ -2,7 +2,7 @@ import { Injectable, computed, inject } from '@angular/core';
 import { AppError, HttpStatus, LastWins, appError } from '@app/shared-state/core';
 import { CompositionRepository } from '../data/composition.repository';
 import { ApiErrorCode, Choice } from '../model/composition.model';
-import { searchText } from '../model/composition.validators';
+import { hasSearchWord, searchText } from '../model/composition.validators';
 import { CompositionStore } from '../store/composition.store';
 import { CompositionFacade } from './composition.facade';
 
@@ -59,7 +59,8 @@ export class CompositionFacadeImpl extends CompositionFacade {
   search(text: string): void {
     const q = searchText(text);
     const signal = this.searching.next();
-    if (!q) {
+    // nothing the API can search (« (T45) », « - », an emoji alone): not sent, the picker asks for a food name
+    if (!hasSearchWord(q)) {
       this.store.clearFoods();
       return;
     }

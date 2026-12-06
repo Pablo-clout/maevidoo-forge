@@ -234,14 +234,22 @@ describe('Nutrition screen', () => {
     facade.statusFoods.set('idle');
     await stable();
     expect(p.text()).toContain(text('nutrition.picker.blank'));
-    facade.foods.set([{ code: '1', name: 'Farine T80' }]);
+    facade.foods.set([
+      { code: '1', name: 'Farine T80' },
+      { code: '2', name: 'Farine T110' },
+    ]);
     facade.statusFoods.set('success');
-    facade.statusChoice.set('loading');
+    facade.save = (choice) => {
+      facade.calls.push({ intent: 'save', args: [choice] });
+      return new Promise<boolean>(() => undefined); // still being saved
+    };
     await stable();
-    const food = button(p.element, 'Farine T80');
-    expect(food.isDisabled()).toBe(true);
-    food.press();
-    expect(facade.callsOf('save')).toEqual([]);
+    button(p.element, 'Farine T80').press();
+    await stable();
+    const other = button(p.element, 'Farine T110');
+    expect(other.isDisabled()).toBe(true);
+    other.press();
+    expect(facade.callsOf('save')).toEqual([[{ ingredient: 'farine', foodCode: '1' }]]);
   });
 
   // AC-5
@@ -412,7 +420,9 @@ describe('Nutrition screen', () => {
   it('a value with no data at all is written "—", without the asterisk', async () => {
     const { root } = await open('/nutrition/7', NutritionContainer, {
       ...loaded,
-      composition: composition({ perServing: nutrients({ fibre: { value: 0, complete: false }, salt: { value: 0, complete: true } }) }),
+      composition: composition({
+        perServing: nutrients({ fibre: { value: 0, complete: false, known: false }, salt: { value: 0, complete: true, known: true } }),
+      }),
     });
     const rows = values(root);
     expect(rows[6]).toBe(`${nutrient('fibre')}: ${text('nutrition.unknownValue')}${text('nutrition.unknownValueLabel')}`); // shown | read
@@ -422,6 +432,26 @@ describe('Nutrition screen', () => {
     const fibre = root.querySelectorAll('dl.values .value dd')[6];
     expect(fibre.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('—');
     expect(clean(fibre.querySelector('.visuellement-cache')?.textContent)).toBe(text('nutrition.unknownValueLabel'));
+  });
+
+  // nutrition/T04 mend N2: « — » follows the API's `known`, not the value 0
+  it('a rounded 0 beside a known food is "0,0 g *", not "—"', async () => {
+    const { root } = await open('/nutrition/7', NutritionContainer, {
+      ...loaded,
+      composition: composition({ perServing: nutrients({ fibre: { value: 0, complete: false, known: true } }) }),
+    });
+    expect(values(root)[6]).toContain(g(0));
+    expect(values(root)[6]).toContain(text('nutrition.incompleteMark'));
+    expect(root.querySelector('.note')).not.toBeNull();
+  });
+
+  it('a recipe with no counted ingredient: every value is "—", no asterisk note', async () => {
+    const unknown = { value: 0, complete: true, known: false };
+    const keys = ['energyKcal', 'protein', 'carbohydrates', 'sugars', 'fat', 'saturatedFat', 'fibre', 'salt'];
+    const none = nutrients(Object.fromEntries(keys.map((key) => [key, unknown])));
+    const { root } = await open('/nutrition/7', NutritionContainer, { ...loaded, composition: composition({ perServing: none, total: none }) });
+    expect(values(root).every((row) => row.endsWith(`${text('nutrition.unknownValue')}${text('nutrition.unknownValueLabel')}`))).toBe(true);
+    expect(root.querySelector('.note')).toBeNull();
   });
 
   // nutrition/T04 AC-2 (C-31): a name the API's search refuses opens the picker with nothing to search
@@ -489,6 +519,49 @@ describe('Nutrition screen', () => {
     await stable();
     expect(p.isOpen()).toBe(true);
     expect(p.title()).toBe(text('nutrition.picker.title', { name: 'sel' }));
+  });
+
+  // nutrition/T04 mend N4: the second picker is not "Saving…" for the first; a pick in it waits its turn, then is sent
+  it('a pick in a second picker while the first one saves: no "Saving…" of the first, sent once the first is done', async () => {
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, {
+      ...loaded,
+      statusFoods: 'success',
+      foods: [{ code: '9440', name: 'Farine T45' }],
+    });
+    const pending: ((done: boolean) => void)[] = [];
+    facade.save = (choice) => {
+      facade.calls.push({ intent: 'save', args: [choice] });
+      facade.statusChoice.set('loading');
+      return new Promise<boolean>((ok) => pending.push(ok));
+    };
+    const status = (p: ReturnType<typeof panel>) => clean(p.element.querySelector('.picker__saving')?.textContent);
+    ingredientButton(root, 0).click();
+    await stable();
+    const p = panel(root);
+    button(p.element, 'Farine T45').press();
+    await stable();
+    expect(status(p)).toBe(text('nutrition.picker.saving'));
+    p.close().press();
+    await stable();
+    ingredientButton(root, 2).click();
+    await stable();
+    expect(p.title()).toBe(text('nutrition.picker.title', { name: 'sel' }));
+    expect(status(p)).toBe('');
+    const food = button(p.element, 'Farine T45');
+    expect(food.isDisabled()).toBe(false);
+    food.press();
+    await stable();
+    // its own pick is now the one being saved; it waits for the first
+    expect(status(p)).toBe(text('nutrition.picker.saving'));
+    expect(facade.callsOf('save')).toEqual([[{ ingredient: 'farine', foodCode: '9440' }]]);
+    facade.statusChoice.set('success');
+    pending[0](true);
+    await vi.waitFor(() => expect(facade.callsOf('save')).toHaveLength(2));
+    expect(facade.callsOf('save')[1]).toEqual([{ ingredient: 'sel', foodCode: '9440' }]);
+    expect(p.isOpen()).toBe(true);
+    facade.statusChoice.set('success');
+    pending[1](true);
+    await vi.waitFor(() => expect(p.isOpen()).toBe(false));
   });
 
   it('leaving the screen forgets the recipe', async () => {

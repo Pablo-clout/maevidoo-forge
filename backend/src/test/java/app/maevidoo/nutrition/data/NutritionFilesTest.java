@@ -43,9 +43,15 @@ class NutritionFilesTest {
     // nutrition/T04 AC-1: the notes asked for by the owner are in the file
     @Test
     void noteWords() {
-        assertThat(NutritionFiles.readNoteWords()).contains("facultatif", "optionnel", "environ", "pour", "selon", "au goût");
+        assertThat(NutritionFiles.noteWords()).contains("facultatif", "optionnel", "environ", "pour", "selon", "au goût");
         assertThat(FILES.unitFoods()).allSatisfy(u -> assertThat(FILES.units().stream().map(UnitWeight::unit))
                 .as(u.ingredient()).contains(u.unit()));
+    }
+
+    // nutrition/T04 mend N7: the units are read once, for the component and the static choice key alike
+    @Test
+    void theUnitsAreReadOnce() {
+        assertThat(new NutritionFiles().units()).isSameAs(FILES.units()).isSameAs(NutritionFiles.sharedUnits());
     }
 
     private static void assertNamesMatch(String path, List<String> header, int codeColumn, int nameColumn) {

@@ -23,10 +23,14 @@ export interface Food {
   readonly name: string;
 }
 
-/** One value: `complete` is false when a counted food has no value for it in the table. */
+/**
+ * One value: `complete` is false when a counted food has no value for it in the table; `known` is false
+ * when no counted food has one (none of them, or nothing counted): the value is then unknown, not 0.
+ */
 export interface Amount {
   readonly value: number;
   readonly complete: boolean;
+  readonly known: boolean;
 }
 
 /** The values of a nutrition label: energy in kcal, the others in grams. */

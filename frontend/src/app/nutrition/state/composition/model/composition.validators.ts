@@ -30,11 +30,11 @@ export function isCounted(ingredient: IngredientComposition): boolean {
 }
 
 /**
- * Whether a value is unknown: incomplete and nothing counted for it (no counted food has a value for that
- * nutrient). It is written "—", never "0 g *" (nutrition/T04 AC-3).
+ * Whether a value is unknown: no counted food has a value for that nutrient (the API's `known`), or nothing
+ * is counted at all. It is written "—", never "0 g *" (nutrition/T04 AC-3); a known 0 stays a value.
  */
 export function isUnknown(amount: Amount): boolean {
-  return !amount.complete && amount.value === 0;
+  return !amount.known;
 }
 
 const GRAPHEMES = new Intl.Segmenter('fr', { granularity: 'grapheme' });
@@ -60,13 +60,21 @@ const BRACKET = /\([^)]*\)?/g;
 const WORD = /[\p{L}\p{N}]/u;
 
 /**
+ * Whether the API's search has a word to look for in a text: a letter or a digit outside its brackets.
+ * « (T45) », « () », « - » or an emoji alone have none: the API would answer `required`.
+ */
+export function hasSearchWord(text: string): boolean {
+  return WORD.test(text.replace(BRACKET, ' '));
+}
+
+/**
  * The search a food picker starts with for an ingredient name: its `searchText`, or nothing when the
  * API would refuse it — a name with no word outside its brackets (« (facultatif) », « () »), which the
  * API's search reads as empty (`required`).
  */
 export function prefillText(name: string): string {
   const text = searchText(name);
-  return WORD.test(text.replace(BRACKET, ' ')) ? text : '';
+  return hasSearchWord(text) ? text : '';
 }
 
 /** The words of a unit as the API compares them (units.csv): folded, dots removed, without a plural s/x. */

@@ -1,7 +1,15 @@
 import { IngredientComposition, Nutrients } from './composition.model';
-import { NUTRIENT_ROWS, isCounted, isGramUnit, isUnknown, prefillText, searchText } from './composition.validators';
+import { NUTRIENT_ROWS, hasSearchWord, isCounted, isGramUnit, isUnknown, prefillText, searchText } from './composition.validators';
 
-const amount = (value: number, complete = true) => ({ value, complete });
+/** The API's units, read from the repository (the specs run in Node, from frontend/). */
+const UNITS_CSV = '../backend/src/main/resources/nutrition/units.csv';
+/** Node's file reading, imported at run time: the specs are typed for the browser, not for Node. */
+async function readText(path: string): Promise<string> {
+  const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync(path: string, encoding: 'utf8'): string };
+  return fs.readFileSync(path, 'utf8');
+}
+
+const amount = (value: number, complete = true, known = true) => ({ value, complete, known });
 const nutrients = (over: Partial<Nutrients> = {}): Nutrients => ({
   energyKcal: amount(100),
   protein: amount(1),
@@ -47,11 +55,13 @@ describe('nutrition screen rules', () => {
     expect(isCounted(line({ food: null, matchedBy: 'none', grams: null }))).toBe(false);
   });
 
-  // nutrition/T04 AC-3: incomplete with nothing counted = unknown; incomplete with a value = a value with "*"
-  it('a value is unknown when incomplete and nothing is counted for it', () => {
+  // nutrition/T04 AC-3 (mend N2): unknown is the API's `known: false`, never guessed from the value
+  it('a value is unknown when no counted food has a value for it', () => {
     expect(isUnknown(nutrients().fibre)).toBe(false);
-    expect(isUnknown(amount(0, false))).toBe(true);
+    expect(isUnknown(amount(0, false, false))).toBe(true);
+    expect(isUnknown(amount(0, true, false))).toBe(true); // nothing counted at all
     expect(isUnknown(amount(1.2, false))).toBe(false);
+    expect(isUnknown(amount(0, false))).toBe(false); // a rounded 0.0 beside a food with no value: a value with "*"
     expect(isUnknown(amount(0, true))).toBe(false); // a known zero (salt of sugar) is written 0
   });
 
@@ -62,6 +72,25 @@ describe('nutrition screen rules', () => {
     }
     for (const unit of [null, '', 'kg', 'mg', 'gousse', 'gs', 'ml']) {
       expect(isGramUnit(unit), String(unit)).toBe(false);
+    }
+  });
+
+  // nutrition/T04 mend N3: a text the API's search reads as empty has no search word
+  it('a search word is a letter or a digit outside the brackets', () => {
+    for (const text of ['farine', 'farine (T45)', '45', 'sel !']) expect(hasSearchWord(text), text).toBe(true);
+    for (const text of ['', '(T45)', '()', '-', '🍓', '( facultatif ) (sel)', '\u0301', '(farine']) expect(hasSearchWord(text), text).toBe(false);
+  });
+
+  // nutrition/T04 mend N8: the gram units are those of the API's units.csv (exact, 1 g), read as the API reads them
+  it('the gram units are exactly the exact 1 g lines of units.csv', async () => {
+    const rows = (await readText(UNITS_CSV))
+      .split('\n')
+      .filter((line) => line.trim() !== '' && !line.startsWith('#'))
+      .slice(1) // the header
+      .map((line) => line.split(','));
+    expect(rows.length).toBeGreaterThan(10);
+    for (const [unit, grams, weight] of rows) {
+      expect(isGramUnit(unit), unit).toBe(Number(grams) === 1 && weight.trim() === 'exact');
     }
   });
 

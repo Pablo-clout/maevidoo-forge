@@ -64,3 +64,33 @@ Commandes (sur le travail fini) :
 
 Voisins (app lancée : API 8320 + `ng serve` 4320, arrêtés par PID ensuite ; base `backend/data` supprimée) : écran nutrition ouvert, bascule portion/recette, sélecteur ouvert/fermé, recherche — e2e existants verts avant → après.
 Probe UI (360, 390, 1280 ; pas d'échelle d'espacement dans le projet) : recettes normales 0 High, 0 Medium ; sélecteur « (facultatif) » 0 High, 0 Medium ; nom le plus long (120 caractères, mots sans espace de 99/113 lettres) 2 à 4 Medium `squeezed-text` sur le titre de recette, la ligne d'ingrédient et le titre du panneau — gardés : un mot ininterrompu de 100 lettres doit se couper, éléments non touchés par cette tâche. 0 erreur de page partout ; la recherche pré-remplie de 99 lettres + emoji répond (plus d'attente sans fin).
+
+### Mend
+Agent frais lancé pour la reprise (l'auteur n'est plus là) : lus code-fix-round.md, code.md, task.md, notes.md, review.md, docs/api-nutrition.md, packs java et angular (architecture, coding-standard).
+
+**Plan (mend).** N1 `NameWords.withoutNotes` coupe une parenthèse aux virgules (pas entre deux chiffres) et n'ôte que les parties note ; N2 champ `known` dans `Amount` (back, DTO, modèle, simulation e2e), `isUnknown` lit `known` ; N3 `hasSearchWord` dans les règles, la façade n'envoie pas une recherche sans mot ; N4 le conteneur tient « qui enregistre » par session de sélecteur et met les envois en file ; N5 `InputText.isText` ; N6 403 dans le contrat ; N7 `NutritionFiles.Shared` (lecture unique) ; N8 vitest qui lit `units.csv`.
+
+**Code handoff (mend).**
+- N1 fixed — une partie est une note seulement si elle **commence** par un mot de `note-words.csv` ou **est** une quantité + unité (« 200 g », « 50g », « 1,5 l », « 1 c. à soupe ») ; les autres parties restent : « sucre (glace, pour décorer) » → `sucre glace` ; « farine (T45 de préférence) », « chocolat (noir pour pâtisserie) », « beurre (50 g ramolli) » restent des variantes entières. Contrat § Ingredient name key, javadoc d'`IngredientKey` et de `NameWords`, en-tête de `note-words.csv`, README des données, `keyOf` de la simulation e2e alignés.
+- N2 fixed — `Amount.known` (false quand aucun aliment compté n'a de valeur pour ce nutriment, y compris sans aucun ingrédient compté ; `complete` inchangé). L'écran écrit « — » sur `known: false`, plus sur `value === 0` : un 0 connu reste « 0,0 g », avec « * » s'il est incomplet. § Values réécrit (la ligne fausse retirée).
+- N3 fixed — `hasSearchWord` (lettre ou chiffre hors parenthèses, la règle de l'API) : la façade n'envoie pas « (T45) », « - », « () », « 🍓 » ; état `idle` → le sélecteur affiche « Tapez le nom d'un aliment. », pas d'erreur. `prefillText` s'appuie dessus.
+- N4 fixed (« ça marche ») — `saving` du sélecteur = la session qui a envoyé (`savingFor === pickerSession`) : le second sélecteur n'affiche pas « Enregistrement… » du premier ; un choix fait dedans attend la fin du premier (file `queue`), puis part ; la façade continue d'en prendre un à la fois. decided for you: le choix du second sélecteur est envoyé après le premier plutôt que refusé avec un message (undo : remettre le retour anticipé de `send` et un message).
+- N5 fixed — copie `NutritionValidator.isText` supprimée, les quatre appels passent par `InputText.isText` (prend la règle U+001C–U+001F de l'autre mend sans rien de plus).
+- N6 fixed — POST composition, PUT et DELETE choices listent 403 `forbidden_origin`, avec un paragraphe « Origin of a write » qui renvoie à `api-recipes.md`.
+- N7 fixed — `NutritionFiles` lit `units.csv` et `note-words.csv` une fois par exécution dans `Shared` ; le composant (`units()`) et la clé statique (`sharedUnits()`, `noteWords()`) partagent les mêmes listes ; `NameWords` ne lit plus de fichier (`readUnits`/`readNoteWords` supprimés). Test : `units()` du composant est la même liste que `sharedUnits()`.
+- N8 fixed — vitest `the gram units are exactly the exact 1 g lines of units.csv` : lit `backend/src/main/resources/nutrition/units.csv` et vérifie, ligne par ligne, `isGramUnit(unit) === (grams 1 et exact)` (épingle `GRAM_UNITS` et `unitWords`).
+- `composition.repository.ts` pas touché (helper de l'autre mend).
+
+exposes (changement) : `Amount.known` (contrat HTTP, modèle front `Amount`) ; front `hasSearchWord` ; back `NutritionFiles.sharedUnits()`, `NutritionFiles.noteWords()` remplacent `readUnits()`, `readNoteWords()` ; `NutritionValidator.isText` retiré.
+
+**Self-check (mend).**
+- `mvn -f backend/pom.xml verify` → BUILD SUCCESS, 356 tests, 0 échec.
+- `npm --prefix frontend test` → 34 fichiers, 366 tests verts ; `npm run lint` → « All files pass linting » ; `npm run build` → bundle généré ; `node tools/areas-check.mjs` → OK.
+- e2e nutrition (`playwright.local.config.ts` sur 4320, supprimé ensuite ; serveur arrêté par Playwright) → 8/8 verts, dont le nouveau « a note in a bracket leaves its variant; a recipe with nothing counted shows « — » ».
+- Tests vus rouges sur l'ancien code : conteneur N4 (« Saving… » du premier, choix jeté), test « ignores presses while saving » réécrit, façade N3 (recherche « (T45) » envoyée).
+- N1 : `IngredientKeyTest.onlyThePartsOfABracketThatAreNotesAreLeftOut` (+ les anciens cas toujours verts) ; e2e : choix sur « sel (fin, pour la pâte) » stocké sous `sel fin`.
+- N2 : API `linesNotCounted` (`known: false`), `aValueIsKnownWhenACountedFoodHasIt` (sel : 0 kcal connu), `aMissingValueMakesTheNutrientIncomplete` (mungo seul : sucres inconnus ; mungo + sucre : connus, incomplets) ; specs conteneur « a rounded 0 beside a known food is "0,0 g *" » et « no counted ingredient: every value is "—" » ; e2e recette sans ingrédient compté → « — ».
+- N3 : spec façade (aucun appel pour « (T45) », « - », « () », « 🍓 »…), spec `hasSearchWord`, e2e : « (T45) » tapé → indice « Tapez le nom d'un aliment. », aucun GET `/foods`, pas d'erreur.
+- N4 : spec conteneur « a pick in a second picker while the first one saves » (pas de « Enregistrement… » hérité ; le choix part après le premier, le panneau se ferme ensuite).
+- N7 : `NutritionFilesTest.theUnitsAreReadOnce`. N8 : vitest ci-dessus.
+- Probe UI non relancé : seuls changent le texte d'une valeur (« — » déjà mesuré) et l'état du statut d'enregistrement ; e2e de mise en page (320/390/1280) verts.

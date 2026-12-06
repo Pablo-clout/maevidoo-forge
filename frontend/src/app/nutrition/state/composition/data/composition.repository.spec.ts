@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { CompositionRepository } from './composition.repository';
 
-const amount = (value: number, complete = true) => ({ value, complete });
+const amount = (value: number, complete = true, known = true) => ({ value, complete, known });
 const nutrients = {
   energyKcal: amount(523),
   protein: amount(12.3),
@@ -80,7 +80,7 @@ describe('CompositionRepository', () => {
     const composition = await composed;
     expect(composition.ingredients[0].food).toEqual({ code: '9410', name: 'Farine de blé' });
     expect(composition.ingredients[1]).toEqual({ name: 'sel', food: null, matchedBy: 'none', grams: null, weight: 'unknown' });
-    expect(composition.perServing.saturatedFat).toEqual({ value: 8.5, complete: false });
+    expect(composition.perServing.saturatedFat).toEqual({ value: 8.5, complete: false, known: true });
     expect(composition.uncounted).toBe(1);
     expect(composition.estimated).toBe(false);
   });

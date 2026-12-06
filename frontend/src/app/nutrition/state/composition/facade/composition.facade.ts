@@ -30,7 +30,10 @@ export abstract class CompositionFacade {
   abstract select(id: number): void;
   /** Computes the composition of the recipe opened again (after a failure, or a new choice). */
   abstract load(): void;
-  /** Searches the foods whose name holds the words of `text` (latest search wins); a blank text clears them. */
+  /**
+   * Searches the foods whose name holds the words of `text` (latest search wins); a text with no word the API
+   * can search (blank, « (T45) », « - », an emoji alone) is not sent and clears them.
+   */
   abstract search(text: string): void;
   /**
    * Keeps `choice` as the food of that ingredient name, for every recipe, then computes the
