@@ -8,7 +8,7 @@
 - kind: proposal · size: M
 - where: `backend/src/main/java/app/maevidoo/nutrition/business/IngredientKey.java:24-26` vs `FoodMatcher.java:127-147`; `NutritionService.java:60-71`
 - check: composition `farine (T45)`, `farine (T110)`, `farine` → 9440/9436/9436 ; `PUT /api/nutrition/choices {"ingredient":"farine (T110)","foodCode":"9410"}` → les trois à 9410
-- status: accepted 2026-12-06 — Pablo : « je veux séparer les variantes » (remplace le choix « clé sans parenthèses » de nutrition/T01) ; à faire par une tâche /forge (changement de contrat + migration des clés)
+- status: fixed 2d41ea1 (nutrition/T03) — la clé garde les mots entre parenthèses, sans repli ni migration
 - first seen: 2026-12-04 · last seen: 2026-12-04
 
 ## Réserve — nettoyée par les tâches qui passent ici
@@ -24,7 +24,7 @@
 - kind: defect · size: S
 - where: `nutrition/state/composition/model/composition.validators.ts:42` (`slice(0,100)` coupe un emoji); `facade.impl` `search` (`:66-67`, pas de `catch`); `NutritionValidator.java:80-83` (`(facultatif)` → `required`)
 - check: ingrédient `(facultatif)` → ouvrir le sélecteur ; nom de 99 caractères + emoji → attente sans fin
-- status: backlog
+- status: backlog — depuis nutrition/T03, « (facultatif) » a une clé de choix (PUT 200) mais `/foods` répond toujours `required` : la moitié « choix » du constat n'est plus vraie
 - first seen: 2026-12-04
 
 ### C-32 · Basse — Fermer un sélecteur pendant un enregistrement puis en ouvrir un autre : l'ancien enregistrement agit sur le nouveau

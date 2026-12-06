@@ -16,7 +16,7 @@
 - kind: debt · size: S
 - where: pas de `.github/workflows/`, pas de hook git ; `forge/project.md:22` (`test` sans lint, `areas-check`, e2e); `frontend/package.json` sans `engines`
 - check: `ls .github .git/hooks`
-- status: accepted 2026-12-06 — Pablo : « égal » ; choisi : un workflow GitHub Actions (visible sur chaque PR, rien à installer sur sa machine ; annuler : supprimer le workflow et mettre un hook `pre-push`)
+- status: fixed 75c1eae (ci/T01) — Pablo : « égal » ; choisi : un workflow GitHub Actions (visible sur chaque PR, rien à installer sur sa machine ; annuler : supprimer le workflow et mettre un hook `pre-push`)
 - first seen: 2026-12-04 · last seen: 2026-12-04
 
 ### P-1 · Proposition — Un contrat d'API écrit une fois, par le backend, lu par le front
