@@ -28,7 +28,7 @@ describe('reading a recipe on a photo (model)', () => {
     expect(offered).toEqual(['noRecipe', 'unavailable', 'failed']);
   });
 
-  it('the app waits for each reader its server timeout and 30 s: 150 s for Ollama, 90 s for Claude', () => {
-    expect(READING_TIMEOUT_MS).toEqual({ ollama: 150_000, claude: 90_000 });
+  it('the app waits for each reader its server timeout and 30 s: 150 s for Ollama, 120 s for Claude', () => {
+    expect(READING_TIMEOUT_MS).toEqual({ ollama: 150_000, claude: 120_000 });
   });
 });

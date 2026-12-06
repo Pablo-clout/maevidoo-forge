@@ -143,8 +143,8 @@
     "import": {
       "action": "Importer depuis une photo",
       "hint": "Une page de livre ou une recette écrite à la main : le formulaire est rempli avec ce qui est lu.",
-      "reading": "Lecture de la recette sur la photo… Cela prend souvent 10 à 30 secondes.",
-      "cancel": "Annuler",
+      "reading": "Lecture de la recette sur la photo… Cela peut prendre jusqu'à deux minutes.",
+      "cancel": "Annuler la lecture",
       "cancelName": "Annuler la lecture de la photo",
       "read": "Recette lue sur la photo. Vérifiez chaque champ avant d'enregistrer.",
       "replace": {
@@ -159,6 +159,7 @@
         "tooLarge": "Cette photo est trop lourde ({{size}} Mo au plus). Choisissez-en une autre.",
         "noRecipe": "Aucune recette lue sur cette photo. Essayez avec une photo plus nette, la recette bien cadrée.",
         "unavailable": "L'import par photo n'est pas configuré. Vous pouvez saisir la recette à la main.",
+        "ollamaUnavailable": "La lecture sur votre PC n'est pas configurée.",
         "failed": "La lecture a échoué, réessayez."
       },
       "claude": {

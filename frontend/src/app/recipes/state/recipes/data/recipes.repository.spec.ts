@@ -191,7 +191,7 @@ describe('RecipesRepository', () => {
 
   it.each([
     ['ollama', 150_000],
-    ['claude', 90_000],
+    ['claude', 120_000],
   ] as const)('a reading by %s answered after %i ms fails as unanswered', async (reader, limit) => {
     vi.useFakeTimers();
     try {

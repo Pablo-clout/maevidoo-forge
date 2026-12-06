@@ -13,6 +13,7 @@ const T = {
   name: text('form.name'),
   step: (n: number) => text('form.step', { number: n }),
   save: text('form.save'),
+  cancel: text('form.cancel'),
 };
 
 async function openNew() {
@@ -371,12 +372,17 @@ describe('New recipe: import from a photo', () => {
     expect(waiting[0].role()).toBe('status');
     expect(button(root, IMPORT).isBusy()).toBe(true);
     expect(root.querySelector('form')!.hasAttribute('inert')).toBe(true);
-    expect(root.querySelector('ui-bar-actions')!.hasAttribute('inert')).toBe(true);
+    // review F1f: the bar is seen and announced unavailable — never a live-looking « Enregistrer »
+    expect(root.querySelector('ui-bar-actions')!.hasAttribute('inert')).toBe(false);
+    expect(button(root, T.save).isDisabled()).toBe(true);
+    expect(button(root, T.cancel).isDisabled()).toBe(true);
 
     reading.end(readDraft);
     await stable();
     await vi.waitFor(() => expect(field(root, T.title).value()).toBe('Tarte aux pommes'));
     expect(root.querySelector('form')!.hasAttribute('inert')).toBe(false);
+    expect(button(root, T.save).isDisabled()).toBe(false);
+    expect(button(root, T.cancel).isDisabled()).toBe(false);
     expect(field(root, T.servings).value()).toBe('6');
     expect(selectField(root, text('form.category')).value()).toBe('dessert');
     expect(fields(root, T.quantity).map((f) => f.value())).toEqual(['0,5', '']);
@@ -409,13 +415,21 @@ describe('New recipe: import from a photo', () => {
   });
 
   // AC-2
-  it('« Annuler » stops the wait: the form stays as it was, the focus goes back to the action', async () => {
-    const { root, facade, stable } = await openNew();
+  it('« Annuler la lecture » stops the wait: the form stays as it was, the focus goes back to the action', async () => {
+    const { root, facade, router, stable } = await openNew();
     const reading = pendingReading(facade);
     choose(root, photo);
     await stable();
     const cancel = button(root, text('form.import.cancelName'));
-    expect(cancel.text()).toBe(text('form.import.cancel'));
+    // review F1f: the reading's cancel is not the bar's « Annuler » (which leaves the screen)
+    expect(cancel.text()).toBe('Annuler la lecture');
+    expect(cancel.text()).not.toBe(text('form.cancel'));
+    // the bar's actions are ignored while reading: nothing saved, the screen not left
+    button(root, T.save).press();
+    button(root, T.cancel).press();
+    await stable();
+    expect(facade.callsOf('save')).toHaveLength(0);
+    expect(router.url).toBe('/recipes/new');
     cancel.press();
     expect(facade.callsOf('cancelReading')).toHaveLength(1);
     // the real facade resolves null and goes back to idle
@@ -525,7 +539,8 @@ describe('New recipe: import from a photo', () => {
         const shown = messages(root);
         expect(shown).toHaveLength(1);
         expect(shown[0].role()).toBe('alert');
-        expect(shown[0].text()).toContain(text('form.import.failure.' + failure));
+        // Ollama « not configured » is said as the reading on the PC: the import itself still works with Claude
+        expect(shown[0].text()).toContain(text('form.import.failure.' + (failure === 'unavailable' ? 'ollamaUnavailable' : failure)));
         expect(shown[0].text()).toContain(text('form.import.claude.question'));
         expect(shown[0].text()).toContain(text('form.import.claude.notice'));
         expect(button(root, ACCEPT).text()).toBe(ACCEPT);
@@ -595,6 +610,19 @@ describe('New recipe: import from a photo', () => {
       expect(field(root, T.title).value()).toBe('Ma tarte');
       expect(button(root, IMPORT).hasFocus()).toBe(true);
     });
+
+    // review F1w: « not configured » then « Lire avec Claude à la place ? » no longer contradict each other
+    it('Ollama not configured (503): said as the reading on the PC, never as the whole import; kept after « Non »', async () => {
+      const { root, facade, stable } = await ollamaFailed('unavailable');
+      const said = messages(root)[0].text();
+      expect(said).toContain("La lecture sur votre PC n'est pas configurée.");
+      expect(said).not.toContain(text('form.import.failure.unavailable'));
+      button(root, DECLINE).press();
+      facade.offerClaude.set(false);
+      await stable();
+      expect(messages(root).map((m) => m.text())).toEqual([text('form.import.failure.ollamaUnavailable')]);
+    });
+
   });
 
   it('the texts of the failures say what the contract asks', () => {

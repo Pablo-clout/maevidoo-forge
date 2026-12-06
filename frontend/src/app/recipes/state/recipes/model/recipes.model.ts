@@ -244,11 +244,11 @@ export type ReadingReader = (typeof ReadingReader)[keyof typeof ReadingReader];
 
 /**
  * The longest the app waits for a reading, per reader: the server's timeout for that reader (120 s
- * for Ollama, 60 s for Claude) and a margin of 30 s.
+ * for Ollama, 90 s for Claude) and a margin of 30 s.
  */
 export const READING_TIMEOUT_MS: Readonly<Record<ReadingReader, number>> = {
   ollama: 150_000,
-  claude: 90_000,
+  claude: 120_000,
 };
 
 /** Codes of a failed reading — the API's `code` of a 422 and a 503. */
