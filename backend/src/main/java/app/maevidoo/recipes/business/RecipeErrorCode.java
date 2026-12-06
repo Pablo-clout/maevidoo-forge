@@ -8,7 +8,16 @@ public enum RecipeErrorCode implements ErrorCode {
     RECIPE_NOT_FOUND("recipe_not_found", ErrorKind.NOT_FOUND,
             "error.recipe_not_found.title", "error.recipe_not_found.detail"),
     PHOTO_NOT_FOUND("photo_not_found", ErrorKind.NOT_FOUND,
-            "error.photo_not_found.title", "error.photo_not_found.detail");
+            "error.photo_not_found.title", "error.photo_not_found.detail"),
+    /** A photo was read, but neither a title, an ingredient nor a step was found on it. */
+    NO_RECIPE_FOUND("no_recipe_found", ErrorKind.UNPROCESSABLE,
+            "error.no_recipe_found.title", "error.no_recipe_found.detail"),
+    /** The reading service failed, refused the photo, answered something unreadable or was too slow. */
+    READING_FAILED("reading_failed", ErrorKind.UPSTREAM_FAILED,
+            "error.reading_failed.title", "error.reading_failed.detail"),
+    /** Reading photos is off on this server: no API key configured. */
+    READING_UNAVAILABLE("reading_unavailable", ErrorKind.UNAVAILABLE,
+            "error.reading_unavailable.title", "error.reading_unavailable.detail");
 
     private final String code;
     private final ErrorKind kind;

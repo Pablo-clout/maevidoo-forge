@@ -128,5 +128,5 @@
 - kind: debt · size: S
 - where: `recipes.mapper.spec.ts:7,25` (`versAppError`, `versInputDto`); `new-container.ts:14`; `recipes.dto.ts:4` / `recipes.mapper.ts:11` (`RecipeResumeDto`/`toResume` alors que `docs/api-recipes.md:25` dit `RecipeSummary`)
 - check: `grep -rn "vers\|Resume" frontend/src/app/recipes`
-- status: backlog
+- status: fixed 2026-12-06 (import-photo/T02) — `toAppError`/`toInputDto` in the mapper spec, the comment of `new-container.ts`, `RecipeSummaryDto`/`toSummary`
 - first seen: 2026-12-04

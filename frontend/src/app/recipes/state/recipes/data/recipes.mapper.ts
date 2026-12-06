@@ -1,14 +1,27 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { AppError, FieldErrorOf, appError } from '@app/shared-state/core';
-import { DEFAULT_CATEGORY, PhotoRef, Recipe, RecipeCategory, RecipePage, RecipeSummary, RecipeInput, TagSummary, isRecipeCategory } from '../model/recipes.model';
-import { PhotoListDto, PhotoRefDto, RecipeDto, RecipePageDto, RecipeResumeDto, RecipeInputDto, TagPageDto } from './recipes.dto';
+import {
+  DEFAULT_CATEGORY,
+  DEFAULT_SERVINGS,
+  PhotoRef,
+  Recipe,
+  RecipeCategory,
+  RecipePage,
+  RecipeReading,
+  RecipeSummary,
+  RecipeInput,
+  TagSummary,
+  isRecipeCategory,
+} from '../model/recipes.model';
+import { DraftRecipe, EMPTY_INGREDIENT_LINE, quantityText } from '../model/recipes.validators';
+import { PhotoListDto, PhotoRefDto, RecipeDto, RecipePageDto, RecipeReadingDto, RecipeSummaryDto, RecipeInputDto, TagPageDto } from './recipes.dto';
 
 /** A category code the app does not know yet (a newer API) reads as the default one rather than breaking. */
 function toCategory(code: string): RecipeCategory {
   return isRecipeCategory(code) ? code : DEFAULT_CATEGORY;
 }
 
-export function toResume(dto: RecipeResumeDto): RecipeSummary {
+export function toSummary(dto: RecipeSummaryDto): RecipeSummary {
   return {
     id: dto.id,
     title: dto.title,
@@ -32,7 +45,7 @@ export function toTags(dto: TagPageDto): TagSummary[] {
 }
 
 export function toPage(dto: RecipePageDto): RecipePage {
-  return { items: dto.items.map(toResume), page: dto.page, hasMore: dto.page + 1 < dto.totalPages };
+  return { items: dto.items.map(toSummary), page: dto.page, hasMore: dto.page + 1 < dto.totalPages };
 }
 
 export function toRecipe(dto: RecipeDto): Recipe {
@@ -59,6 +72,37 @@ export function toInputDto(input: RecipeInput): RecipeInputDto {
     ingredients: input.ingredients.map((i) => ({ quantity: i.quantity, unit: i.unit, name: i.name })),
     steps: input.steps.map((e) => ({ text: e.text })),
     tags: [...input.tags],
+  };
+}
+
+/** The draft read on a photo; a category the app does not know reads as not read (null). */
+export function toReading(dto: RecipeReadingDto): RecipeReading {
+  return {
+    title: dto.title,
+    servings: dto.servings,
+    category: isRecipeCategory(dto.category) ? dto.category : null,
+    ingredients: dto.ingredients.map((i) => ({ quantity: i.quantity, unit: i.unit, name: i.name })),
+    steps: dto.steps.map((e) => ({ text: e.text })),
+    tags: [...dto.tags],
+  };
+}
+
+/**
+ * The "new recipe" form filled with a recipe read on a photo: what was not read is what an empty
+ * form holds — no title, 4 servings, the category « Plat », one empty ingredient or step row when
+ * none was read; quantities as the form shows them (decimal comma), as for an edit (`toDraft`).
+ */
+export function draftFromReading(reading: RecipeReading): DraftRecipe {
+  return {
+    title: reading.title ?? '',
+    servings: String(reading.servings ?? DEFAULT_SERVINGS),
+    category: reading.category ?? DEFAULT_CATEGORY,
+    ingredients:
+      reading.ingredients.length > 0
+        ? reading.ingredients.map((i) => ({ quantity: quantityText(i.quantity), unit: i.unit ?? '', name: i.name }))
+        : [EMPTY_INGREDIENT_LINE],
+    steps: reading.steps.length > 0 ? reading.steps.map((e) => e.text) : [''],
+    tags: [...reading.tags],
   };
 }
 

@@ -12,7 +12,7 @@ Base path: `/api/recipes`, JSON in UTF-8, field names in English camelCase. Date
 - Unknown fields in a request (`id`, `createdAt`, `version` in a POST…) are ignored, never a 400.
 - `Location` is relative (`/api/recipes/42`). The front end opens the created recipe by the `id` in the body; it does not read `Location`.
 - A non-numeric id in the path → 404, like an unknown id.
-- Errors: `type` is `about:blank`. The front end relies only on `status` (the dev proxy may answer 502/504 with plain text).
+- Errors: `type` is `about:blank`. The front end relies on `status`, and on `code` only where a route says so (the reading of a photo). The dev proxy may answer 502/504 with plain text and no `code` (the API is down or did not answer in time): the front end reads it as that status of the route (for a reading, a failed reading).
 - Lists are paged: `?page=` (from 0, default 0, at most 21 474 836) and `?size=` (1..100, default 20). A page past the end answers 200 with no `items`. A parameter out of range → 400 `invalid_input` with `out_of_range` on `page` or `size`; one that is not an integer (`abc`, `1.5`) → `format`. The front end asks for 20 at a time and shows "Voir plus de recettes" while `page + 1 < totalPages`.
 - The list is filtered by `?q=` (words of the search, at most 100 characters: every word must be found in the title, an ingredient name or a tag, case and accents ignored, `%` and `_` searched as typed), `?category=` (a category code) and `?tag=`, repeated for several tags (the recipes carrying every one of them; compared after cleaning, see Limits; more than 10 → `list_too_long` on `tag`). A blank or absent filter filters nothing. `q` too long → `too_long`; an unknown category → `format`.
 - `category` is one of `starter`, `main`, `side`, `dessert`, `breakfast`, `drink`, `other` (French labels in the front end's `fr.json` → `categories`). Required on create and edit. Recipes stored before it existed are `other`.
@@ -40,7 +40,8 @@ type RecipeInput = { title: string; servings: number; category: Category; ingred
 type RecipeEdit  = RecipeInput & { version: number };
 // ErrorBody (RFC 9457, Content-Type application/problem+json)
 type ErrorBody = { type: string; title: string; status: number; detail?: string;
-                code: string;   // recipe_not_found (404), stale_version (409), invalid_input (400), unreadable_request (400), internal_error (500)
+                code: string;   // recipe_not_found (404), stale_version (409), invalid_input (400), unreadable_request (400), internal_error (500),
+                                // no_recipe_found (422), reading_failed (502), reading_unavailable (503) — § Reading a recipe from a photo
                 errors?: { field: string; code: string; message: string }[] };   // 400 only; field = "title", "servings", "ingredients[2].name", "steps[0].text"
 ```
 
@@ -91,3 +92,58 @@ type PhotoSize = 'full' | 'thumbnail';
 **Not found.** An unknown recipe → 404 `recipe_not_found`; a photo id unknown or belonging to another recipe → 404 `photo_not_found`. A non-numeric id in the path → 404, like an unknown id.
 
 **Front end.** Before sending, the app redraws the chosen picture (camera or gallery) as a JPEG of at most 1600 px on its longest side (quality 0.85, orientation of the camera applied): a phone photo of 4 to 12 MB becomes a few hundred kB.
+
+## Reading a recipe from a photo
+
+> Added with the plan of import-photo/T01–T02 (2026-12-06); readers Ollama and Claude by import-photo/T03. Same conventions as above (errors as `ErrorBody`, the front end relies on `status` and `code` only).
+
+The cook takes (or picks) a photo of a recipe — a printed cookbook page or a handwritten sheet. The API has it read by a vision model — **Ollama** on the cook's own computer by default, or **Claude** (Anthropic API) when the cook asks for it — and answers a **draft**: the front end opens the "new recipe" form filled with it, the cook corrects it and saves it with `POST /api/recipes` as usual. **Nothing is stored** by this route: neither a recipe nor the photo.
+
+```ts
+type RecipeReading = {
+  title: string | null;          // null when not read
+  servings: number | null;       // integer 1..100, null when not read
+  category: Category | null;     // null when not read
+  ingredients: Ingredient[];     // { quantity: number | null; unit: string | null; name: string }, in the order read; [] when none
+  steps: Step[];                 // { text: string }, in the order read; [] when none
+  tags: string[];                // cleaned as stored tags; [] when none
+};
+```
+
+| Method | Path | Body | Success | Failures |
+|--------|------|------|---------|----------|
+| POST | `/api/recipes/readings?reader=ollama\|claude` | `multipart/form-data`, one part `file` | 200 `RecipeReading` | 400, 422, 502, 503 `ErrorBody` |
+
+**Reader** (`?reader=`, optional): `ollama` (the default when absent) or `claude`. Any other value (case included, empty included) → 400 `invalid_input` with `format` on `errors[].field` `reader`, checked before the file. The front end always reads with Ollama first and sends `reader=claude` only after the cook accepted it (the photo then leaves for Anthropic).
+
+**Failures.**
+- 400 `invalid_input`, on `errors[].field` `file`: `required` (no part, or empty), `format` (not a JPEG/PNG recognised by its content, or undecodable), `too_long` (over 5 MB, the multipart limit included) — the same rules and texts as a photo of a recipe (§ Photos of a recipe).
+- 422 `no_recipe_found`: the photo was read, but neither a title, an ingredient nor a step was found on it.
+- 502 `reading_failed`: the reader failed, refused the photo, answered something unusable, or took longer than its timeout. With Ollama also: the computer is unreachable or refuses the connection, or Ollama answered a status other than 2xx (404 when the model was not pulled).
+- 503 `reading_unavailable`: the reader asked for is not configured on the server (Ollama: empty or invalid url; Claude: no API key); the rest of the API works. The file is still checked first (a missing file is a 400).
+
+**Limits of the draft.** Every value of a `RecipeReading` is within § Limits, so the form never opens with a value the API would refuse without the cook having typed it. The server does not refuse what was read, it brings it within the limits: texts trimmed and cut to their maximum length (title 120, name 120, unit 20, step 2 000; never in the middle of a surrogate pair); lists cut to their maximum (100 ingredients, 100 steps, 10 tags) after blank lines are dropped; an ingredient without a name dropped; an empty unit → `null`; a quantity ≤ 0 or > 1 000 000 → `null`, more than 3 decimals → rounded half up (`null` when that gives 0); servings outside 1..100 or not whole → `null`; an unknown category → `null`; a tag holding commas split into several, each cleaned as stored tags (and cut to 30 characters), duplicates merged before the list is cut to 10. Texts stay in the language of the photo (no translation). What the photo does not say is `null` or `[]`: a draft may lack a title, servings, a category, ingredients or steps, which the form then asks for (save rules unchanged).
+
+**Duration.** A reading takes 5 to 30 s with Claude, often more with a local model; at most the timeout of the reader (Ollama 120 s, Claude 90 s by default; no retry on top of it). A computer that does not answer the connection (asleep, off) fails within the connect timeout (5 s), so Claude can be offered at once.
+
+**Cancel.** The reading runs off the request thread. When the client closes its connection (« Annuler », leaving the screen, closing the tab), the server sees it within about a second (`ReadingRunner` probes the connection without writing to it) and stops the reading: its connection to Ollama is closed, and Ollama stops generating, so the next photo does not wait behind it; a reading by Claude is stopped the same way (its connection to Anthropic is closed; what was already generated may still be billed).
+
+**Configuration** (server side only; `application.properties`):
+
+| Property | Default | Meaning |
+|----------|---------|---------|
+| `maevidoo.reading.ollama.url` | `http://localhost:11434` | Where Ollama listens (`/api/chat` is added; a trailing `/` is ignored). Another computer: `MAEVIDOO_READING_OLLAMA_URL=http://<its address>:11434` in the environment. Empty, or not an `http(s)` address → 503 `reading_unavailable` for `reader=ollama`. |
+| `maevidoo.reading.ollama.model` | `qwen3-vl:32b` | The vision model Ollama serves; it must have been pulled (`ollama pull`), else 502 `reading_failed`. |
+| `maevidoo.reading.ollama.timeout` | `120s` | The longest a reading by Ollama may take, the whole answer included; over it → 502 `reading_failed`. |
+| `maevidoo.reading.ollama.connect-timeout` | `5s` | The longest the connection to Ollama may take; over it (computer asleep or off) → 502 `reading_failed`. |
+| `maevidoo.reading.ollama.keep-alive` | `30m` | Sent as `keep_alive`: how long Ollama keeps the model loaded after a reading, so the next photo does not wait for it to load. |
+| `maevidoo.reading.ollama.context-length` | `8192` | Sent as `options.num_ctx`: the context window, room for the image, the instructions and a long recipe. |
+| `maevidoo.reading.api-key` | `${ANTHROPIC_API_KEY:}` | The Anthropic API key, read from the environment variable `ANTHROPIC_API_KEY`; never written in the repository. Empty → 503 `reading_unavailable`. |
+| `maevidoo.reading.model` | `claude-opus-5-5` | The Claude model that reads. |
+| `maevidoo.reading.timeout` | `90s` | The longest a reading by Claude may take; over it → 502 `reading_failed`. |
+
+Every setting but the urls and the key is checked at start: a missing or wrong one (blank model, a timeout of 0, …) stops the application with the name of the setting.
+
+Both readers send the same instructions and the same JSON schema of the answer (one source, `RecipeReadingPrompt`) and read the answer the same way. **Ollama**: `POST {url}/api/chat` with `{"model", "messages": [system: the instructions, user: the request + "images": [the photo in base64]], "stream": false, "think": false, "keep_alive": "30m", "format": <the JSON schema>, "options": {"temperature": 0, "num_ctx": 8192}}`; `message.content` of the answer is the JSON read (JDK HTTP client, no Ollama library). **Claude**: the photo is sent to Anthropic (base64, never stored by the API) with the schema (structured output), effort `low` (copying a page needs little thinking) and the server-side refusal fallbacks (beta `server-side-fallback-2026-07-01`); each reading costs a few cents on the key's account. Neither the key, the image nor the text read is ever logged: a failure logs only its kind (HTTP status, `stop_reason`, exception class). Java: `RecipeReadingController` (`?reader=` → `ReaderChoice`) → `RecipeReadingService` (checks, `RecipeReaders`, `RecipeReadingCleaner`) → `RecipeReader` (business interface), implemented by `OllamaRecipeReader` and `ClaudeRecipeReader` (`recipes.service`, the official `com.anthropic:anthropic-java` client); replacing a reader changes neither the route nor the front end.
+
+**Front end.** « Importer depuis une photo » sits at the top of the "new recipe" form (`/recipes/new`) and in the bar of the list, beside « Nouvelle recette »; both open the phone's own picker (`accept="image/*"`, no `capture`: camera or gallery). From the list, the picture chosen is kept and the "new recipe" screen reads it as it opens. When the form already holds a typing, the app asks first to replace it (« Remplacer » / « Garder ma saisie »), before the picker, so no reading is paid for nothing. The picture is redrawn as for a photo of a recipe (JPEG, at most 1600 px, see § Photos of a recipe) and sent as the part `file`, always with `reader=ollama` first; a picture the browser cannot decode, that is not an image, or still over 5 MB is refused before sending. While reading, the screen says so (announced to screen readers), the action is busy, the form cannot be changed, and « Annuler » stops the wait (the server then stops the reading, see **Cancel**); the app waits at most the reader's server timeout and 30 s: 150 s for Ollama, 120 s for Claude. Once read, the form is filled: what was not read is what an empty form holds — no title, 4 servings, the category « Plat », one empty ingredient or step row — and quantities show with a decimal comma; a message asks to check the recipe before saving, the focus goes to the title, and the form counts as modified (leaving asks). Nothing is saved until « Enregistrer », with the usual rules. Each failure has its own text and leaves the form as it was: 400 on `file` → the same text as a picture refused before sending (`format`, `too_long`; `required` as unreadable); 422 `no_recipe_found` → « Aucune recette lue sur cette photo »; 503 `reading_unavailable` → « L'import par photo n'est pas configuré » (the action stays shown); 502, no answer, the wait passed or any other status → « La lecture a échoué, réessayez ». **Claude after Ollama**: when the reading by Ollama fails with 422, 502, 503, no answer, the wait passed or any other status but a refusal of the picture (400 on `file`, 413), the alert also asks « Lire avec Claude à la place ? » and says the photo will be sent to Anthropic, with « Lire avec Claude » / « Non ». « Lire avec Claude » sends the same picture (as already redrawn) with `reader=claude`: same wait, same « Annuler », same outcome as a first reading; a failure of Claude shows its usual text and asks nothing more. « Non » sends nothing: the question goes, the failure text stays, the form is as it was; the focus goes back to the import action after either answer.

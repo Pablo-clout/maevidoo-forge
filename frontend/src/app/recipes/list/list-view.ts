@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { LinkQuery, UiBarActions, UiButton, UiFieldChips, UiFieldText, UiLoading, UiLink, UiMessage } from '@app/ui-wrapper';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { HeaderScreen } from '../header/header-screen';
+import { PhotoPicker } from '../form/photo-picker';
 import { RECIPE_CATEGORIES, RecipeCategory, RecipeFilter, RecipeSummary, photoAddress } from '../state/recipes';
 
 /** What the list screen shows; `noResult` = nothing matches the filter (but recipes exist). */
@@ -18,13 +19,13 @@ export const ListQuery = {
  * The list of recipes (presentational): a search box, the category filters (links that put the
  * category in the address; the one in force is marked and removes itself), the tag filter (chips with
  * suggestions: the list keeps the recipes that carry every chip), the cover thumbnail, title, category,
- * servings and tags of each recipe, its empty, no-result and error states, and "See more recipes"
- * while pages are left.
+ * servings and tags of each recipe, its empty, no-result and error states, "See more recipes"
+ * while pages are left, and in its bar « New recipe » and « Import from a photo ».
  */
 @Component({
   selector: 'app-list-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HeaderScreen, UiBarActions, UiButton, UiFieldChips, UiFieldText, UiLoading, UiLink, UiMessage, TranslocoPipe],
+  imports: [HeaderScreen, PhotoPicker, UiBarActions, UiButton, UiFieldChips, UiFieldText, UiLoading, UiLink, UiMessage, TranslocoPipe],
   template: `
     <app-header-screen [title]="'list.title' | transloco" [backToList]="false" />
     <div class="content">
@@ -135,6 +136,8 @@ export const ListQuery = {
       } @else {
         <ui-link to="/recipes/new" variant="main" [fullWidth]="true">{{ 'list.new' | transloco }}</ui-link>
       }
+      <!-- the picker opens here, on the press; the "new recipe" screen reads the picture chosen -->
+      <app-photo-picker [fullWidth]="true" (picked)="photoPicked.emit($event)">{{ 'list.import' | transloco }}</app-photo-picker>
     </ui-bar-actions>
   `,
   styleUrl: '../screen.css',
@@ -161,6 +164,8 @@ export class ListView {
   readonly tagsChanged = output<readonly string[]>();
   /** The person typed in the tag filter (empty after a pick): suggestions for it are wanted. */
   readonly tagTyped = output<string>();
+  /** A picture was chosen with « Import from a photo »: the "new recipe" screen reads it. */
+  readonly photoPicked = output<File>();
 
   protected readonly categories = RECIPE_CATEGORIES;
   /** Whether a recipe of the list has a cover: then every card keeps a slot for one. */

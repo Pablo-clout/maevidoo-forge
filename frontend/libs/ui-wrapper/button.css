@@ -113,3 +113,9 @@
   cursor: not-allowed;
   opacity: 0.75;
 }
+
+/* unavailable (not busy): greyed, so even the screen's main action no longer looks pressable */
+.button[aria-disabled='true']:not([aria-busy='true']) {
+  filter: grayscale(1);
+  opacity: 0.55;
+}

@@ -1,4 +1,10 @@
-<form class="form" novalidate [attr.inert]="locked() ? '' : null" (submit)="$event.preventDefault()">
+<form
+  class="form"
+  novalidate
+  [attr.inert]="locked() ? '' : null"
+  [attr.aria-busy]="locked() ? 'true' : null"
+  (submit)="$event.preventDefault()"
+>
   <div class="group">
     <ui-field-text
       #fieldTitle
@@ -118,17 +124,18 @@
   </section>
 </form>
 
+<!-- while a photo is read: the bar stays seen and announced, its actions unavailable (not inert) -->
 <ui-bar-actions>
   @if (message(); as m) {
     <ui-message bar-message variant="error" announcement="alert">
       <p>{{ m.key | transloco: m.params }}</p>
       @if (reloadPossible()) {
-        <ui-button (press)="dialogReload.set(true)">{{ 'form.reloadButton' | transloco }}</ui-button>
+        <ui-button [disabled]="locked()" (press)="dialogReload.set(true)">{{ 'form.reloadButton' | transloco }}</ui-button>
       }
     </ui-message>
   }
-  <ui-button [fullWidth]="true" (press)="abandon.emit()">{{ 'form.cancel' | transloco }}</ui-button>
-  <ui-button [fullWidth]="true" variant="main" [busy]="sendInProgress()" (press)="submit()">{{
+  <ui-button [fullWidth]="true" [disabled]="locked()" (press)="abandon.emit()">{{ 'form.cancel' | transloco }}</ui-button>
+  <ui-button [fullWidth]="true" variant="main" [busy]="sendInProgress()" [disabled]="locked()" (press)="submit()">{{
     (sendInProgress() ? 'form.saving' : 'form.save') | transloco
   }}</ui-button>
 </ui-bar-actions>
