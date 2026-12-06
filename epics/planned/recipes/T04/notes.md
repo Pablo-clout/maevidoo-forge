@@ -23,6 +23,13 @@ C-3 (AC-4, AC-5) — the form is locked while a save runs (assumption allowed by
 Places `release()`: `edit-container.ts:129`, `new-container.ts:66` → no change (same call, same meaning). `sendInProgress` input: both containers → no change.
 Reuse: `reread`, `lastPicked`, `release()`, `inputGuard` as they are; no wrapper change (`inert` is native, no `readonly` input on the wrappers).
 
+### Mend
+Fresh author (the first one is gone); read `review.md` § End review, `task.md`, these notes. Written before the edits.
+1. Adversary 1 / flow tester Low 1 (main's ruling, safe side): `savePhoto` treats the same picture picked again as « Réessayer » — `samePicture(sent, picked)`: same object, or both `File` with the same name, size, type and lastModified. A different picture is still sent (AC-1).
+2. Adversary 2 (main's ruling): the look decides « saved » by photo ids — `unconfirmedAdd.before` holds the ids before the send; `addedSince(before, photos)` replaces both count checks (the retry's look and the re-read right after the lost send). `recipes.facade.impl.ts` only; contract doc of `savePhoto` (`recipes.facade.ts`) updated.
+3. Specs: facade (same file re-picked → no duplicate, a different file → sent; ids not count), e2e `photos.spec.ts` (the reviewer's repick reproduction in a browser).
+Not mended (main files them as follow-ups): locked fields' visual cue, Cancel during a save, wrapped busy label.
+
 ## Code handoff
 read: `epics/sweeps/code-2026-12-04.md` § C-2, C-3 · `docs/code-ledger/recipes.md` · `forge/packs/angular/rules/architecture.md` · `forge/packs/angular/rules/coding-standard.md` · `backlog.mjs show photos/T02` · `docs/vision.md` (grep for the priorities only: no match on « priorit » / « jamais perdre ») · not read: Java packs — no backend change (task § Load « left out »).
 - C-2 (`recipes.facade.impl.ts`): `unconfirmedAdd` now keeps the picture sent (`file`). `savePhoto` clears the marker at every call and looks first only when the same `Blob` comes back (« Réessayer » passes `lastPicked`, the same `File`); if that look fails, the marker is put back (the next retry looks again) and the network failure shows as before. Another picture is sent normally. `select` and `reset` clear the marker; a later add whose re-read succeeds leaves it cleared. Contract doc of `savePhoto` (`recipes.facade.ts`) says a retry must pass the same file.
@@ -31,6 +38,14 @@ read: `epics/sweeps/code-2026-12-04.md` § C-2, C-3 · `docs/code-ledger/recipes
 - assumption: after a retry whose look finds the photo count unchanged, the picture is sent (as before); a photo added meanwhile from another device still counts as « saved » (existing photos/T02 rule, unchanged).
 - Backlog picked up: none — C-17, C-19, C-20, C-21 touch files outside this change (repository, shared core, mapper) or are refactors; C-16 is not small.
 - Follow-up: none.
+
+### Mend
+- decided for you: after an add of unknown outcome, the same picture picked again (same object, or a `File` with the same name, size, type and lastModified) acts as « Réessayer »: it reads the recipe first and is not sent when it was saved; a different picture is sent as before (undo: in `recipes.facade.impl.ts` `savePhoto`, compare `unknown.file === file` instead of `samePicture(unknown.file, file)`).
+- decided for you: « it was saved » is decided by photo ids — a photo id there after the send that was not before — in both the retry's look and the re-read right after the lost send (undo: `addedSince` back to `photos.length > before.size`).
+- Limit, said plainly: ids fix the case « saved while another photo was deleted elsewhere » (a count said not saved → duplicate). A photo **added from another device** while the outcome is unknown still reads as « saved »: its id is new too, and the API does not say which photo a lost send became. Only a backend change (e.g. an idempotency key on the add) closes that — question for the owner, nothing built.
+- Spec fixture changed: « an add failed (server, or 10 photos…) » opened with [4] and re-read [3] (a photo 3 appearing, unrealistic); now opens with [3, 4] and 4 is deleted elsewhere — same intent, otherwise 3 would count as a new photo under the ids rule.
+- Left as follow-up (main files them): no visible cue on the locked fields; Cancel during a save; the busy label wrapping at 360/390.
+- Files: `recipes.facade.impl.ts`, `recipes.facade.ts` (doc), `recipes.facade.impl.spec.ts`, `e2e/recipes/photos.spec.ts`. No UI change (probe gate not needed).
 
 ## Self-check
 PASS (ready to be judged). Plan written and saved before the first product-code edit.
@@ -47,3 +62,11 @@ PASS (ready to be judged). Plan written and saved before the first product-code 
 - AC-5: existing specs green (save → card, guard « Quitter sans enregistrer ? », 409 + reload, 404, 400 under the row, double press); e2e create/edit/delete journey and « leaving a form with unsaved changes asks first » green.
 - Neighbour flows: e2e recipes before → not run before the edits (base assumed green, commit 3b1dc3f); after → 9/9 green (journey, photos add/cover/delete, refused picture, list pages, tags, search focus).
 - UI probe: not run — no rendered change (`inert` carries no style; no CSS touched); the saving state needs a held API, covered by the e2e in a real browser.
+
+### Mend
+- `npm --prefix frontend test -- --include='src/app/recipes/**'` → 12 files, 147 tests passed (145 + 2 new).
+- New facade specs fail on the code before the mend (checked by putting back each old comparison): « the same file picked again counts as « Retry »… » fails with `===`; « the look … goes by photo ids, not by their count » fails with the count.
+- `npm --prefix frontend run lint` → All files pass linting.
+- `npm --prefix frontend run e2e -- --trace off e2e/recipes` → 10 passed (9 + 1 new). Nothing answered on 4200 before; Playwright's own web server, gone after (4200 → no answer).
+- Reviewer's reproduction (`photo.js 10 repick`: saved, answer lost, re-read impossible, same file re-picked → server 1 → 2 photos) replayed as e2e « after a send of unknown outcome, the same file picked again is not sent twice; another one is sent » on the simulated API: server keeps [50], no POST, « Photo ajoutée », photo 1/1; then another picture → 2 photos. Fails with the old `===` comparison (checked).
+- AC-1 still true (another picture sent: facade spec + e2e); AC-2, AC-3 specs green; AC-4/AC-5 untouched (form not changed).

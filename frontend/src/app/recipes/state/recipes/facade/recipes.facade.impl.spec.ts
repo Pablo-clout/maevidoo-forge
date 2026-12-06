@@ -315,7 +315,7 @@ describe('RecipesFacadeImpl', () => {
     });
 
     it('an add failed (server, or 10 photos from another device): the card takes the photos as they are, the failure stays', async () => {
-      await opened(4);
+      await opened(3, 4); // 4 is then deleted from another device
       repository.addPhoto.mockRejectedValue(appError(500, 'internal_error'));
       repository.read.mockResolvedValue({ ...recipe, photos: [{ id: 3 }] });
       expect(await facade.savePhoto(new Blob(['x']))).toBe(false);
@@ -385,6 +385,50 @@ describe('RecipesFacadeImpl', () => {
       expect(await facade.savePhoto(second)).toBe(true);
       expect(repository.addPhoto).toHaveBeenCalledTimes(3);
       expect(ids()).toEqual([4, 9, 13]);
+    });
+
+    it('after an add of unknown outcome, the same file picked again counts as « Retry »: it looks first, no duplicate; a different file is sent', async () => {
+      const file = (lastModified: number) => new File(['x'], 'tarte.jpg', { type: 'image/jpeg', lastModified });
+      await opened(4);
+      repository.addPhoto.mockRejectedValue(appError(0));
+      repository.read.mockRejectedValue(appError(0));
+      expect(await facade.savePhoto(file(1000))).toBe(false);
+
+      // the same picture, picked again from the device (a new File object), was saved after all
+      repository.read.mockResolvedValue({ ...recipe, photos: [{ id: 4 }, { id: 9 }] });
+      expect(await facade.savePhoto(file(1000))).toBe(true);
+      expect(repository.addPhoto).toHaveBeenCalledTimes(1);
+      expect(ids()).toEqual([4, 9]);
+
+      // another lost send, then a different file (same name, another date): sent without looking
+      repository.read.mockRejectedValue(appError(0));
+      expect(await facade.savePhoto(file(1000))).toBe(false);
+      repository.read.mockClear();
+      repository.addPhoto.mockResolvedValue([{ id: 4 }, { id: 9 }, { id: 12 }]);
+      expect(await facade.savePhoto(file(2000))).toBe(true);
+      expect(repository.read).not.toHaveBeenCalled();
+      expect(repository.addPhoto).toHaveBeenCalledTimes(3);
+    });
+
+    it('the look after an add of unknown outcome goes by photo ids, not by their count', async () => {
+      const picked = new Blob(['x']);
+      await opened(4, 5);
+      repository.addPhoto.mockRejectedValue(appError(0));
+      repository.read.mockRejectedValue(appError(0));
+      expect(await facade.savePhoto(picked)).toBe(false);
+
+      // saved as 9 while 5 was deleted from another device: as many photos, but a new one → no second send
+      repository.read.mockResolvedValue({ ...recipe, photos: [{ id: 4 }, { id: 9 }] });
+      expect(await facade.savePhoto(picked)).toBe(true);
+      expect(repository.addPhoto).toHaveBeenCalledTimes(1);
+      expect(ids()).toEqual([4, 9]);
+
+      // the same on the re-read right after the lost send
+      await opened(4, 9);
+      repository.read.mockResolvedValue({ ...recipe, photos: [{ id: 9 }, { id: 11 }] });
+      expect(await facade.savePhoto(new Blob(['y']))).toBe(true);
+      expect(repository.addPhoto).toHaveBeenCalledTimes(2);
+      expect(ids()).toEqual([9, 11]);
     });
 
     it('the marker of an add of unknown outcome is forgotten when a recipe opens, the form resets, or the photos are read again', async () => {

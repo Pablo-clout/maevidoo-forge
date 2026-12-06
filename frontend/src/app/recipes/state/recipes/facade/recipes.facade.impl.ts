@@ -21,6 +21,31 @@ const FIRST_PAGE = 0;
 /** Failures of an add after which the recipe's photos are read again before anything else is offered. */
 const REREAD_AFTER: readonly PhotoFailure[] = ['network', 'server', 'full', 'recipeMissing'];
 
+/**
+ * The same picture as the one sent before: the same object, or the same file picked again from the
+ * device (a new File each time: same name, size, type and date).
+ */
+function samePicture(sent: Blob, picked: Blob): boolean {
+  if (sent === picked) return true;
+  return (
+    sent instanceof File &&
+    picked instanceof File &&
+    sent.name === picked.name &&
+    sent.size === picked.size &&
+    sent.type === picked.type &&
+    sent.lastModified === picked.lastModified
+  );
+}
+
+/**
+ * A photo is there that was not before the send. Ids rather than a count: a count misses a photo saved
+ * while another was deleted elsewhere. A photo added from another device meanwhile still reads as saved:
+ * the API does not say which photo a lost send became.
+ */
+function addedSince(before: ReadonlySet<number>, photos: readonly PhotoRef[]): boolean {
+  return photos.some((p) => !before.has(p.id));
+}
+
 /** Coordination of the recipes domain: calls the repository, hands the outcome to the store. */
 @Injectable()
 export class RecipesFacadeImpl extends RecipesFacade {
@@ -40,10 +65,10 @@ export class RecipesFacadeImpl extends RecipesFacade {
   private deleteInProgress: number | null = null;
   private photoInProgress: number | null = null;
   /**
-   * An add whose outcome is unknown: the picture sent, and how many photos the recipe had before it.
+   * An add whose outcome is unknown: the picture sent, and the ids of the photos the recipe had before it.
    * Only a retry of that same picture looks first; it is forgotten when a screen opens or the photos are read again.
    */
-  private unconfirmedAdd: { recipeId: number; count: number; file: Blob } | null = null;
+  private unconfirmedAdd: { recipeId: number; before: ReadonlySet<number>; file: Blob } | null = null;
 
   readonly list = this.store.listItems;
   readonly statusList = computed(() => this.store.list().status);
@@ -165,10 +190,11 @@ export class RecipesFacadeImpl extends RecipesFacade {
     return this.changePhotos('add', async (recipeId, photos) => {
       // « Retry » of a send whose outcome is unknown (its answer lost, the card could not be
       // re-read): look first, so a photo saved after all is not sent twice. Another picture is
-      // simply sent: the one before stays as it is, saved or not.
+      // simply sent: the one before stays as it is, saved or not. The same picture picked again
+      // from the device (a new File object) counts as « Retry ».
       const unknown = this.unconfirmedAdd;
       this.unconfirmedAdd = null;
-      if (unknown?.recipeId === recipeId && unknown.file === file) {
+      if (unknown?.recipeId === recipeId && samePicture(unknown.file, file)) {
         let fresh: Recipe;
         try {
           fresh = await this.repository.read(recipeId);
@@ -177,7 +203,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
           this.unconfirmedAdd = unknown;
           throw error;
         }
-        if (fresh.photos.length > unknown.count) return fresh.photos;
+        if (addedSince(unknown.before, fresh.photos)) return fresh.photos;
       }
       const image = await this.images.prepare(file);
       if (!(image instanceof Blob)) {
@@ -187,7 +213,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
       try {
         return await this.repository.addPhoto(recipeId, image);
       } catch (error) {
-        const saved = await this.reread(recipeId, photos.length, file, error as AppError);
+        const saved = await this.reread(recipeId, new Set(photos.map((p) => p.id)), file, error as AppError);
         if (saved) return saved;
         throw error;
       }
@@ -197,22 +223,22 @@ export class RecipesFacadeImpl extends RecipesFacade {
   /**
    * After an add that failed in a way that may hide the truth (answer lost, server error, the
    * recipe full or gone from another device), the card takes the recipe's photos as they are now.
-   * Resolves those photos when, after a network or server failure, there are more than before the
-   * send (it was saved after all), else null. When they cannot be read, a retry of the same picture
+   * Resolves those photos when, after a network or server failure, one of them was not there before
+   * the send (it was saved after all), else null. When they cannot be read, a retry of the same picture
    * looks before sending.
    */
-  private async reread(recipeId: number, countBefore: number, file: Blob, error: AppError): Promise<readonly PhotoRef[] | null> {
+  private async reread(recipeId: number, before: ReadonlySet<number>, file: Blob, error: AppError): Promise<readonly PhotoRef[] | null> {
     const failure = photoFailureOf(error);
     if (!REREAD_AFTER.includes(failure)) return null;
     // only a lost answer can hide a saved photo; a refusal (10 photos, recipe gone) saved nothing
     const unknownOutcome = failure === 'network' || failure === 'server';
     try {
       const fresh = await this.repository.read(recipeId);
-      if (unknownOutcome && fresh.photos.length > countBefore) return fresh.photos;
+      if (unknownOutcome && addedSince(before, fresh.photos)) return fresh.photos;
       this.store.setPhotos(recipeId, fresh.photos);
     } catch {
       // still unreachable: « Retry » stays offered, and the retry looks before sending again
-      if (unknownOutcome) this.unconfirmedAdd = { recipeId, count: countBefore, file };
+      if (unknownOutcome) this.unconfirmedAdd = { recipeId, before, file };
     }
     return null;
   }

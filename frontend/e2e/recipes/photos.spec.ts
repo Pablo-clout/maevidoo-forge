@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from 'node:fs';
 import { Page, expect, test } from '@playwright/test';
 import fr from '../../public/i18n/fr.json' with { type: 'json' };
 import { jpegSize, simulateApi } from './api-simulated';
@@ -145,4 +146,47 @@ test('a picture that cannot be sent says why, and nothing else is lost', async (
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: fr.common.retry })).toHaveCount(0);
   expect(api.photos.get(1)!.map((p) => p.id)).toEqual([1, 99]);
+});
+
+// recipes/T04 mend: after a send whose outcome stayed unknown, the same file picked again acts as
+// « Retry » (looks first, no duplicate); another picture is sent.
+test('after a send of unknown outcome, the same file picked again is not sent twice; another one is sent', async ({ page }) => {
+  const api = await simulateApi(page, [crepes]);
+  await page.goto('/recipes/1');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Crêpes');
+
+  // a file on the phone, picked twice from its gallery (same name, size and date each time)
+  const path = test.info().outputPath('IMG_0004.png');
+  writeFileSync(path, await picture(page, 800, 600, '#2471a3'));
+  const pick = async (file: string) => {
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: fr.detail.photos.add }).click();
+    await (await chooser).setFiles(file);
+  };
+
+  // saved, but its answer is lost and the card cannot be read again
+  let lose = true;
+  await page.route('**/api/recipes/1/photos', async (route) => {
+    if (!lose || route.request().method() !== 'POST') return route.fallback();
+    const saved = api.photos.get(1) ?? [];
+    api.photos.set(1, [...saved, { id: 50, bytes: readFileSync(path), type: 'image/jpeg' }]);
+    await page.route('**/api/recipes/1', (read) => read.abort('internetdisconnected'));
+    await route.abort('connectionreset');
+  });
+  await pick(path);
+  await expect(page.getByRole('alert').filter({ hasText: fr.detail.photos.failure.sendNetwork })).toBeVisible();
+  lose = false;
+  await page.unroute('**/api/recipes/1');
+
+  // the same file again: the card looks, finds it saved, sends nothing
+  await pick(path);
+  await expect(page.getByRole('status').filter({ hasText: fr.detail.photos.added })).toBeVisible();
+  await expect(page.getByRole('button', { name: t(fr.detail.photos.openCover, { number: 1, total: 1 }) })).toBeVisible();
+  expect(api.photos.get(1)!.map((p) => p.id)).toEqual([50]);
+  expect(api.requests.filter((r) => r.startsWith('POST'))).toEqual([]);
+
+  // another picture is sent
+  await addPhoto(page, { name: 'IMG_0005.png', mimeType: 'image/png', buffer: await picture(page, 600, 800, '#7d3c98') });
+  await expect(page.getByRole('button', { name: t(fr.detail.photos.open, { number: 2, total: 2 }) })).toBeVisible();
+  expect(api.photos.get(1)).toHaveLength(2);
 });
