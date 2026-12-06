@@ -49,7 +49,7 @@
 
 ## Decisions
 <!-- Only real ones — a choice a future reader could not guess from the code. The close keeps three at most. -->
-- [date] decision — why
+- [2026-12-06] Facade of the reading keeps verbs outside the fixed vocabulary of angular/architecture.md § 4 (`readPhoto`, `readWithClaude`, `declineClaude`, `cancelReading`, `holdPhotoToRead`, `takePhotoToRead`) — why: a reading is none of `load/search/select/save/remove/reset` (it stores nothing, returns a draft for the form; Claude is a second reader the cook accepts or declines; a picture handed from the list to the new screen); folding them into `load(...)`/`select(...)` with modes would hide what each does and touch every caller and spec for no behaviour. Same footing as the existing `suggestTags`, `savePhoto`, `selectCover`, `removePhoto`. Review F5, mend: recorded, not renamed.
 
 ## Failed approaches
 <!-- Only when something was tried and dropped. -->
@@ -71,6 +71,13 @@
 - Backlog picked up: C-21 fixed (`recipes.mapper.spec.ts` describe names, `new-container.ts` header comment, `RecipeResumeDto`/`toResume` → `RecipeSummaryDto`/`toSummary` in `recipes.dto.ts`, `recipes.mapper.ts`) — in the same commit as the task (the files carry task changes too).
 - Left as follow-up: `detail/photos-view.ts` keeps its own hidden file input (could use `PhotoPicker`; not changed: no drive-by refactor).
 - Blocking questions: none.
+
+### Mend — 2026-12-06
+- F1f fixed: while reading, the bar is no longer `inert`: « Annuler » and « Enregistrer » (and « Recharger la recette ») get `[disabled]="locked()"` → `aria-disabled="true"`, presses ignored, and the wrapper greys an unavailable (not busy) button (`libs/ui-wrapper/button.css`: `grayscale(1)`, opacity 0.55 — shared: the stepper's −/+ at their limit and food-picker's disabled choices look the same, which is what disabled means). The reading's own cancel now reads « Annuler la lecture » (accessible name unchanged « Annuler la lecture de la photo »). form-recipe.html, form-recipe.ts (doc), fr.json.
+- F2 fixed: « Lecture de la recette sur la photo… Cela peut prendre jusqu'à deux minutes. » (fr.json).
+- F5 decided: deviation recorded in § Decisions (smaller safe change than a rename across facade, mock, container and specs); undo: rename later if the owner wants the vocabulary forced.
+- F7 fixed: detail/photos-view.ts uses `form/photo-picker.ts` for « Ajouter une photo » (its own hidden input, `choose`, `pick`, `ElementRef` removed); same look (secondary), same busy, `focusAdd` via `PhotoPicker.focus()`.
+- Left as follow-up: at 390 px the reading text breaks « jus-qu'à » (the message's `hyphens: auto`); readable, wording kept as asked.
 
 ## Self-check
 <!-- PASS = the author's claim that the work is ready for the end review — not a verdict. The mend appends `### Mend` with the tests run and the reviewer's reproduction, now passing. -->
@@ -100,6 +107,12 @@
   - 390x844 longest title (120) + replace confirmation: first run 1 Medium `wrapped-label` « Garder ma saisie » → fixed (confirm-dialog.css) → 0 High, 0 Medium, 1 Low
   - 390x844 /recipes: 0 / 0 / 0
   - 320x568: same four states → 0 High, 0 Medium (1 Low, the same select chevron); /recipes 0 / 0 / 0
+
+### Mend — PASS
+- Tests covering the change: new-container.spec « reading: … form inert, bar unavailable » (save/cancel `isDisabled` true while reading, false after), « « Annuler la lecture » stops the wait » (label « Annuler la lecture », ≠ bar's « Annuler »; bar presses → no save, URL unchanged); photos.spec (picker swap: same file input selector, click spy, emptied value) — all green.
+- Mutation: `[disabled]="locked()"` removed from « Enregistrer » → the reading spec red; restored.
+- Reviewer's reproduction (flow: bar looks active while reading, two « Annuler »): e2e `reading at 390x844/320x568` asserts `aria-disabled="true"` and `grayscale` on both bar buttons, forced clicks save nothing and leave nothing, « Annuler la lecture » live → passing. Screenshots (page.route via simulateApi, deviceScaleFactor 1): ../T03/evidence/mend/390x844-mend-reading.png, 320x568-mend-reading.png — looked at: bar greyed, « Annuler la lecture » distinct, nothing cut.
+- `npm --prefix frontend test` → 33 files, 320 passed · `run lint` → All files pass linting · `run build` → complete, no warning · `run e2e -- --trace off` → 32 passed (2 new).
 
 ## Debug
 <!-- Only when /forge-debug ran. -->

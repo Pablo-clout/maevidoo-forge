@@ -193,7 +193,11 @@ test('importing over a typing asks first; a failure or « Annuler » keeps the f
   const chooser2 = page.waitForEvent('filechooser');
   await replace.getByRole('button', { name: fr.form.import.replace.confirm }).click();
   await (await chooser2).setFiles(photo);
-  await expect(page.getByRole('alert').filter({ hasText: fr.form.import.failure.unavailable })).toBeVisible();
+  // review F1w: Ollama's « not configured » is said as the reading on the PC, since Claude is offered
+  const notConfigured = page.getByRole('alert').filter({ hasText: fr.form.import.failure.ollamaUnavailable });
+  await expect(notConfigured).toBeVisible();
+  await expect(notConfigured).toContainText(fr.form.import.claude.question);
+  await expect(notConfigured).not.toContainText(fr.form.import.failure.unavailable);
 
   // not an image: refused before sending
   const sent = api.requests.length;
@@ -218,3 +222,43 @@ test('importing over a typing asks first; a failure or « Annuler » keeps the f
   await expect(title).toHaveValue('Ma tarte');
   await expect(title).toBeEditable();
 });
+
+// review F1f: while reading, the bar is seen and announced unavailable; the reading's own cancel is distinct
+for (const [width, height] of [
+  [390, 844],
+  [320, 568],
+] as const) {
+  test.describe(`reading at ${width}x${height}`, () => {
+    test.use({ viewport: { width, height }, deviceScaleFactor: 1 });
+
+    test('« Enregistrer » and « Annuler » unavailable (greyed, aria-disabled, ignored); « Annuler la lecture » apart', async ({ page }) => {
+      const api = await simulateApi(page, []);
+      const reading = later();
+      api.reading.answer = reading.answer;
+      await page.goto('/recipes/new');
+      await importWith(page, fr.form.import.action, await pagePhoto(page));
+      await expect(page.getByRole('status').filter({ hasText: fr.form.import.reading })).toBeVisible();
+      const save = page.getByRole('button', { name: fr.form.save, exact: true });
+      const leave = page.getByRole('button', { name: fr.form.cancel, exact: true });
+      const stop = page.getByRole('button', { name: fr.form.import.cancelName });
+      for (const b of [save, leave]) {
+        await expect(b).toBeVisible();
+        await expect(b).toHaveAttribute('aria-disabled', 'true');
+        expect(await b.evaluate((e) => getComputedStyle(e).filter)).toContain('grayscale');
+      }
+      await expect(stop).toHaveText(fr.form.import.cancel);
+      await expect(stop).not.toHaveAttribute('aria-disabled', 'true');
+      await page.getByRole('button', { name: fr.form.import.action }).blur();
+      const evidence = process.env['EVIDENCE'];
+      if (evidence) await page.screenshot({ path: `${evidence}/${width}x${height}-mend-reading.png` });
+      // pressed anyway: nothing saved, the screen not left
+      await save.click({ force: true });
+      await leave.click({ force: true });
+      await expect(page).toHaveURL(/\/recipes\/new$/);
+      expect(api.requests.filter((r) => r.startsWith('POST /api/recipes') && !r.includes('readings'))).toEqual([]);
+      reading.give({ status: 200, json: READ_DRAFT });
+      await expect(save).not.toHaveAttribute('aria-disabled', 'true');
+      await expect(leave).not.toHaveAttribute('aria-disabled', 'true');
+    });
+  });
+}

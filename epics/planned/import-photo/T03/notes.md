@@ -94,6 +94,9 @@
 - exposes (changed): `RecipeReadingController.read` now returns `DeferredResult<RecipeReading>` (same route, same answers); `OllamaProperties(url, model, timeout, connectTimeout, keepAlive, contextLength)`; `ReadingRunner.run(Supplier, ServletRequest)`; test helper `RecipeReadingApiTest.answered(mvc, request)` (MockMvc async dispatch), `SlowOllama`.
 - assumption: the probe treats any byte sent after the photo as "client gone" (a browser never pipelines on this route).
 - Left as follow-up: none.
+- F1w fixed: an Ollama 503 (`unavailable` while Claude is offered, or after « Non ») now says « La lecture sur votre PC n'est pas configurée. » (`form.import.failure.ollamaUnavailable`), then « Lire avec Claude à la place ? »; Claude's 503 keeps « L'import par photo n'est pas configuré… ». Decided in `ImportPhotoView` (`failureText`; a `declined` linkedSignal reset with each reading keeps the Ollama text after « Non », when the facade has forgotten the reader) — no facade or store change.
+- Backend mend carried over: Claude's server timeout becomes 90 s → `READING_TIMEOUT_MS.claude` = 120 000 (Ollama stays 150 000); model comment, model spec and repository spec follow.
+- F2 (shared with T02): reading text no longer promises 10–30 s (see T02 § Mend).
 
 ## Self-check
 <!-- PASS = the author's claim that the work is ready for the end review — not a verdict. The mend appends `### Mend` with the tests run and the reviewer's reproduction, now passing. -->
@@ -133,6 +136,10 @@
 - F6: `RecipeReadingConfigurationTest.aMissingOrWrongSettingIsRefusedWithItsName` (7 cases + blank url allowed).
 - F3, F4, A6: read in the diff (import gone; docs codes and proxy sentence; README firewall/`ANTHROPIC_LOG`).
 - Existing reading tests (`RecipeReadingApiTest`, config test) now go through MockMvc's async dispatch: all green.
+- Tests covering the change: new-container.spec « Ollama not configured (503): said as the reading on the PC…; kept after « Non » » (new) and the `it.each` of the offer (unavailable → Ollama text); « a failure of Claude shows the usual text » (Claude 503 → old text) unchanged and green; recipes.reading.spec / recipes.repository.spec timeouts 150 000 / 120 000.
+- Mutation: `failureText` without `declined()` → the new spec red; restored.
+- Reviewer's reproduction (Ollama 503 → « pas configuré » + « Lire avec Claude ? »): e2e « importing over a typing… » now expects the Ollama text with the question and not the old text → passing; e2e « Ollama fails, « Non »… » still shows the old text for Claude's 503.
+- `npm --prefix frontend test` → 33 files, 320 passed · lint, build green · e2e → 32 passed.
 
 ## Debug
 <!-- Only when /forge-debug ran. -->

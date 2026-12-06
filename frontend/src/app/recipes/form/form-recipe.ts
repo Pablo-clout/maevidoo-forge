@@ -91,7 +91,10 @@ export class FormRecipe {
   readonly focusTitle = input(false);
   /** The existing tags suggested for the text typed in the tag field. */
   readonly tagSuggestions = input<readonly string[]>([]);
-  /** Nothing can be typed nor saved (a photo is being read): the fields and the bar are inert. */
+  /**
+   * Nothing can be typed nor saved (a photo is being read): the fields are inert; the bar's actions
+   * stay seen but are disabled (announced unavailable, greyed), so nobody thinks they still work.
+   */
   readonly locked = input(false);
   readonly save = output<RecipeInput>();
   readonly abandon = output<void>();

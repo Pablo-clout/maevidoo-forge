@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { UiButton, UiDialogConfirmation, UiMessage } from '@app/ui-wrapper';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { PhotoPicker } from '../form/photo-picker';
@@ -35,13 +35,13 @@ import { LIMITS, ReadingFailure } from '../state/recipes';
         </ui-message>
       } @else if (failure(); as failure) {
         <ui-message variant="error" announcement="alert">
-          <p>{{ 'form.import.failure.' + failure | transloco: failureParams }}</p>
+          <p>{{ 'form.import.failure.' + failureText() | transloco: failureParams }}</p>
           @if (offerClaude()) {
             <p class="import__question">{{ 'form.import.claude.question' | transloco }}</p>
             <p class="import__notice">{{ 'form.import.claude.notice' | transloco }}</p>
             <div class="import__choices">
               <ui-button size="compact" (press)="readWithClaude.emit()">{{ 'form.import.claude.accept' | transloco }}</ui-button>
-              <ui-button size="compact" [accessibleName]="'form.import.claude.declineName' | transloco" (press)="declineClaude.emit()">{{
+              <ui-button size="compact" [accessibleName]="'form.import.claude.declineName' | transloco" (press)="decline()">{{
                 'form.import.claude.decline' | transloco
               }}</ui-button>
             </div>
@@ -133,11 +133,28 @@ export class ImportPhotoView {
   /** The numbers the failure texts quote: 5 MB. */
   protected readonly failureParams = { size: Math.round(LIMITS.photoBytes / (1024 * 1024)) };
   protected readonly replacing = signal(false);
+  /** « Non » was pressed after this reading failed; forgotten when a reading starts or ends. */
+  private readonly declined = linkedSignal({ source: this.reading, computation: () => false });
+  /**
+   * The text of the failure: Ollama's « not configured » (Claude offered, or declined) is said as the
+   * reading on the cook's computer, not as the whole import — Claude may still read; Claude's keeps
+   * the usual text.
+   */
+  protected readonly failureText = computed(() => {
+    const failure = this.failure();
+    return failure === 'unavailable' && (this.offerClaude() || this.declined()) ? 'ollamaUnavailable' : failure;
+  });
   private readonly picker = viewChild.required<PhotoPicker>('picker');
 
   /** Moves the keyboard focus to « Import from a photo ». */
   focusAction(): void {
     this.picker().focus();
+  }
+
+  /** « Non »: the failure stays said as Ollama's; the parent drops the question. */
+  protected decline(): void {
+    this.declined.set(true);
+    this.declineClaude.emit();
   }
 
   /** « Replace »: the picker opens within this press; the typing is replaced only once a photo is read. */
