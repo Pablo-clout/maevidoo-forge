@@ -38,8 +38,9 @@ const NavigationKey = {
  * show one step each, in large text. Two large buttons at the bottom move between screens (the next
  * one reads "Finish" on the last step), as do a sideways swipe and the ← / → keys. On a step,
  * "Ingredients" opens them in a panel without leaving it. "Quit" goes back to the recipe card, in
- * place of the kitchen mode in the history. A press or a swipe within 400 ms of the last change of
- * screen is ignored (a double tap moves one screen); a mouse drag selects text and never swipes.
+ * place of the kitchen mode in the history (by going back in it when `leaveByBack`). A press or a
+ * swipe within 400 ms of the last change of screen is ignored (a double tap moves one screen); a
+ * mouse drag selects text and never swipes.
  */
 @Component({
   selector: 'app-cook-view',
@@ -48,7 +49,7 @@ const NavigationKey = {
   host: { class: 'cook-frame', '(document:keydown)': 'onKey($event)' },
   template: `
     <header class="top">
-      <ui-link [to]="['/recipes', recipe().id]" variant="back" [replaceUrl]="true">{{ 'cook.quit' | transloco }}</ui-link>
+      <ui-link [to]="['/recipes', recipe().id]" variant="back" [replaceUrl]="true" [historyBack]="leaveByBack()">{{ 'cook.quit' | transloco }}</ui-link>
       @if (!onIngredients()) {
         <ui-button (press)="openPanel.emit()">{{ 'cook.ingredients' | transloco }}</ui-button>
       }
@@ -152,6 +153,8 @@ export class CookView {
   readonly panelOpen = input(false);
   /** The device cannot keep the screen on: a discreet message says so. */
   readonly screenMaySleep = input(false);
+  /** The recipe card is the page just before the kitchen mode: "Quit" goes back in the history to it. */
+  readonly leaveByBack = input(false);
   readonly previous = output<void>();
   readonly next = output<void>();
   readonly finish = output<void>();

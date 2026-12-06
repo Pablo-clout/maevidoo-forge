@@ -59,3 +59,37 @@ Backlog picked up: C-28 fixed — `frontend/src/app/kitchen/cook/cook-view.ts` (
 - Sonde UI (backend local :8310 + ng serve :4310, arrêtés ensuite) : `/cook/1?step=1` à 360, 390, 1280 → 0 High, 0 Medium, 0 Low, pas de débordement, focus sur le h1, 0 erreur de page ; écran ingrédients 360 → idem ; après double appui 360 → idem. Pas de `--scale` (pas d'échelle trouvée dans docs/ui-canon.md). Pas de formulaire.
 - Plan écrit dans notes.md avant la première modification du code produit : oui.
 - Prettier : les 8 fichiers touchés étaient déjà « non conformes » à `npx prettier --check` avant ma modification (base 3a4cc4d) ; non reformatés (pas de refactor de passage).
+
+### Mend
+Plan (agent frais, l'auteur n'est plus là ; écrit avant la première modification) :
+- K1 — le conteneur du mode cuisine retient, à son ouverture, d'où la personne arrive (`router.currentNavigation().previousNavigation`). Ouvert depuis la fiche de cette recette → « Quitter », « Terminer » et le lien « Quitter » des états d'ouverture reviennent en arrière dans l'historique (`Location.back()`) : l'entrée du mode cuisine n'est plus devant, la fiche n'est pas doublée. Ouvert autrement (adresse tapée, rechargement, autre page) → on garde la navigation `replaceUrl`. « Retour à mes recettes » (états d'ouverture) ne double rien (liste ≠ fiche) : inchangé.
+  - `libs/ui-wrapper/link.ts` : entrée `historyBack` (défaut false) — un clic simple revient d'une entrée dans l'historique ; le lien garde son `href` (nouvel onglet, lecteur d'écran).
+  - `cook-view.ts` : entrée `leaveByBack` → « Quitter » `[historyBack]`.
+  - `core/opening/opening-states.ts` : entrée `backInHistory` → lien du haut `[historyBack]`.
+  - `cook-container.ts` : calcule `leaveByBack`, le passe aux deux ; `finish()` → `Location.back()` ou navigation.
+  - specs : `cook-container.spec.ts` (liste → fiche → cuisine → Quitter/Terminer/état d'erreur → un Retour = /recipes ; ouvert à froid → navigation), `ui-wrapper.spec.ts` (replaceUrl et historyBack), e2e `journey.spec.ts` (un Retour = /recipes).
+- K4 — test du wrapper pour `replaceUrl` (et `historyBack`). La vitrine des wrappers n'existe pas dans le projet (idée `epics/ideas/page-vitrine-des-wrappers-…md`) : les deux entrées y sont ajoutées à la liste de ce qu'elle devra montrer, pas de page créée (nouvelle fonction).
+- Usages : `ui-link` 22 emplois, `app-opening-states` 2 (cuisine change, nutrition no change — défaut false).
+
+Code handoff (mend) :
+read: `forge/packs/core/personas/code-fix-round.md`, `code.md`, `task.md`, `notes.md`, `review.md` § End review, `forge/packs/angular/rules/architecture.md`, `coding-standard.md` · not read: `docs/code-ledger/kitchen.md` et `backlog.mjs` — la mend ne touche que l'historique de sortie (pas de registre sur une mend).
+exposes (nouveaux, aucun renommé) :
+- `UiLink.historyBack` (défaut false) — la cible est la page juste avant dans l'historique : un clic simple fait `Location.back()` ; l'ancre garde son `href` (Ctrl/Maj/Cmd-clic, clic milieu : adresse normale).
+- `OpeningStates.backInHistory` (défaut false) — le lien du haut (retour à la fiche) passe en `historyBack`.
+- `CookView.leaveByBack` (défaut false) — « Quitter » passe en `historyBack`.
+- K1 : `CookContainer` lit à sa création `router.currentNavigation().previousNavigation.finalUrl` ; si c'est la fiche de cette recette (`/recipes/<id>`, sans la requête), `leaveByBack` est vrai : « Terminer » fait `Location.back()`, « Quitter » et le « Quitter » des états d'ouverture aussi. Sinon (adresse tapée, rechargement, arrivé d'une autre page, ou passé de /cook/7 à /cook/8) : navigation `replaceUrl` comme avant. Les changements d'étape et de portions remplacent l'entrée, donc la fiche reste juste avant. « Retour à mes recettes » des états d'ouverture : inchangé (ne double rien).
+- K4 : `ui-wrapper.spec.ts` « ui-link and the history » — défaut (empile), `replaceUrl` (remplace), `historyBack` (recule d'une entrée, garde l'adresse, Ctrl-clic non intercepté). La vitrine des wrappers n'existe pas dans le projet (grep « showcase / vitrine » : seulement l'idée `epics/ideas/page-vitrine-des-wrappers-…md`) : les deux entrées y sont ajoutées ; pas de page créée (ce serait une nouvelle fonction).
+- `screens.testing.ts` : route `/recipes` (liste factice) et `router.setUpLocationChangeListener()` — sans lui le routeur du harnais ne suit pas `Location.back()` ; les anciennes specs AC-2 ne vérifiaient donc que `Location.path()`.
+decided for you: après un rechargement dans le mode cuisine, la provenance est perdue → « Terminer »/« Quitter » remplacent l'entrée (la fiche est alors deux fois dans l'historique, comme avant la mend ; Retour ne rouvre jamais le mode cuisine). Le brief le demande ainsi. (undo / plus loin : garder la provenance dans `history.state` à chaque navigation du mode cuisine.)
+assumption: « opened from the card » = la navigation réussie précédente est la fiche de la même recette (clic sur « Cuisiner », ou Retour/Avant de navigateur qui y mène) — dans les deux cas l'entrée juste avant est la fiche.
+
+Self-check (mend) :
+- Avant : kitchen + core/opening + ui-wrapper → 54/54 verts.
+- `npm --prefix frontend test` → 34 fichiers, 365 tests, verts. `npm --prefix frontend run lint` → « All files pass linting ». `npm --prefix frontend run build` → OK. `node tools/areas-check.mjs` → OK, 0 import excusé.
+- e2e (config locale port 4310, supprimée ; serveur arrêté par Playwright, port libre vérifié) : `e2e/kitchen` 13/13 ; suite complète 40/40.
+- K1 prouvé comme le relecteur l'a montré : e2e « kitchen/T02 K1: list → card → cook → "finish"/"quit" → one Back → the list » — `/recipes` puis `/recipes/1`, Cuisiner, trois Suivant, Terminer (ou Quitter) → `/recipes/1`, un `goBack()` → `/recipes`. Specs `cook-container.spec.ts` : Terminer, Quitter après changement d'étape, Quitter d'une ouverture en échec → un Retour = `/recipes` ; ouvert depuis la liste ou à froid → `replaceUrl`, Retour ne rouvre pas le mode cuisine.
+- Les tests mordent : `leaveByBack` forcé à false → 3 specs rouges et les 2 e2e K1 rouges (URL restée `/recipes/1`) ; `[replaceUrl]` du wrapper forcé à false et `preventDefault` retiré → 2 specs wrapper rouges.
+- AC-2 tient toujours : aucun chemin ne laisse l'entrée du mode cuisine devant la fiche (recul quand elle est juste avant, remplacement sinon) ; e2e « opened cold … Quit » et parcours rechargé : Retour ≠ /cook/.
+- Sonde UI : non relancée — rien de visible ne change : l'ancre `historyBack` porte les mêmes classes (`link link--back`, vérifié dans la spec du wrapper) et les états atteignables par adresse sont ceux d'avant ; les e2e de mise en page cuisine (layout.spec.ts) restent verts.
+- Plan de la mend écrit avant la première modification : oui.
+- K2 non touché (autre agent) ; K3 par main.

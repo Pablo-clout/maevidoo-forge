@@ -1,6 +1,7 @@
 import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
+import { Router } from '@angular/router';
 import { appError } from '@app/shared-state/core';
 import { aButton, button, link, loadingVisible, panel, stepper, textsMessages } from '@app/ui-wrapper/testing';
 import { text } from '../../core/i18n/transloco-test';
@@ -190,44 +191,88 @@ describe('Kitchen mode', () => {
       expect(router.url).toBe('/cook/7?step=1');
     });
 
-    // kitchen/T02 AC-2
-    it('"Finish" takes the place of the kitchen mode in the history: Back from the card does not reopen it', async () => {
-      const { root, router, stable } = await open('/cook/7', CookContainer, loaded);
-      await router.navigateByUrl('/recipes/7');
-      await router.navigateByUrl('/cook/7?step=3');
+    /**
+     * The list, then the card, then the kitchen mode opened from it — as a person goes (the screen
+     * first opened by `open` is left behind in the history).
+     */
+    async function fromTheCard(state: Parameters<typeof open>[2], step = '') {
+      const opened = await open('/cook/7', CookContainer, state);
+      await opened.router.navigateByUrl('/recipes');
+      await opened.router.navigateByUrl('/recipes/7');
+      await opened.router.navigateByUrl(`/cook/7${step}`);
+      await opened.stable();
+      return opened;
+    }
+
+    /** Goes back once, as the phone's Back does, and lets the router follow. */
+    async function back(stable: () => Promise<void>): Promise<void> {
+      const location = TestBed.inject(Location);
+      const router = TestBed.inject(Router);
+      const before = location.path();
+      location.back();
+      await vi.waitFor(() => {
+        expect(location.path()).not.toBe(before);
+        expect(router.url).toBe(location.path());
+      });
       await stable();
+    }
+
+    // kitchen/T02 AC-2, end review K1
+    it('"Finish", opened from the card: back in the history to it, and one Back then leaves the card', async () => {
+      const { root, router, stable } = await fromTheCard(loaded, '?step=3');
       button(root, text('cook.finish')).press();
       await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
-      TestBed.inject(Location).back();
+      await back(stable);
+      expect(router.url).toBe('/recipes');
+    });
+
+    // kitchen/T02 AC-2, end review K1
+    it('"Quit" too, after moves inside the kitchen mode; the address of the link stays the card', async () => {
+      const { root, router, stable } = await fromTheCard(loaded);
+      await router.navigateByUrl('/cook/7?step=2', { replaceUrl: true }); // a change of step, as "Next" makes it
       await stable();
+      expect(link(root, text('cook.quit')).href()).toBe('/recipes/7');
+      link(root, text('cook.quit')).click();
       await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
-      expect(TestBed.inject(Location).path()).toBe('/recipes/7');
+      await back(stable);
+      expect(router.url).toBe('/recipes');
+    });
+
+    // kitchen/T02 AC-2, end review K1
+    it('and the "Quit" link of a failed opening', async () => {
+      const { root, router, stable } = await fromTheCard({ statusRecipe: 'error', errorRecipe: appError(500) });
+      link(root, text('cook.quit')).click();
+      await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
+      await back(stable);
+      expect(router.url).toBe('/recipes');
     });
 
     // kitchen/T02 AC-2
-    it('"Quit" too, and the links that leave a failed opening', async () => {
-      const { root, router, stable } = await open('/cook/7', CookContainer, loaded);
-      await router.navigateByUrl('/recipes/7');
-      await router.navigateByUrl('/cook/7?step=2');
+    it('opened otherwise (its address, a reload, another page): leaving replaces it by the card, Back never reopens it', async () => {
+      const { root, router, stable } = await open('/cook/7?step=3', CookContainer, loaded);
+      await router.navigateByUrl('/recipes');
+      await router.navigateByUrl('/cook/7?step=3'); // from the list, not from the card
       await stable();
-      link(root, text('cook.quit')).click();
+      button(root, text('cook.finish')).press();
       await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
-      TestBed.inject(Location).back();
-      await stable();
-      expect(TestBed.inject(Location).path()).toBe('/recipes/7');
+      await back(stable);
+      expect(router.url).toBe('/recipes');
+
+      TestBed.resetTestingModule();
+      const cold = await open('/cook/7?step=2', CookContainer, loaded);
+      link(cold.root, text('cook.quit')).click();
+      await vi.waitFor(() => expect(cold.router.url).toBe('/recipes/7'));
+      expect(TestBed.inject(Location).path()).toBe('/recipes/7'); // the kitchen mode's entry was replaced
 
       TestBed.resetTestingModule();
       const failed = await open('/cook/7', CookContainer, { statusRecipe: 'error', errorRecipe: appError(500) });
-      await failed.router.navigateByUrl('/recipes/7');
+      await failed.router.navigateByUrl('/recipes');
       await failed.router.navigateByUrl('/cook/7');
       await failed.stable();
       link(failed.root, text('cook.quit')).click();
-      await failed.stable();
-      expect(failed.router.url).toBe('/recipes/7');
-      const location = TestBed.inject(Location);
-      location.back();
-      await failed.stable();
-      expect(location.path()).toBe('/recipes/7');
+      await vi.waitFor(() => expect(failed.router.url).toBe('/recipes/7'));
+      await back(failed.stable);
+      expect(failed.router.url).toBe('/recipes');
     });
   });
 

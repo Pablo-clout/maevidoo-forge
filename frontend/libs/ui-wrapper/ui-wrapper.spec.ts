@@ -1,6 +1,7 @@
+import { Location } from '@angular/common';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { button, chipsField, field, loadingVisible, dialog, link, messages, panel, selectField, stepper } from './testing';
 import { UiBarActions } from './action-bar';
 import { UiButton } from './button';
@@ -331,3 +332,82 @@ describe('ui-wrapper', () => {
   template: `<ui-bar-actions [oneRow]="true"><ui-button>A</ui-button></ui-bar-actions><ui-bar-actions><ui-button>B</ui-button></ui-bar-actions>`,
 })
 class OneRowHost {}
+
+/** Three pages and links between them: one adds an entry to the history, one replaces it, one goes back. */
+@Component({
+  imports: [UiLink],
+  template: `
+    <ui-link to="/list">Push</ui-link>
+    <ui-link to="/card" [replaceUrl]="true">Replace</ui-link>
+    <ui-link to="/card" [query]="{ tab: 'steps' }" variant="back" [historyBack]="true">Back</ui-link>
+  `,
+})
+class HistoryHost {}
+
+@Component({ template: '' })
+class Page {}
+
+describe('ui-link and the history', () => {
+  async function raise() {
+    TestBed.configureTestingModule({
+      imports: [HistoryHost],
+      providers: [
+        provideRouter([
+          { path: 'list', component: Page },
+          { path: 'card', component: Page },
+          { path: 'cook', component: Page },
+        ]),
+      ],
+    });
+    const fixture = TestBed.createComponent(HistoryHost);
+    await fixture.whenStable();
+    const router = TestBed.inject(Router);
+    const location = TestBed.inject(Location);
+    await router.navigateByUrl('/list');
+    await router.navigateByUrl('/card');
+    await router.navigateByUrl('/cook');
+    /** Goes back once in the history and waits for the router. */
+    const back = async () => {
+      location.back();
+      await vi.waitFor(() => expect(router.navigated && !router.currentNavigation()).toBe(true));
+      await fixture.whenStable();
+    };
+    return { fixture, router, location, back, root: fixture.nativeElement as HTMLElement };
+  }
+
+  it('by default a link adds an entry: Back comes back to the page it left', async () => {
+    const { router, location, back, root } = await raise();
+    link(root, 'Push').click();
+    await vi.waitFor(() => expect(router.url).toBe('/list'));
+    await back();
+    expect(location.path()).toBe('/cook');
+  });
+
+  it('replaceUrl: the target takes the place of the page in the history', async () => {
+    const { router, location, back, root } = await raise();
+    expect(link(root, 'Replace').href()).toBe('/card');
+    link(root, 'Replace').click();
+    await vi.waitFor(() => expect(router.url).toBe('/card'));
+    await back();
+    expect(location.path()).toBe('/card'); // the card before "cook", which is gone
+    await back();
+    expect(location.path()).toBe('/list');
+  });
+
+  it('historyBack: a click goes back one entry and keeps the address; a click for a new tab does not', async () => {
+    const { location, back, root } = await raise();
+    const backLink = link(root, 'Back');
+    expect(backLink.href()).toBe('/card?tab=steps');
+    expect(backLink.element.classList).toContain('link--back');
+    const newTab = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    backLink.element.addEventListener('click', (event) => event.preventDefault(), { once: true }); // jsdom would follow it
+    backLink.element.dispatchEvent(newTab);
+    expect(location.path()).toBe('/cook');
+    const plain = new MouseEvent('click', { bubbles: true, cancelable: true });
+    backLink.element.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(location.path()).toBe('/card'));
+    await back();
+    expect(location.path()).toBe('/list'); // one Back from the card: the card is not there twice
+  });
+});

@@ -27,7 +27,7 @@ export interface OpeningTexts {
   template: `
     <header class="top">
       @if (state() !== 'missing') {
-        <ui-link [to]="['/recipes', recipeId()]" variant="back" [replaceUrl]="replaceUrl()">{{ texts().back | transloco }}</ui-link>
+        <ui-link [to]="['/recipes', recipeId()]" variant="back" [replaceUrl]="replaceUrl()" [historyBack]="backInHistory()">{{ texts().back | transloco }}</ui-link>
       }
     </header>
     <div class="content">
@@ -62,5 +62,10 @@ export class OpeningStates {
   readonly texts = input.required<OpeningTexts>();
   /** Leaving by these links replaces the screen in the history (the kitchen mode: Back does not reopen it). */
   readonly replaceUrl = input(false);
+  /**
+   * The recipe card is the page just before this screen in the history: the link back to it goes back
+   * in the history rather than opening the card again (one Back then leaves the card).
+   */
+  readonly backInHistory = input(false);
   readonly retry = output<void>();
 }

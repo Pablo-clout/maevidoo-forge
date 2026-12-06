@@ -12,7 +12,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Location } from '@angular/common';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 import { TitleDocument } from '../../core/navigation/document-title';
 import { ArrivalFocus, focusOnArrival, idFrom, openingOf } from '../../core/opening/opening';
 import { OpeningStates, OpeningTexts } from '../../core/opening/opening-states';
@@ -32,7 +33,9 @@ const OPENING_TEXTS: OpeningTexts = {
  * The kitchen mode of a recipe (/cook/:id?step=&servings=): the screen and the servings live in the
  * address, so a reload or the browser history keeps the place. Changing them replaces the address
  * (history keeps one entry per visit: "Back" leaves the kitchen mode). Leaving it ("Quit", "Finish")
- * replaces that entry too, so the phone's Back from the recipe card does not reopen it. Opens the
+ * never leaves that entry behind the recipe card, so the phone's Back from the card does not reopen
+ * it: opened from the card, it goes back in the history (the card is not there twice: one Back
+ * leaves it); opened otherwise (its address, a reload), it replaces its entry by the card. Opens the
  * recipe and keeps the screen on through the facade; leaving forgets it and lets the screen sleep.
  */
 @Component({
@@ -41,7 +44,14 @@ const OPENING_TEXTS: OpeningTexts = {
   imports: [OpeningStates, CookView],
   template: `
     @if (opening(); as opening) {
-      <app-opening-states [state]="opening" [recipeId]="id()" [texts]="openingTexts" [replaceUrl]="true" (retry)="retry()" />
+      <app-opening-states
+        [state]="opening"
+        [recipeId]="id()"
+        [texts]="openingTexts"
+        [replaceUrl]="true"
+        [backInHistory]="leaveByBack()"
+        (retry)="retry()"
+      />
     } @else if (facade.recipe(); as recipe) {
       <app-cook-view
         [recipe]="recipe"
@@ -49,6 +59,7 @@ const OPENING_TEXTS: OpeningTexts = {
         [servings]="servingsChosen()"
         [panelOpen]="panelOpen()"
         [screenMaySleep]="facade.screenWake() === unavailable"
+        [leaveByBack]="leaveByBack()"
         (previous)="go(screen() - 1)"
         (next)="go(screen() + 1)"
         (finish)="finish(recipe.id)"
@@ -79,6 +90,20 @@ export class CookContainer {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
+  private readonly location = inject(Location);
+  /**
+   * The address the person came from when the kitchen mode opened (none when opened by its address or
+   * a reload). Read once: the changes of step and servings are navigations too.
+   */
+  private readonly cameFrom = this.pathOf(this.router.currentNavigation()?.previousNavigation?.finalUrl);
+  /**
+   * The page just before the kitchen mode in the history is this recipe's card: leaving goes back to
+   * it rather than opening it again. Every move inside the kitchen mode replaces its entry, so the
+   * card stays just before it.
+   */
+  protected readonly leaveByBack = computed(
+    () => this.cameFrom !== null && this.cameFrom === this.pathOf(this.router.createUrlTree(['/recipes', this.id()])),
+  );
   private readonly view = viewChild(CookView);
   protected readonly unavailable = ScreenWake.Unavailable;
   protected readonly panelOpen = signal(false);
@@ -144,8 +169,14 @@ export class CookContainer {
     });
   }
 
-  /** Back to the recipe card, in place of the kitchen mode in the history. */
+  /** Back to the recipe card: back in the history when it is the page before, else in place of the kitchen mode. */
   protected finish(id: number): void {
-    void this.router.navigate(['/recipes', id], { replaceUrl: true });
+    if (this.leaveByBack()) this.location.back();
+    else void this.router.navigate(['/recipes', id], { replaceUrl: true });
+  }
+
+  /** The path of an address, without its query or fragment; null for none. */
+  private pathOf(url: UrlTree | undefined): string | null {
+    return url ? this.router.serializeUrl(url).split(/[?#]/)[0] : null;
   }
 }

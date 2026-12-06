@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, ElementRef, input, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Location, NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, viewChild } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 /**
  * Look of a link: plain text, a back link (with an arrow), shaped like a button, a whole card, or a
@@ -14,17 +15,30 @@ export type LinkQuery = Readonly<Record<string, string | readonly string[] | nul
 @Component({
   selector: 'ui-link',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, NgTemplateOutlet],
   host: { '[class.full-width]': 'fullWidth()' },
-  template: `<a
-    #link
-    [routerLink]="to()"
-    [queryParams]="query()"
-    [replaceUrl]="replaceUrl()"
-    [class]="'link link--' + variant()"
-    [attr.aria-current]="current() ? 'true' : null"
-    ><ng-content
-  /></a>`,
+  // one anchor or the other, never both: the projected label has a single place
+  template: `<ng-template #label><ng-content /></ng-template>
+    @if (historyBack()) {
+      <a
+        #link
+        [attr.href]="backHref()"
+        [class]="'link link--' + variant()"
+        [attr.aria-current]="current() ? 'true' : null"
+        (click)="goBack($event)"
+        ><ng-container [ngTemplateOutlet]="label"
+      /></a>
+    } @else {
+      <a
+        #link
+        [routerLink]="to()"
+        [queryParams]="query()"
+        [replaceUrl]="replaceUrl()"
+        [class]="'link link--' + variant()"
+        [attr.aria-current]="current() ? 'true' : null"
+        ><ng-container [ngTemplateOutlet]="label"
+      /></a>
+    }`,
   styleUrl: './link.css',
 })
 export class UiLink {
@@ -41,11 +55,39 @@ export class UiLink {
    * back to it): for a link that leaves a screen one should not return to, such as the kitchen mode.
    */
   readonly replaceUrl = input(false);
+  /**
+   * The target is the page just before this one in the history: a click goes back to it (as the
+   * browser's Back does) instead of opening it again, so the history does not hold it twice. The link
+   * keeps its address (a new tab, a copied link). Set it only when the target is known to be the
+   * previous page — otherwise Back would lead elsewhere.
+   */
+  readonly historyBack = input(false);
+
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  /** The address of the target, for the link that goes back in the history. */
+  protected readonly backHref = computed(() => {
+    if (!this.historyBack()) return null;
+    const to = this.to();
+    const tree = this.router.createUrlTree(typeof to === 'string' ? [to] : to, {
+      relativeTo: this.route,
+      queryParams: this.query(),
+    });
+    return this.location.prepareExternalUrl(this.router.serializeUrl(tree));
+  });
 
   private readonly link = viewChild.required<ElementRef<HTMLAnchorElement>>('link');
 
   /** Moves the keyboard focus to the link. */
   focus(): void {
     this.link().nativeElement.focus();
+  }
+
+  /** A plain click goes back in the history; a click meant for a new tab or window keeps the address. */
+  protected goBack(event: MouseEvent): void {
+    if (event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+    event.preventDefault();
+    this.location.back();
   }
 }

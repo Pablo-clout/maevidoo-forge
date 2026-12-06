@@ -106,13 +106,38 @@ test('card → cook → ingredients, servings, steps, panel, keys, swipe → fin
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Crêpes de la Chandeleur');
   expect((await wakeLocks(page)).releases).toBe(1); // AC-5: released on leave
 
-  // kitchen/T02 AC-2: "Finish" took the place of the kitchen mode in the history: Back goes to the
-  // page before it (the card it was opened from), never into the kitchen mode again
+  // kitchen/T02 AC-2: after the reload above the kitchen mode no longer knows it came from the card:
+  // "Finish" took its place in the history; Back never goes into the kitchen mode again
   await page.goBack();
-  await expect(page).toHaveURL(/\/recipes\/1$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Crêpes de la Chandeleur');
-  await expect(page.getByRole('link', { name: fr.detail.cook })).toBeVisible();
+  await expect(page).not.toHaveURL(/\/cook\//);
 });
+
+// kitchen/T02 AC-2, end review K1: the list, the card, the kitchen mode; leaving it goes back to the
+// card in the history, so one Back from the card goes to the list — never twice the card, never the
+// kitchen mode again
+for (const leave of ['finish', 'quit'] as const) {
+  test(`kitchen/T02 K1: list → card → cook → "${leave}" → one Back → the list`, async ({ page }) => {
+    await page.clock.install();
+    await simulateWakeLock(page, 'granted');
+    await simulateApi(page, [recipe()]);
+    await page.goto('/recipes');
+    await page.goto('/recipes/1');
+    await page.getByRole('link', { name: fr.detail.cook }).click();
+    await expect(page).toHaveURL(/\/cook\/1$/);
+    for (const n of [1, 2, 3]) {
+      await later(page);
+      await page.getByRole('button', { name: fr.cook.next }).click();
+      await expect(page.getByRole('heading', { level: 2 })).toHaveText(stepLabel(n, 3));
+    }
+    await later(page);
+    if (leave === 'finish') await page.getByRole('button', { name: fr.cook.finish }).click();
+    else await page.getByRole('link', { name: fr.cook.quit }).click();
+    await expect(page).toHaveURL(/\/recipes\/1$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Crêpes de la Chandeleur');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/recipes$/);
+  });
+}
 
 test('kitchen/T02 AC-1: a double tap on Next moves one step; two taps apart move two', async ({ page }) => {
   await page.clock.install();
