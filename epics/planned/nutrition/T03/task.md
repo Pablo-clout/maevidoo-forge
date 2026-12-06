@@ -1,7 +1,7 @@
 # Task: Un choix d'aliment par variante : « farine (T45) » et « farine (T110) » ne partagent plus leur choix
 
 ## Meta
-- status: planned
+- status: in_progress
 - type: feature
 - ceremony: governed
 - ceremony_reason: auto — change le contrat HTTP public (docs/api-nutrition.md § Ingredient name key) et le sens des clés déjà enregistrées
@@ -61,7 +61,7 @@ C-5 du rapport `epics/sweeps/code-2026-12-04.md` : « Un choix d'aliment pour «
 - [ ] Registre : C-5 marqué fixed à la clôture
 
 ## Gate
-- [ ] Human approved plan (Go) —
+- [x] Human approved plan (Go) — gate: Go — carte du 2026-12-06 (option « Go », sans repli)
 
 ## Notes
 - means: clé = `NameWords.key(NameWords.ofIngredient(clean(name), true))` — because la fonction existe déjà et c'est la règle que le rapprocheur suit en premier.
