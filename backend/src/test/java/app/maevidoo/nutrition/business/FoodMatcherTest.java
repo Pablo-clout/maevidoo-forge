@@ -114,4 +114,38 @@ class FoodMatcherTest {
         assertThat(MATCHER.match("zzz")).isEmpty();
         assertThat(MATCHER.match("(rien)")).isEmpty();
     }
+
+    // nutrition/T04 AC-5: « 1 cube » of stock is the dehydrated stock, whatever its kind; another unit keeps the stock
+    @Test
+    void aCubeOfStockIsTheDehydratedStock() {
+        assertThat(MATCHER.match("bouillon", "cube").map(CiqualFood::name)).hasValue("Bouillon de volaille, déshydraté");
+        assertThat(MATCHER.match("Bouillon", "cubes").map(CiqualFood::code)).hasValue("11174");
+        assertThat(MATCHER.match("bouillon de volaille", "cube").map(CiqualFood::code)).hasValue("11174");
+        assertThat(MATCHER.match("bouillon de boeuf", "cube").map(CiqualFood::code)).hasValue("11001");
+        assertThat(MATCHER.match("bouillon de légumes", "cube").map(CiqualFood::code)).hasValue("11041");
+        assertThat(MATCHER.match("bouillon (facultatif)", "cube").map(CiqualFood::code)).hasValue("11174");
+        assertThat(MATCHER.match("bouillon", "l").map(CiqualFood::code)).hasValue("25909");
+        assertThat(MATCHER.match("bouillon", null).map(CiqualFood::code)).hasValue("25909");
+        assertThat(MATCHER.match("sucre", "cube").map(CiqualFood::code)).hasValue("31016"); // no line: the default food
+    }
+
+    // nutrition/T04 AC-1, AC-2: a note is not part of the name; a name in brackets only matches no food
+    @Test
+    void notesAndNamesInBracketsOnly() {
+        assertThat(code("beurre (pour le moule)")).isEqualTo("16400");
+        assertThat(code("sel (facultatif)")).isEqualTo("11017");
+        assertThat(code("farine (environ 200 g)")).isEqualTo("9436");
+        assertThat(MATCHER.match("(facultatif)")).isEmpty();
+        assertThat(MATCHER.match("(farine)")).isEmpty();
+        assertThat(MATCHER.match("()")).isEmpty();
+    }
+
+    // nutrition/T04 AC-4: the default list alone, for the food search
+    @Test
+    void theDefaultFoodOfAName() {
+        assertThat(MATCHER.byDefault("crème fraîche").map(CiqualFood::code)).hasValue("19410");
+        assertThat(MATCHER.byDefault("Sucre semoule").map(CiqualFood::code)).hasValue("31016");
+        assertThat(MATCHER.byDefault("pâte")).isEmpty(); // in the list without a food on purpose
+        assertThat(MATCHER.byDefault("quinoa")).isEmpty(); // a prefix match is not a default food
+    }
 }

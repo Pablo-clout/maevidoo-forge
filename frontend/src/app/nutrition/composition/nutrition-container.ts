@@ -16,7 +16,7 @@ import { FocusArrival } from '../../core/navigation/focus-arrival';
 import { TitleDocument } from '../../core/navigation/document-title';
 import { ArrivalFocus, focusOnArrival, idFrom, openingOf } from '../../core/opening/opening';
 import { OpeningStates, OpeningTexts } from '../../core/opening/opening-states';
-import { Choice, CompositionFacade, Food, searchText } from '../state/composition';
+import { Choice, CompositionFacade, Food, prefillText } from '../state/composition';
 import { FoodPicker } from './food-picker';
 import { NutritionView } from './nutrition-view';
 
@@ -94,6 +94,11 @@ export class NutritionContainer {
   protected readonly whole = signal(false);
   /** The index of the ingredient whose food picker is open, or null. */
   private readonly pickedIndex = signal<number | null>(null);
+  /**
+   * Counts the openings and closings of a picker: a save sent from one picker acts on it only, never on a
+   * picker opened after it was closed (nutrition/T04 AC-6).
+   */
+  private pickerSession = 0;
   protected readonly query = signal('');
   protected readonly failed = signal<Attempt | null>(null);
   /** The food being saved (null while going back to the automatic choice). */
@@ -151,8 +156,9 @@ export class NutritionContainer {
   }
 
   /**
-   * Opens the food picker of an ingredient, searched at once with its name. The foods of a previous
-   * search are dropped first: they belong to another ingredient and must never be pressed for this one.
+   * Opens the food picker of an ingredient, searched at once with its name — or not searched when the
+   * API would refuse its name (« (facultatif) »). The foods of a previous search are dropped first: they
+   * belong to another ingredient and must never be pressed for this one.
    */
   protected openPicker(index: number): void {
     const ingredient = this.facade.composition()?.ingredients[index];
@@ -160,8 +166,9 @@ export class NutritionContainer {
     this.cancelSearch();
     this.facade.search('');
     this.failed.set(null);
+    this.pickerSession++;
     this.pickedIndex.set(index);
-    this.query.set(searchText(ingredient.name));
+    this.query.set(prefillText(ingredient.name));
     this.facade.search(this.query());
   }
 
@@ -170,6 +177,7 @@ export class NutritionContainer {
     const index = this.pickedIndex();
     this.cancelSearch();
     if (index !== null) this.facade.search(''); // drops the foods found and a search in flight
+    this.pickerSession++;
     this.pickedIndex.set(null);
     this.failed.set(null);
     if (refocus && index !== null) {
@@ -205,9 +213,10 @@ export class NutritionContainer {
   /** Sends a change of food; kept → the panel closes; failed → it stays open with "Retry". */
   private async send(attempt: Attempt): Promise<void> {
     if (this.facade.statusChoice() === 'loading') return;
+    const session = this.pickerSession;
     this.savingCode.set('save' in attempt ? attempt.save.foodCode : null);
     const done = 'save' in attempt ? await this.facade.save(attempt.save) : await this.facade.remove(attempt.remove);
-    if (this.pickedIndex() === null) return; // closed meanwhile
+    if (this.pickerSession !== session) return; // closed meanwhile, perhaps another picker opened since
     if (done) this.closePicker();
     else this.failed.set(attempt);
   }

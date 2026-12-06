@@ -67,7 +67,7 @@ public class NutritionService {
         for (int i = 0; i < cleaned.ingredients().size(); i++) {
             IngredientLine line = cleaned.ingredients().get(i);
             Optional<CiqualFood> choice = table.find(chosen.get(keys.get(i)));
-            Optional<CiqualFood> food = choice.isPresent() ? choice : matcher.match(line.name());
+            Optional<CiqualFood> food = choice.isPresent() ? choice : matcher.match(line.name(), line.unit());
             MatchedBy by = choice.isPresent() ? MatchedBy.CHOSEN : food.isPresent() ? MatchedBy.AUTOMATIC : MatchedBy.NONE;
             // a chosen food with no piece weight takes the piece weight of the automatic match (contract § Weights)
             CiqualFood fallback = choice.isPresent() && line.unit() == null ? matcher.match(line.name()).orElse(null) : null;

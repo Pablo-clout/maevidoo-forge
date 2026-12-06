@@ -25,8 +25,10 @@ class NutritionFilesTest {
 
     @Test
     void everyFoodCodeExistsWithTheNameWrittenBesideIt() {
-        assertNamesMatch(NutritionFiles.DEFAULT_FOODS, List.of("ingredient", "code", "food"), 1);
-        assertNamesMatch(NutritionFiles.PIECES, List.of("code", "grams", "food"), 0);
+        assertNamesMatch(NutritionFiles.DEFAULT_FOODS, List.of("ingredient", "code", "food"), 1, 2);
+        assertNamesMatch(NutritionFiles.PIECES, List.of("code", "grams", "food"), 0, 2);
+        assertNamesMatch(NutritionFiles.UNIT_FOODS, List.of("ingredient", "unit", "code", "food"), 2, 3);
+        assertThat(FILES.unitFoods()).isNotEmpty();
         assertThat(FILES.defaultFoods()).filteredOn(d -> !d.isNone())
                 .allSatisfy(d -> assertThat(TABLE.find(d.code())).as(d.ingredient()).isPresent());
         assertThat(FILES.pieces().keySet()).allSatisfy(code -> assertThat(TABLE.find(code)).as(code).isPresent());
@@ -38,14 +40,22 @@ class NutritionFilesTest {
         assertThat(FILES.pieces().values()).allSatisfy(g -> assertThat(g).isPositive());
     }
 
-    private static void assertNamesMatch(String path, List<String> header, int codeColumn) {
+    // nutrition/T04 AC-1: the notes asked for by the owner are in the file
+    @Test
+    void noteWords() {
+        assertThat(NutritionFiles.readNoteWords()).contains("facultatif", "optionnel", "environ", "pour", "selon", "au goût");
+        assertThat(FILES.unitFoods()).allSatisfy(u -> assertThat(FILES.units().stream().map(UnitWeight::unit))
+                .as(u.ingredient()).contains(u.unit()));
+    }
+
+    private static void assertNamesMatch(String path, List<String> header, int codeColumn, int nameColumn) {
         Map<String, String> names = TABLE.foods().stream().collect(Collectors.toMap(CiqualFood::code, CiqualFood::name));
         for (List<String> row : CsvFile.read(path, header)) {
             if (row.get(codeColumn).equals(DefaultFood.NONE)) {
-                assertThat(row.get(2)).as(path + " " + row).isEqualTo(DefaultFood.NONE);
+                assertThat(row.get(nameColumn)).as(path + " " + row).isEqualTo(DefaultFood.NONE);
                 continue;
             }
-            assertThat(names.get(row.get(codeColumn))).as(path + " " + row).isEqualTo(row.get(2));
+            assertThat(names.get(row.get(codeColumn))).as(path + " " + row).isEqualTo(row.get(nameColumn));
         }
     }
 }
