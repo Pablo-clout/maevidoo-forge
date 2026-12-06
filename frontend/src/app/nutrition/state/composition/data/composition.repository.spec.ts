@@ -93,6 +93,13 @@ describe('CompositionRepository', () => {
     expect(await found).toEqual([{ code: '9436', name: 'Farine de blé' }]);
   });
 
+  // nutrition/T04 (C-31): half an emoji cannot go in an address — a rejected AppError, never a throw nor a wait
+  it('a text the address cannot hold rejects with an AppError, without a request', async () => {
+    await expect(repository.searchFoods('sel \ud83e')).rejects.toEqual({ status: 0, code: null, fields: [] });
+    await expect(repository.forget('sel \ud83e')).rejects.toEqual({ status: 0, code: null, fields: [] });
+    http.expectNone(() => true);
+  });
+
   it('PUT /api/nutrition/choices and DELETE /api/nutrition/choices?ingredient=', async () => {
     const chosen = repository.choose({ ingredient: 'œufs', foodCode: '22000' });
     const put = http.expectOne('/api/nutrition/choices');

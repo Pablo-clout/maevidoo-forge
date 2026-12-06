@@ -152,3 +152,39 @@ test('AC-5: missing recipe, a recipe that cannot be read, a composition that can
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused(); // S12
   await expect(value(page, 'energyKcal')).toHaveText('331 kcal');
 });
+
+test('nutrition/T04: notes in brackets, a name in brackets only, a stock cube, a default food found by the search', async ({ page }) => {
+  const api = await simulateApi(page, [
+    recipe({
+      ingredients: [
+        { quantity: 1, unit: 'cube', name: 'bouillon' },
+        { quantity: null, unit: null, name: '(facultatif)' },
+        { quantity: 1, unit: 'pincée', name: 'sel (facultatif)' },
+      ],
+    }),
+  ]);
+  await page.goto('/nutrition/1');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(fr.nutrition.title);
+
+  // AC-5: « 1 cube » of stock is a cube of dehydrated stock, 10 g
+  await expect(ingredient(page, 'bouillon')).toContainText('Bouillon de volaille, déshydraté');
+  await expect(ingredient(page, 'bouillon')).toContainText(t(fr.nutrition.weight.estimated, { grams: 10 }));
+
+  // AC-2: a name in brackets only opens its picker with nothing searched
+  await ingredient(page, '(facultatif)').first().click();
+  const empty = page.getByRole('dialog', { name: t(fr.nutrition.picker.title, { name: '(facultatif)' }) });
+  await expect(empty.getByRole('searchbox')).toHaveValue('');
+  await expect(empty).toContainText(fr.nutrition.picker.blank);
+  await expect(empty.getByRole('alert')).toHaveCount(0);
+  expect(api.state.requests.filter((r) => r.startsWith('GET /api/nutrition/foods'))).toEqual([]);
+  await empty.getByRole('button', { name: fr.nutrition.picker.close }).click();
+
+  // AC-4: the words find nothing for « crème fraîche », its default food is offered; AC-1: the note is not in the key
+  await ingredient(page, 'sel (facultatif)').click();
+  const picker = page.getByRole('dialog', { name: t(fr.nutrition.picker.title, { name: 'sel (facultatif)' }) });
+  await picker.getByRole('searchbox').fill('crème fraîche');
+  await picker.getByRole('button', { name: 'Crème 30% MG, épaisse, rayon frais' }).click();
+  await expect(picker).toBeHidden();
+  expect([...api.choices.entries()]).toEqual([['sel', '19410']]);
+  await expect(ingredient(page, 'sel (facultatif)')).toContainText('Crème 30% MG, épaisse, rayon frais');
+});

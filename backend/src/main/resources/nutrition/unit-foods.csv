@@ -1,0 +1,13 @@
+# Food counted for an ingredient name written with a given unit, before the default foods (nutrition/T04, 2026-12-06):
+# "1 cube" of "bouillon" is a cube of dehydrated stock, not 10 g of stock ready to drink.
+# ingredient, unit: compared as in default-foods.csv and units.csv (folded, plural s/x ignored, dots removed).
+# code: Ciqual 2025 alim_code; food: its name in ciqual-2025.csv (checked by a test), for the reader.
+# The weight stays that of units.csv (a cube: 10 g). The cook's choice for the name still wins.
+ingredient,unit,code,food
+bouillon,cube,11174,"Bouillon de volaille, déshydraté"
+bouillon de volaille,cube,11174,"Bouillon de volaille, déshydraté"
+bouillon de poule,cube,11174,"Bouillon de volaille, déshydraté"
+bouillon de poulet,cube,11174,"Bouillon de volaille, déshydraté"
+bouillon de boeuf,cube,11001,"Bouillon de boeuf, déshydraté"
+bouillon de légumes,cube,11041,"Bouillon de légumes, déshydraté"
+bouillon de pot-au-feu,cube,25970,"Bouillon de viande et légumes type pot-au-feu, non dégraissé, déshydraté"

@@ -4,10 +4,15 @@ import app.maevidoo.common.business.InputText;
 import app.maevidoo.common.data.TextFold;
 
 /**
- * The key a choice is stored under (HTTP contract § Ingredient name key): the matcher's first key — the name
- * cleaned, folded by {@link TextFold}, leading articles dropped, the words in brackets kept as words, a plural
- * {@code s}/{@code x} taken off each word — so that {@code "Œufs"}, {@code "oeuf "} and {@code "d'oeufs"} share one
- * choice, and {@code "farine (T110)"}, {@code "farine (T45)"} and {@code "farine"} have one each (nutrition/T03).
+ * The key a choice is stored under (HTTP contract § Ingredient name key): the name cleaned, folded by {@link TextFold},
+ * leading articles dropped, the words in brackets kept as words, a plural {@code s}/{@code x} taken off each word — the
+ * folded key of the matcher's first try, not its key with accents ({@link FoodMatcher} looks a default food up by its
+ * accents first). So {@code "Œufs"}, {@code "oeuf "} and {@code "d'oeufs"} share one choice, and
+ * {@code "farine (T110)"}, {@code "farine (T45)"} and {@code "farine"} have one each (nutrition/T03).
+ * A bracket that is a note, not a variant — a word of {@code note-words.csv} or a quantity with its unit — is left
+ * out: {@code "beurre (pour le moule)"}, {@code "sel (facultatif)"}, {@code "farine (environ 200 g)"} share the
+ * choice of {@code "beurre"}, {@code "sel"}, {@code "farine"}; a name with no word outside its brackets
+ * ({@code "(facultatif)"}, {@code "()"}) has an empty key (nutrition/T04).
  * A key stored before brackets were kept is read as the key of the name without them; there is no fallback from a
  * variant to the plain name, so a choice for {@code "farine"} never applies to {@code "farine (T45)"}.
  */
@@ -21,7 +26,7 @@ public final class IngredientKey {
         return InputText.clean(name);
     }
 
-    /** The stored key of a name; empty when the name holds no letter nor digit. */
+    /** The stored key of a name; empty when the name holds no letter nor digit outside its brackets. */
     public static String of(String name) {
         return NameWords.key(NameWords.ofIngredient(clean(name), true));
     }

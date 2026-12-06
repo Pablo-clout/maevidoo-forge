@@ -3,7 +3,7 @@ import { Title } from '@angular/platform-browser';
 import { appError } from '@app/shared-state/core';
 import { aButton, button, field, link, loadingVisible, messages, panel, textsMessages } from '@app/ui-wrapper/testing';
 import { text } from '../../core/i18n/transloco-test';
-import { composition, open, recipe } from '../screens.testing';
+import { composition, nutrients, open, recipe } from '../screens.testing';
 import { NutritionContainer } from './nutrition-container';
 
 const loaded = { statusRecipe: 'success' as const, recipe: recipe(), statusComposition: 'success' as const, composition: composition() };
@@ -388,6 +388,107 @@ describe('Nutrition screen', () => {
       composition: composition({ ingredients: [composition().ingredients[0]] }),
     });
     expect(ingredients(root)).toEqual([['0,25 kg farine', 'Farine de blé tendre ou froment T55', clean(text('nutrition.weight.exact', { grams: '250' }))]]);
+  });
+
+  // nutrition/T04 AC-7 (C-33): the gram units of units.csv — the weight is not written twice
+  it('a weight in grams as units.csv writes them (« gr. », « grs ») is not written twice', async () => {
+    const flour = composition().ingredients[0];
+    const { root } = await open('/nutrition/7', NutritionContainer, {
+      ...loaded,
+      recipe: recipe({
+        ingredients: [
+          { quantity: 250, unit: 'gr.', name: 'farine' },
+          { quantity: 250, unit: 'grs', name: 'farine' },
+          { quantity: 250, unit: 'Grammes', name: 'farine' },
+          { quantity: 0.25, unit: 'kg', name: 'farine' },
+        ],
+      }),
+      composition: composition({ ingredients: [flour, flour, flour, flour] }),
+    });
+    expect(ingredients(root).map(([, , weight]) => weight)).toEqual(['', '', '', clean(text('nutrition.weight.exact', { grams: '250' }))]);
+  });
+
+  // nutrition/T04 AC-3: no data at all → « — » (unknown), never « 0 g * »; the note of the asterisk only for a value with one
+  it('a value with no data at all is written "—", without the asterisk', async () => {
+    const { root } = await open('/nutrition/7', NutritionContainer, {
+      ...loaded,
+      composition: composition({ perServing: nutrients({ fibre: { value: 0, complete: false }, salt: { value: 0, complete: true } }) }),
+    });
+    const rows = values(root);
+    expect(rows[6]).toBe(`${nutrient('fibre')}: ${text('nutrition.unknownValue')}${text('nutrition.unknownValueLabel')}`); // shown | read
+    expect(rows[6]).not.toContain(text('nutrition.incompleteMark'));
+    expect(rows[7]).toBe(`${nutrient('salt')}: ${g(0)}`); // a known zero stays 0
+    expect(root.querySelector('.note')).toBeNull();
+    const fibre = root.querySelectorAll('dl.values .value dd')[6];
+    expect(fibre.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('—');
+    expect(clean(fibre.querySelector('.visuellement-cache')?.textContent)).toBe(text('nutrition.unknownValueLabel'));
+  });
+
+  // nutrition/T04 AC-2 (C-31): a name the API's search refuses opens the picker with nothing to search
+  it('a name in brackets only opens its picker with an empty search, nothing sent', async () => {
+    const lines = [{ quantity: 1, unit: null, name: '(facultatif)' }];
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, {
+      ...loaded,
+      recipe: recipe({ ingredients: lines }),
+      composition: composition({ ingredients: [{ name: '(facultatif)', food: null, matchedBy: 'none', grams: null, weight: 'unknown' }] }),
+    });
+    ingredientButton(root, 0).click();
+    await stable();
+    const p = panel(root);
+    expect(p.isOpen()).toBe(true);
+    expect(field(p.element, text('nutrition.picker.search')).value()).toBe('');
+    expect(facade.callsOf('search')).toEqual([[''], ['']]);
+    expect(p.text()).toContain(text('nutrition.picker.blank'));
+  });
+
+  // nutrition/T04 AC-6 (C-32): a save sent from a picker closed since never acts on the picker opened after it
+  it('closing a picker while it saves, then opening another: the first save leaves the second alone', async () => {
+    const { facade, root, stable } = await open('/nutrition/7', NutritionContainer, {
+      ...loaded,
+      statusFoods: 'success',
+      foods: [{ code: '9440', name: 'Farine T45' }],
+      choiceSucceeds: false,
+    });
+    let finish!: (done: boolean) => void;
+    facade.save = (choice) => {
+      facade.calls.push({ intent: 'save', args: [choice] });
+      facade.statusChoice.set('loading');
+      return new Promise<boolean>((ok) => (finish = ok));
+    };
+    ingredientButton(root, 0).click();
+    await stable();
+    const p = panel(root);
+    button(p.element, 'Farine T45').press();
+    await stable();
+    p.close().press();
+    await stable();
+    expect(p.isOpen()).toBe(false);
+    ingredientButton(root, 2).click();
+    await stable();
+    expect(p.title()).toBe(text('nutrition.picker.title', { name: 'sel' }));
+    // the first save fails: the second picker shows no failure
+    facade.statusChoice.set('error');
+    finish(false);
+    await stable();
+    expect(p.isOpen()).toBe(true);
+    expect(p.text()).not.toContain(text('nutrition.picker.saveError'));
+    p.close().press();
+    await stable();
+    // same with a save that succeeds: the second picker stays open
+    facade.statusChoice.set('idle');
+    ingredientButton(root, 0).click();
+    await stable();
+    button(p.element, 'Farine T45').press();
+    await stable();
+    p.close().press();
+    await stable();
+    ingredientButton(root, 2).click();
+    await stable();
+    facade.statusChoice.set('success');
+    finish(true);
+    await stable();
+    expect(p.isOpen()).toBe(true);
+    expect(p.title()).toBe(text('nutrition.picker.title', { name: 'sel' }));
   });
 
   it('leaving the screen forgets the recipe', async () => {

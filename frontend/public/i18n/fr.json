@@ -255,6 +255,8 @@
     },
     "incompleteMark": "*",
     "incompleteValue": "valeur incomplète",
+    "unknownValue": "—",
+    "unknownValueLabel": "inconnu",
     "incomplete": "Valeur incomplète : la table n'a pas cette donnée pour tous les aliments.",
     "estimated": "Certains poids sont estimés (≈) : les valeurs le sont aussi.",
     "uncounted": {
