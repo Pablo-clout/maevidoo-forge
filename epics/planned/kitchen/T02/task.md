@@ -7,7 +7,7 @@
 - ceremony_reason: auto — corrige un écran en service (mode cuisine) ; pas de contrat ni de migration
 - ceremony_override: none
 - depends_on: []
-- areas: [kitchen]
+- areas: [kitchen, shared:frontend-ui]
 - product_class: standard
 - orient: done
 - brief_source: [docs/code-ledger/kitchen.md]

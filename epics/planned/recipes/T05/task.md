@@ -7,7 +7,7 @@
 - ceremony_reason: auto — ajoute une clé d'idempotence à la création (contrat HTTP public changé) et la stocke (migration)
 - ceremony_override: none
 - depends_on: []
-- areas: [recipes]
+- areas: [recipes, shared:backend-common, shared:frontend-core]
 - product_class: standard
 - orient: done
 - brief_source: [epics/sweeps/code-2026-12-04.md, docs/code-ledger/recipes.md]
