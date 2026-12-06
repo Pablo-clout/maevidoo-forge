@@ -156,9 +156,9 @@ describe('RecipesRepository', () => {
     await expect(full).rejects.toEqual({ status: 400, code: 'invalid_input', fields: [{ field: 'photos', code: 'list_too_long' }] });
   });
 
-  it('POST /api/recipes/readings sends the picture as the part `file` and reads the draft', async () => {
-    const reading = repository.readPhoto(new Blob(['jpeg'], { type: 'image/jpeg' }));
-    const req = http.expectOne('/api/recipes/readings');
+  it('POST /api/recipes/readings?reader=ollama sends the picture as the part `file` and reads the draft', async () => {
+    const reading = repository.readPhoto(new Blob(['jpeg'], { type: 'image/jpeg' }), undefined, 'ollama');
+    const req = http.expectOne('/api/recipes/readings?reader=ollama');
     expect(req.request.method).toBe('POST');
     const file = (req.request.body as FormData).get('file') as File;
     expect(file.type).toBe('image/jpeg');
@@ -173,23 +173,32 @@ describe('RecipesRepository', () => {
     });
   });
 
+  it('reader claude is asked with ?reader=claude', async () => {
+    const reading = repository.readPhoto(new Blob(['x']), undefined, 'claude');
+    http.expectOne('/api/recipes/readings?reader=claude').flush({ title: 'Tarte', servings: 2, category: 'dessert', ingredients: [], steps: [], tags: [] });
+    expect((await reading).title).toBe('Tarte');
+  });
+
   it('a refused reading is an AppError with its code; an answer of another shape fails without a TypeError', async () => {
-    const none = repository.readPhoto(new Blob(['x']));
-    http.expectOne('/api/recipes/readings').flush({ code: 'no_recipe_found' }, { status: 422, statusText: 'Unprocessable Content' });
+    const none = repository.readPhoto(new Blob(['x']), undefined, 'ollama');
+    http.expectOne('/api/recipes/readings?reader=ollama').flush({ code: 'no_recipe_found' }, { status: 422, statusText: 'Unprocessable Content' });
     await expect(none).rejects.toEqual({ status: 422, code: 'no_recipe_found', fields: [] });
 
-    const odd = repository.readPhoto(new Blob(['x']));
-    http.expectOne('/api/recipes/readings').flush({ unexpected: true });
+    const odd = repository.readPhoto(new Blob(['x']), undefined, 'ollama');
+    http.expectOne('/api/recipes/readings?reader=ollama').flush({ unexpected: true });
     await expect(odd).rejects.toEqual({ status: 0, code: null, fields: [] });
   });
 
-  it('a reading answered after 90 s fails as unanswered', async () => {
+  it.each([
+    ['ollama', 150_000],
+    ['claude', 90_000],
+  ] as const)('a reading by %s answered after %i ms fails as unanswered', async (reader, limit) => {
     vi.useFakeTimers();
     try {
-      const slow = repository.readPhoto(new Blob(['x']));
-      const req = http.expectOne('/api/recipes/readings');
+      const slow = repository.readPhoto(new Blob(['x']), undefined, reader);
+      const req = http.expectOne(`/api/recipes/readings?reader=${reader}`);
       const outcome = expect(slow).rejects.toEqual({ status: 0, code: null, fields: [] });
-      vi.advanceTimersByTime(89_999);
+      vi.advanceTimersByTime(limit - 1);
       expect(req.cancelled).toBe(false);
       vi.advanceTimersByTime(1);
       await outcome;

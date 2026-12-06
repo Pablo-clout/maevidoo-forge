@@ -1,4 +1,4 @@
-import { readingFailureOf } from './recipes.model';
+import { READING_TIMEOUT_MS, ReadingFailure, claudeMayRead, readingFailureOf } from './recipes.model';
 
 const error = (status: number, code: string | null = null, fields: { field: string; code: string }[] = []) => ({ status, code, fields });
 
@@ -21,5 +21,14 @@ describe('reading a recipe on a photo (model)', () => {
     expect(readingFailureOf(error(404))).toBe('failed');
     expect(readingFailureOf(error(500, 'internal_error'))).toBe('failed');
     expect(readingFailureOf(error(400, 'unreadable_request'))).toBe('failed');
+  });
+
+  it('Claude may read again what Ollama could not read; never a picture refused for itself', () => {
+    const offered = (['unreadable', 'format', 'tooLarge', 'noRecipe', 'unavailable', 'failed'] as ReadingFailure[]).filter(claudeMayRead);
+    expect(offered).toEqual(['noRecipe', 'unavailable', 'failed']);
+  });
+
+  it('the app waits for each reader its server timeout and 30 s: 150 s for Ollama, 90 s for Claude', () => {
+    expect(READING_TIMEOUT_MS).toEqual({ ollama: 150_000, claude: 90_000 });
   });
 });

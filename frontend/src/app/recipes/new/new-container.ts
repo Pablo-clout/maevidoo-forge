@@ -14,8 +14,9 @@ const EMPTY_DRAFT: DraftRecipe = newDraft(DEFAULT_SERVINGS);
 
 /**
  * "New recipe" (/recipes/new): creates the recipe, then opens its card. « Import from a photo » fills
- * the form with the recipe read on a photo (nothing is stored until « Enregistrer »); a picture
- * chosen on the list (held by the facade) is read as soon as the screen opens.
+ * the form with the recipe read on a photo by Ollama — when that fails, the screen offers to read it
+ * with Claude instead (nothing is stored until « Enregistrer »); a picture chosen on the list (held
+ * by the facade) is read as soon as the screen opens.
  */
 @Component({
   selector: 'app-new-container',
@@ -29,8 +30,11 @@ const EMPTY_DRAFT: DraftRecipe = newDraft(DEFAULT_SERVINGS);
       [confirmFirst]="typed()"
       [failure]="facade.failureReading()"
       [read]="read()"
+      [offerClaude]="facade.offerClaude()"
       (picked)="readPhoto($event)"
       (stopReading)="cancelReading()"
+      (readWithClaude)="readWithClaude()"
+      (declineClaude)="declineClaude()"
     />
     <app-form-recipe
       [initialValue]="start"
@@ -104,10 +108,28 @@ export class NewContainer implements ScreenWithInput {
     this.message.set(saveMessage(error, fields.length > 0));
   }
 
-  /** Reads the picture; once read, the form is filled (focus on the title) and asks to be checked. */
+  /** Reads the picture (Ollama); once read, the form is filled (focus on the title) and asks to be checked. */
   protected async readPhoto(file: Blob): Promise<void> {
+    await this.fill(this.facade.readPhoto(file));
+  }
+
+  /** « Lire avec Claude »: the same picture, read by Claude, with the same outcome as a first reading. */
+  protected async readWithClaude(): Promise<void> {
+    const reading = this.facade.readWithClaude();
+    // the question goes with its buttons: the focus waits on the action, busy while reading
+    this.importView().focusAction();
+    await this.fill(reading);
+  }
+
+  /** « Non »: the question goes, the failure stays said, the form as it was; focus on the action. */
+  protected declineClaude(): void {
+    this.facade.declineClaude();
+    this.importView().focusAction();
+  }
+
+  private async fill(reading: Promise<DraftRecipe | null>): Promise<void> {
     this.read.set(false);
-    const draft = await this.facade.readPhoto(file);
+    const draft = await reading;
     if (this.left) return;
     if (draft) {
       this.serverErrors.set([]);

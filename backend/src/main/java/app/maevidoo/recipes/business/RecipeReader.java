@@ -4,7 +4,8 @@ import app.maevidoo.recipes.api.PhotoFormat;
 
 /**
  * Reads the recipe written on a photo (printed page or handwriting). The use case does not know who reads:
- * today Claude (Anthropic API), replaceable without changing the route nor the front end.
+ * Ollama on the cook's computer or Claude (Anthropic API), see {@link RecipeReaders}; replaceable without
+ * changing the route nor the front end.
  */
 public interface RecipeReader {
 

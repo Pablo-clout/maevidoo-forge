@@ -22,8 +22,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * AC-5 of import-photo/T01: where the settings of the reading come from, and the real reader without a key
- * (the test profile empties it: never a call to the API in a test) → 503 {@code reading_unavailable}.
+ * AC-5 of import-photo/T01, AC-2/AC-3 of import-photo/T03: where the settings of the reading come from, and the
+ * real readers without a key or an url (the test profile empties both: never a call to Anthropic nor to an Ollama
+ * in a test) → 503 {@code reading_unavailable}.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -36,13 +37,38 @@ class RecipeReadingConfigurationTest {
     @Autowired
     ReadingProperties properties;
 
-    @Test
-    void theKeyComesFromTheEnvironmentNeverFromTheRepository() throws IOException {
+    @Autowired
+    OllamaProperties ollama;
+
+    private static Properties application() throws IOException {
         Properties application = new Properties();
-        try (InputStream stream = getClass().getResourceAsStream("/application.properties")) {
+        try (InputStream stream = RecipeReadingConfigurationTest.class.getResourceAsStream("/application.properties")) {
             application.load(new InputStreamReader(stream, StandardCharsets.UTF_8));
         }
-        assertThat(application.getProperty("maevidoo.reading.api-key")).isEqualTo("${ANTHROPIC_API_KEY:}");
+        return application;
+    }
+
+    @Test
+    void ollamaHasItsDefaultsAndTheTestProfileTurnsItOff() throws IOException {
+        Properties application = application();
+        assertThat(application.getProperty("maevidoo.reading.ollama.url")).isEqualTo("http://localhost:11434");
+        assertThat(application.getProperty("maevidoo.reading.ollama.model")).isEqualTo("qwen3-vl:32b");
+        assertThat(ollama.model()).isEqualTo("qwen3-vl:32b");
+        assertThat(ollama.timeout()).isEqualTo(Duration.ofSeconds(120));
+        assertThat(ollama.hasUrl()).isFalse();
+    }
+
+    @Test
+    void withoutAnOllamaUrlTheDefaultReadingAnswers503ReadingUnavailable() throws Exception {
+        mvc.perform(multipart(RecipeReadingApiTest.READINGS)
+                        .file(new MockMultipartFile("file", "page.jpg", MediaType.IMAGE_JPEG_VALUE, image("jpg", 20, 20))))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("reading_unavailable"));
+    }
+
+    @Test
+    void theKeyComesFromTheEnvironmentNeverFromTheRepository() throws IOException {
+        assertThat(application().getProperty("maevidoo.reading.api-key")).isEqualTo("${ANTHROPIC_API_KEY:}");
     }
 
     @Test
@@ -53,8 +79,8 @@ class RecipeReadingConfigurationTest {
     }
 
     @Test
-    void withoutAKeyTheRouteAnswers503ReadingUnavailable() throws Exception {
-        mvc.perform(multipart(RecipeReadingApiTest.READINGS)
+    void withoutAKeyAClaudeReadingAnswers503ReadingUnavailable() throws Exception {
+        mvc.perform(multipart(RecipeReadingApiTest.READINGS).queryParam("reader", "claude")
                         .file(new MockMultipartFile("file", "page.jpg", MediaType.IMAGE_JPEG_VALUE, image("jpg", 20, 20))))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("reading_unavailable"));

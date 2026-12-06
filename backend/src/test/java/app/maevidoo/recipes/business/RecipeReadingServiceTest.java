@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import app.maevidoo.common.business.InvalidInputException;
 import app.maevidoo.recipes.api.Ingredient;
 import app.maevidoo.recipes.api.PhotoFormat;
+import app.maevidoo.recipes.api.ReaderChoice;
 import app.maevidoo.recipes.api.RecipeReading;
 import java.util.Arrays;
 import java.util.List;
@@ -17,12 +18,19 @@ import org.junit.jupiter.api.Test;
 class RecipeReadingServiceTest {
 
     private final AtomicReference<PhotoFormat> formatSent = new AtomicReference<>();
+    private final AtomicReference<ReaderChoice> readerCalled = new AtomicReference<>();
 
     private RecipeReadingService serviceReading(RawRecipeReading answer) {
-        return new RecipeReadingService((image, format) -> {
+        return new RecipeReadingService(new RecipeReaders(reader(ReaderChoice.OLLAMA, answer),
+                reader(ReaderChoice.CLAUDE, answer)));
+    }
+
+    private RecipeReader reader(ReaderChoice who, RawRecipeReading answer) {
+        return (image, format) -> {
+            readerCalled.set(who);
             formatSent.set(format);
             return answer;
-        });
+        };
     }
 
     private static RawRecipeReading tarte() {
@@ -31,7 +39,7 @@ class RecipeReadingServiceTest {
 
     private String fileError(byte[] file) {
         try {
-            serviceReading(tarte()).read(file);
+            serviceReading(tarte()).read(file, ReaderChoice.OLLAMA);
             return "none";
         } catch (InvalidInputException e) {
             return e.errors().stream().map(f -> f.field() + ":" + f.code().value()).toList().toString();
@@ -40,11 +48,19 @@ class RecipeReadingServiceTest {
 
     @Test
     void readsAJpegOrAPngAndCleansTheDraft() {
-        RecipeReading reading = serviceReading(tarte()).read(image("jpg", 40, 30));
+        RecipeReading reading = serviceReading(tarte()).read(image("jpg", 40, 30), ReaderChoice.OLLAMA);
         assertThat(reading.title()).isEqualTo("Tarte");
         assertThat(formatSent.get()).isEqualTo(PhotoFormat.JPEG);
-        serviceReading(tarte()).read(image("png", 40, 30));
+        serviceReading(tarte()).read(image("png", 40, 30), ReaderChoice.OLLAMA);
         assertThat(formatSent.get()).isEqualTo(PhotoFormat.PNG);
+    }
+
+    @Test
+    void theReaderAskedForReads() {
+        serviceReading(tarte()).read(image("jpg", 40, 30), ReaderChoice.CLAUDE);
+        assertThat(readerCalled.get()).isEqualTo(ReaderChoice.CLAUDE);
+        serviceReading(tarte()).read(image("jpg", 40, 30), ReaderChoice.OLLAMA);
+        assertThat(readerCalled.get()).isEqualTo(ReaderChoice.OLLAMA);
     }
 
     @Test
@@ -75,7 +91,7 @@ class RecipeReadingServiceTest {
     void aPhotoWithNeitherTitleNorIngredientNorStepIsNoRecipeFound() {
         RawRecipeReading onlyBlanks = new RawRecipeReading("  ", null, "dessert",
                 List.of(new Ingredient(null, "g", " ")), List.of(" "), List.of("rapide"));
-        assertThatThrownBy(() -> serviceReading(onlyBlanks).read(image("jpg", 40, 30)))
+        assertThatThrownBy(() -> serviceReading(onlyBlanks).read(image("jpg", 40, 30), ReaderChoice.OLLAMA))
                 .isInstanceOfSatisfying(RecipeReadingException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(RecipeErrorCode.NO_RECIPE_FOUND));
     }
@@ -83,6 +99,6 @@ class RecipeReadingServiceTest {
     @Test
     void oneStepAloneIsARecipeFound() {
         RawRecipeReading oneStep = new RawRecipeReading(null, null, null, null, List.of("Cuire"), null);
-        assertThat(serviceReading(oneStep).read(image("jpg", 40, 30)).steps()).hasSize(1);
+        assertThat(serviceReading(oneStep).read(image("jpg", 40, 30), ReaderChoice.OLLAMA).steps()).hasSize(1);
     }
 }

@@ -8,7 +8,8 @@ import { LIMITS, ReadingFailure } from '../state/recipes';
  * « Import from a photo » at the top of "New recipe" (presentational): the action, which asks first
  * to replace what is typed (`confirmFirst`) before opening the picker, so no reading is paid for
  * nothing; while reading, a message announced to screen readers with « Annuler »; once read, a
- * message asking to check the form; a failure, each with its own text.
+ * message asking to check the form; a failure, each with its own text, and — when Ollama failed — the
+ * question « Lire avec Claude à la place ? » (the photo would leave for Anthropic).
  */
 @Component({
   selector: 'app-import-photo-view',
@@ -35,6 +36,16 @@ import { LIMITS, ReadingFailure } from '../state/recipes';
       } @else if (failure(); as failure) {
         <ui-message variant="error" announcement="alert">
           <p>{{ 'form.import.failure.' + failure | transloco: failureParams }}</p>
+          @if (offerClaude()) {
+            <p class="import__question">{{ 'form.import.claude.question' | transloco }}</p>
+            <p class="import__notice">{{ 'form.import.claude.notice' | transloco }}</p>
+            <div class="import__choices">
+              <ui-button size="compact" (press)="readWithClaude.emit()">{{ 'form.import.claude.accept' | transloco }}</ui-button>
+              <ui-button size="compact" [accessibleName]="'form.import.claude.declineName' | transloco" (press)="declineClaude.emit()">{{
+                'form.import.claude.decline' | transloco
+              }}</ui-button>
+            </div>
+          }
         </ui-message>
       } @else if (read()) {
         <ui-message variant="info" announcement="status">
@@ -73,6 +84,28 @@ import { LIMITS, ReadingFailure } from '../state/recipes';
     .import__hint {
       color: var(--colour-text-doux);
     }
+
+    .import__question {
+      font-weight: var(--graisse-forte);
+    }
+
+    /* a brand name is never cut */
+    .import__notice {
+      hyphens: manual;
+    }
+
+    .import__choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      align-self: stretch;
+    }
+
+    /* side by side while both fit, each filling its row once they wrap (320 px) */
+    .import__choices > ui-button {
+      display: flex;
+      flex: 1 1 auto;
+    }
   `,
 })
 export class ImportPhotoView {
@@ -86,10 +119,16 @@ export class ImportPhotoView {
   readonly failure = input<ReadingFailure | null>(null);
   /** The last reading filled the form: asks to check it. */
   readonly read = input(false);
+  /** Under the failure, asks whether to read the photo with Claude instead (it leaves for Anthropic). */
+  readonly offerClaude = input(false);
   /** A picture was chosen: read it. */
   readonly picked = output<File>();
   /** « Annuler » while reading. */
   readonly stopReading = output<void>();
+  /** « Lire avec Claude »: the cook accepts that the photo leaves for Anthropic. */
+  readonly readWithClaude = output<void>();
+  /** « Non »: no reading by Claude. */
+  readonly declineClaude = output<void>();
 
   /** The numbers the failure texts quote: 5 MB. */
   protected readonly failureParams = { size: Math.round(LIMITS.photoBytes / (1024 * 1024)) };

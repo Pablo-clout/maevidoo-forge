@@ -6,6 +6,7 @@ import {
   NO_FILTER,
   PhotoRef,
   READING_TIMEOUT_MS,
+  ReadingReader,
   Recipe,
   RecipeFilter,
   RecipePage,
@@ -91,14 +92,17 @@ export class RecipesRepository {
   }
 
   /**
-   * POST /api/recipes/readings, the picture as the multipart part `file` → the recipe read on it, a
-   * draft nothing stores. A reading takes 5 to 30 s; past READING_TIMEOUT_MS it fails as unanswered
-   * (status 0). Aborting stops the wait only: the server finishes its reading.
+   * POST /api/recipes/readings?reader=…, the picture as the multipart part `file` → the recipe read on
+   * it by that reader, a draft nothing stores. A reading takes 5 to 30 s (often more with Ollama); past
+   * READING_TIMEOUT_MS of the reader it fails as unanswered (status 0). Aborting stops the wait only:
+   * the server finishes its reading.
    */
-  async readPhoto(photo: Blob, signal?: AbortSignal): Promise<RecipeReading> {
+  async readPhoto(photo: Blob, signal: AbortSignal | undefined, reader: ReadingReader): Promise<RecipeReading> {
     const body = new FormData();
     body.append('file', photo, 'photo.jpg');
-    const request = this.http.post<RecipeReadingDto>(`${BASE}/readings`, body).pipe(timeout(READING_TIMEOUT_MS));
+    const request = this.http
+      .post<RecipeReadingDto>(`${BASE}/readings`, body, { params: { reader } })
+      .pipe(timeout(READING_TIMEOUT_MS[reader]));
     const dto = await this.wait(request, signal);
     try {
       return toReading(dto);

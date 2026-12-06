@@ -79,6 +79,89 @@ test('a recipe imported from a photo: the form is filled, checked, saved as type
   expect(saved.tags).toEqual(['automne']);
 });
 
+// import-photo/T03 AC-8: Ollama fails → « Lire avec Claude à la place ? » → Claude reads the same picture
+test('Ollama fails: Claude is offered, reads the same picture, the form is filled as usual', async ({ page }) => {
+  const api = await simulateApi(page, []);
+  api.reading.answer = (reader) => (reader === 'claude' ? { status: 200, json: READ_DRAFT } : { status: 502, code: 'reading_failed' });
+  await page.goto('/recipes/new');
+  const title = page.getByLabel(fr.form.title, { exact: true });
+  await importWith(page, fr.form.import.action, await pagePhoto(page));
+
+  const offer = page.getByRole('alert');
+  await expect(offer).toContainText(fr.form.import.failure.failed);
+  await expect(offer).toContainText(fr.form.import.claude.question);
+  await expect(offer).toContainText(fr.form.import.claude.notice);
+  expect(api.reading.readers).toEqual(['ollama']);
+  await expect(title).toHaveValue('');
+
+  await offer.getByRole('button', { name: fr.form.import.claude.accept, exact: true }).click();
+  await expect(title).toHaveValue('Tarte aux pommes');
+  await expect(title).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: fr.form.import.read })).toBeVisible();
+  expect(api.reading.readers).toEqual(['ollama', 'claude']);
+  // the same picture, as already redrawn: the same bytes sent twice
+  const bodies = api.readingBodies;
+  expect(bodies).toHaveLength(2);
+  expect(bodies[1].equals(bodies[0])).toBe(true);
+});
+
+test('Ollama fails, « Non »: nothing is sent to Claude, the form stays as typed; a failure of Claude asks nothing more', async ({ page }) => {
+  const api = await simulateApi(page, []);
+  api.reading.answer = (reader) => (reader === 'claude' ? { status: 503, code: 'reading_unavailable' } : { status: 422, code: 'no_recipe_found' });
+  await page.goto('/recipes/new');
+  const photo = await pagePhoto(page);
+  await importWith(page, fr.form.import.action, photo);
+  const offer = page.getByRole('alert');
+  await offer.getByRole('button', { name: fr.form.import.claude.declineName }).click();
+  await expect(offer).not.toContainText(fr.form.import.claude.question);
+  await expect(offer).toContainText(fr.form.import.failure.noRecipe);
+  await expect(page.getByRole('button', { name: fr.form.import.action })).toBeFocused();
+  expect(api.reading.readers).toEqual(['ollama']);
+
+  // again, Claude accepted this time, but not configured: the usual text, no new question
+  await importWith(page, fr.form.import.action, photo);
+  await offer.getByRole('button', { name: fr.form.import.claude.accept, exact: true }).click();
+  await expect(offer).toContainText(fr.form.import.failure.unavailable);
+  await expect(offer).not.toContainText(fr.form.import.claude.question);
+  await expect(page.getByRole('button', { name: fr.form.import.claude.accept, exact: true })).toHaveCount(0);
+  expect(api.reading.readers).toEqual(['ollama', 'ollama', 'claude']);
+});
+
+// import-photo/T03 AC-8: the question at 390 and 320 px — nothing cut, buttons of 48 px at least
+for (const [width, height] of [
+  [390, 844],
+  [320, 568],
+] as const) {
+  test.describe(`the Claude question at ${width}x${height}`, () => {
+    test.use({ viewport: { width, height }, deviceScaleFactor: 1 });
+
+    test('fits the screen; its two buttons at least 48 px high, side by side or each on its full row', async ({ page }) => {
+      const api = await simulateApi(page, []);
+      api.reading.answer = () => ({ status: 502, code: 'reading_failed' });
+      await page.goto('/recipes/new');
+      await importWith(page, fr.form.import.action, await pagePhoto(page));
+      const offer = page.getByRole('alert');
+      const accept = offer.getByRole('button', { name: fr.form.import.claude.accept, exact: true });
+      const decline = offer.getByRole('button', { name: fr.form.import.claude.declineName });
+      await expect(accept).toBeVisible();
+      await page.getByRole('button', { name: fr.form.import.action }).blur();
+      const evidence = process.env['EVIDENCE'];
+      if (evidence) await page.screenshot({ path: `${evidence}/${width}x${height}-claude-offer.png` });
+      for (const b of [accept, decline]) {
+        const box = (await b.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(48);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+      const [a, d] = [(await accept.boundingBox())!, (await decline.boundingBox())!];
+      // side by side while both fit; at 320 px each fills its own row
+      if (a.y === d.y) expect(a.x + a.width).toBeLessThan(d.x);
+      else expect([d.y >= a.y + a.height, Math.round(a.width), Math.round(a.x)]).toEqual([true, Math.round(d.width), Math.round(d.x)]);
+      if (width >= 390) expect(a.y).toBe(d.y);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    });
+  });
+}
+
 // import-photo/T02 AC-5, AC-6, AC-2 (« Annuler »): a typing is never lost
 test('importing over a typing asks first; a failure or « Annuler » keeps the form as it was', async ({ page }) => {
   const api = await simulateApi(page, []);

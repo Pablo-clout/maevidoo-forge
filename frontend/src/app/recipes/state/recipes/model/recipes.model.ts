@@ -232,8 +232,24 @@ export interface RecipeReading {
   readonly tags: readonly string[];
 }
 
-/** The longest the app waits for a reading: the server's 60 s timeout and a margin. */
-export const READING_TIMEOUT_MS = 90_000;
+/**
+ * Who reads a photo (`?reader=` of the API): Ollama on the cook's computer, always first; Claude
+ * (Anthropic), only when the cook accepts it after Ollama failed.
+ */
+export const ReadingReader = {
+  Ollama: 'ollama',
+  Claude: 'claude',
+} as const;
+export type ReadingReader = (typeof ReadingReader)[keyof typeof ReadingReader];
+
+/**
+ * The longest the app waits for a reading, per reader: the server's timeout for that reader (120 s
+ * for Ollama, 60 s for Claude) and a margin of 30 s.
+ */
+export const READING_TIMEOUT_MS: Readonly<Record<ReadingReader, number>> = {
+  ollama: 150_000,
+  claude: 90_000,
+};
 
 /** Codes of a failed reading — the API's `code` of a 422 and a 503. */
 export const ReadingErrorCode = {
@@ -262,6 +278,15 @@ export function readingFailureOf(error: { readonly status: number; readonly code
   if (error.status === 422 && error.code === ReadingErrorCode.NoRecipeFound) return 'noRecipe';
   if (error.status === 503 && error.code === ReadingErrorCode.ReadingUnavailable) return 'unavailable';
   return 'failed';
+}
+
+/**
+ * Whether a reading that failed this way may be tried again with Claude: the photo itself was fine but
+ * Ollama could not read a recipe on it (422), is not configured or not reachable (503, 502, network,
+ * timeout). A picture refused (400 on `file`, too large) would fail the same way with Claude.
+ */
+export function claudeMayRead(failure: ReadingFailure): boolean {
+  return failure === 'noRecipe' || failure === 'unavailable' || failure === 'failed';
 }
 
 /** The size of a picture fitted within `max` px on its longest side (never enlarged), in whole pixels. */

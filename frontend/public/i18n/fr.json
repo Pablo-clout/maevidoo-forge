@@ -160,6 +160,13 @@
         "noRecipe": "Aucune recette lue sur cette photo. Essayez avec une photo plus nette, la recette bien cadrée.",
         "unavailable": "L'import par photo n'est pas configuré. Vous pouvez saisir la recette à la main.",
         "failed": "La lecture a échoué, réessayez."
+      },
+      "claude": {
+        "question": "Lire avec Claude à la place ?",
+        "notice": "La photo sera envoyée à Anthropic pour être lue par Claude.",
+        "accept": "Lire avec Claude",
+        "decline": "Non",
+        "declineName": "Non, ne pas lire avec Claude"
       }
     }
   },

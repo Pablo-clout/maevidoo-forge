@@ -18,7 +18,6 @@ import app.maevidoo.recipes.api.PhotoFormat;
 import app.maevidoo.recipes.business.PhotoService;
 import app.maevidoo.recipes.business.RawRecipeReading;
 import app.maevidoo.recipes.business.RecipeErrorCode;
-import app.maevidoo.recipes.business.RecipeReader;
 import app.maevidoo.recipes.business.RecipeReadingException;
 import java.math.BigDecimal;
 import java.util.List;
@@ -36,7 +35,8 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * {@code POST /api/recipes/readings} with a fake reader (docs/api-recipes.md § Reading a recipe from a photo):
- * AC-1 (the draft), AC-3 (the file), AC-4 (the failures) of import-photo/T01. Nothing is stored.
+ * AC-1 (the draft), AC-3 (the file), AC-4 (the failures) of import-photo/T01; the choice of the reader
+ * ({@code ?reader=}, AC-1 of import-photo/T03). Nothing is stored.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -51,12 +51,61 @@ class RecipeReadingApiTest {
     @Autowired
     JdbcTemplate jdbc;
 
+    /** The default reader (Ollama). */
     @MockitoBean
-    RecipeReader reader;
+    OllamaRecipeReader reader;
+
+    @MockitoBean
+    ClaudeRecipeReader claude;
 
     ResultActions send(byte[] bytes) throws Exception {
         return mvc.perform(multipart(READINGS)
                 .file(new MockMultipartFile("file", "page.jpg", MediaType.IMAGE_JPEG_VALUE, bytes)));
+    }
+
+    ResultActions send(byte[] bytes, String reader) throws Exception {
+        return mvc.perform(multipart(READINGS).queryParam("reader", reader)
+                .file(new MockMultipartFile("file", "page.jpg", MediaType.IMAGE_JPEG_VALUE, bytes)));
+    }
+
+    @Test
+    void withoutReaderOllamaReads() throws Exception {
+        readerAnswers(new RawRecipeReading("Tarte", null, null, null, null, null));
+        send(image("jpg", 20, 20)).andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Tarte"));
+        verify(reader).read(any(), any());
+        verifyNoInteractions(claude);
+    }
+
+    @Test
+    void readerOllamaOrClaudeChoosesWhoReads() throws Exception {
+        readerAnswers(new RawRecipeReading("Tarte", null, null, null, null, null));
+        when(claude.read(any(), any())).thenReturn(new RawRecipeReading("Gâteau", null, null, null, null, null));
+        send(image("jpg", 20, 20), "claude").andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Gâteau"));
+        verifyNoInteractions(reader);
+        send(image("jpg", 20, 20), "ollama").andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Tarte"));
+    }
+
+    @Test
+    void anUnknownReaderIs400FormatOnReader() throws Exception {
+        for (String unknown : List.of("gpt", "OLLAMA", "", " claude")) {
+            send(image("jpg", 20, 20), unknown)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("invalid_input"))
+                    .andExpect(jsonPath("$.errors.length()").value(1))
+                    .andExpect(jsonPath("$.errors[0].field").value("reader"))
+                    .andExpect(jsonPath("$.errors[0].code").value("format"))
+                    .andExpect(jsonPath("$.errors[0].message")
+                            .value("Le lecteur demandé doit être « ollama » ou « claude »."));
+        }
+        verifyNoInteractions(reader, claude);
+    }
+
+    @Test
+    void aClaudeReadingFailsAsAnOllamaOneDoes() throws Exception {
+        when(claude.read(any(), any())).thenThrow(new RecipeReadingException(RecipeErrorCode.READING_UNAVAILABLE));
+        send(image("jpg", 20, 20), "claude")
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("reading_unavailable"));
     }
 
     private void readerAnswers(RawRecipeReading raw) {

@@ -499,6 +499,104 @@ describe('New recipe: import from a photo', () => {
     expect(button(root, IMPORT).hasFocus()).toBe(true);
   });
 
+  // import-photo/T03 AC-8: Ollama failed → « Lire avec Claude à la place ? »
+  describe('Ollama failed: Claude is offered', () => {
+    const ACCEPT = text('form.import.claude.accept');
+    const DECLINE = text('form.import.claude.declineName');
+
+    async function ollamaFailed(failure: ReadingFailure = 'failed') {
+      const opened = await openNew();
+      const { root, facade, stable } = opened;
+      field(root, T.title).type('Ma tarte');
+      await stable();
+      const reading = pendingReading(facade);
+      choose(root, photo);
+      await stable();
+      facade.offerClaude.set(true);
+      reading.end(null, failure);
+      await stable();
+      return opened;
+    }
+
+    it.each(['noRecipe', 'unavailable', 'failed'] as const)(
+      'after « %s »: the failure, then the question and where the photo goes, as one alert; the form intact',
+      async (failure) => {
+        const { root } = await ollamaFailed(failure);
+        const shown = messages(root);
+        expect(shown).toHaveLength(1);
+        expect(shown[0].role()).toBe('alert');
+        expect(shown[0].text()).toContain(text('form.import.failure.' + failure));
+        expect(shown[0].text()).toContain(text('form.import.claude.question'));
+        expect(shown[0].text()).toContain(text('form.import.claude.notice'));
+        expect(button(root, ACCEPT).text()).toBe(ACCEPT);
+        expect(button(root, DECLINE).text()).toBe(text('form.import.claude.decline'));
+        expect(field(root, T.title).value()).toBe('Ma tarte');
+        expect(button(root, IMPORT).hasFocus()).toBe(true);
+      },
+    );
+
+    it('the texts say what the owner asked: the question, Anthropic', () => {
+      expect(text('form.import.claude.question')).toBe('Lire avec Claude à la place ?');
+      expect(text('form.import.claude.notice')).toContain('Anthropic');
+    });
+
+    it('« Lire avec Claude »: read again, announced as a reading, then the form is filled as after any reading', async () => {
+      const { root, facade, stable } = await ollamaFailed();
+      let end!: (draft: DraftRecipe | null) => void;
+      facade.responseClaude = () => {
+        facade.statusReading.set('loading');
+        facade.failureReading.set(null);
+        facade.offerClaude.set(false);
+        return new Promise((ok) => {
+          end = (draft) => {
+            facade.statusReading.set('success');
+            ok(draft);
+          };
+        });
+      };
+      button(root, ACCEPT).press();
+      await stable();
+      expect(facade.callsOf('readWithClaude')).toHaveLength(1);
+      expect(facade.callsOf('readPhoto')).toHaveLength(1);
+      expect(messages(root).map((m) => m.text())).toEqual([expect.stringContaining(text('form.import.reading'))]);
+      expect(aButton(root, ACCEPT)).toBe(false);
+      expect(button(root, IMPORT).hasFocus()).toBe(true);
+      end(readDraft);
+      await vi.waitFor(() => expect(field(root, T.title).value()).toBe('Tarte aux pommes'));
+      await stable();
+      expect(field(root, T.title).hasFocus()).toBe(true);
+      expect(messages(root).map((m) => m.text())).toEqual([text('form.import.read')]);
+    });
+
+    it('a failure of Claude shows the usual text and asks nothing more', async () => {
+      const { root, facade, stable } = await ollamaFailed('noRecipe');
+      facade.responseClaude = async () => {
+        facade.offerClaude.set(false);
+        facade.statusReading.set('error');
+        facade.failureReading.set('unavailable');
+        return null;
+      };
+      button(root, ACCEPT).press();
+      await stable();
+      expect(messages(root).map((m) => m.text())).toEqual([text('form.import.failure.unavailable')]);
+      expect(aButton(root, ACCEPT)).toBe(false);
+      expect(field(root, T.title).value()).toBe('Ma tarte');
+      expect(button(root, IMPORT).hasFocus()).toBe(true);
+    });
+
+    it('« Non »: nothing sent, the question goes, the failure stays, the form intact, focus on the action', async () => {
+      const { root, facade, stable } = await ollamaFailed();
+      button(root, DECLINE).press();
+      await stable();
+      expect(facade.callsOf('declineClaude')).toHaveLength(1);
+      expect(facade.callsOf('readWithClaude')).toHaveLength(0);
+      expect(messages(root).map((m) => m.text())).toEqual([text('form.import.failure.failed')]);
+      expect(aButton(root, ACCEPT)).toBe(false);
+      expect(field(root, T.title).value()).toBe('Ma tarte');
+      expect(button(root, IMPORT).hasFocus()).toBe(true);
+    });
+  });
+
   it('the texts of the failures say what the contract asks', () => {
     expect(text('form.import.failure.unavailable')).toContain("L'import par photo n'est pas configuré");
     expect(text('form.import.failure.noRecipe')).toContain('Aucune recette lue sur cette photo');

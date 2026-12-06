@@ -500,6 +500,110 @@ describe('RecipesFacadeImpl', () => {
       expect(facade.statusReading()).toBe('idle');
     });
 
+    describe('Ollama first, Claude when the cook accepts it', () => {
+      const sent = new Blob(['small'], { type: 'image/jpeg' });
+      const readers = () => repository.readPhoto.mock.calls.map((c) => c[2]);
+
+      /** A first reading by Ollama that fails with `error`. */
+      async function ollamaFails(error: unknown) {
+        images.prepare.mockResolvedValue(sent);
+        repository.readPhoto.mockRejectedValueOnce(error);
+        expect(await facade.readPhoto(new Blob(['picked']))).toBeNull();
+      }
+
+      it('a photo is always read by Ollama first; nothing offered while reading or once read', async () => {
+        images.prepare.mockResolvedValue(sent);
+        const d = deferred<RecipeReading>();
+        repository.readPhoto.mockReturnValue(d.promise);
+        const reading = facade.readPhoto(new Blob(['x']));
+        await vi.waitFor(() => expect(repository.readPhoto).toHaveBeenCalled());
+        expect(readers()).toEqual(['ollama']);
+        expect(facade.offerClaude()).toBe(false);
+        d.resolve(read);
+        await reading;
+        expect(facade.offerClaude()).toBe(false);
+        expect(await facade.readWithClaude()).toBeNull();
+        expect(readers()).toEqual(['ollama']);
+      });
+
+      it.each([
+        [appError(422, 'no_recipe_found'), true],
+        [appError(503, 'reading_unavailable'), true],
+        [appError(502, 'reading_failed'), true],
+        [appError(0), true],
+        [appError(500, 'internal_error'), true],
+        [appError(400, 'invalid_input', [{ field: 'file', code: 'format' }]), false],
+        [appError(400, 'invalid_input', [{ field: 'file', code: 'too_long' }]), false],
+        [appError(413), false],
+      ] as const)('Ollama failing with %o offers Claude: %s', async (error, offered) => {
+        await ollamaFails(error);
+        expect(facade.offerClaude()).toBe(offered);
+      });
+
+      it('a picture refused before sending never offers Claude', async () => {
+        images.prepare.mockResolvedValue('format');
+        await facade.readPhoto(new Blob(['x']));
+        expect(facade.offerClaude()).toBe(false);
+        expect(await facade.readWithClaude()).toBeNull();
+        expect(repository.readPhoto).not.toHaveBeenCalled();
+      });
+
+      it('readWithClaude: the same redrawn picture, reader claude, the same outcome as a reading', async () => {
+        await ollamaFails(appError(502, 'reading_failed'));
+        const d = deferred<RecipeReading>();
+        repository.readPhoto.mockReturnValue(d.promise);
+        const reading = facade.readWithClaude();
+        expect(facade.statusReading()).toBe('loading');
+        expect(facade.offerClaude()).toBe(false);
+        expect(facade.failureReading()).toBeNull();
+        expect(readers()).toEqual(['ollama', 'claude']);
+        expect(repository.readPhoto.mock.calls[1][0]).toBe(sent);
+        expect(images.prepare).toHaveBeenCalledTimes(1);
+        d.resolve(read);
+        expect((await reading)?.title).toBe('Crêpes');
+        expect(facade.statusReading()).toBe('success');
+        expect(facade.offerClaude()).toBe(false);
+      });
+
+      it('a failure of Claude is said as usual and offers nothing more', async () => {
+        await ollamaFails(appError(422, 'no_recipe_found'));
+        repository.readPhoto.mockRejectedValueOnce(appError(503, 'reading_unavailable'));
+        expect(await facade.readWithClaude()).toBeNull();
+        expect(facade.failureReading()).toBe('unavailable');
+        expect(facade.offerClaude()).toBe(false);
+        expect(await facade.readWithClaude()).toBeNull();
+        expect(readers()).toEqual(['ollama', 'claude']);
+      });
+
+      it('declineClaude: the offer goes, the failure stays, nothing is sent to Claude', async () => {
+        await ollamaFails(appError(502, 'reading_failed'));
+        facade.declineClaude();
+        expect(facade.offerClaude()).toBe(false);
+        expect(facade.failureReading()).toBe('failed');
+        expect(await facade.readWithClaude()).toBeNull();
+        expect(readers()).toEqual(['ollama']);
+      });
+
+      it('cancelReading during the reading by Claude: back to idle, nothing offered', async () => {
+        await ollamaFails(appError(0));
+        const d = deferred<RecipeReading>();
+        repository.readPhoto.mockReturnValue(d.promise);
+        const reading = facade.readWithClaude();
+        facade.cancelReading();
+        d.resolve(read);
+        expect(await reading).toBeNull();
+        expect(facade.statusReading()).toBe('idle');
+        expect(facade.offerClaude()).toBe(false);
+      });
+
+      it('a screen opening (reset) forgets the offer', async () => {
+        await ollamaFails(appError(0));
+        facade.reset();
+        expect(facade.offerClaude()).toBe(false);
+        expect(await facade.readWithClaude()).toBeNull();
+      });
+    });
+
     it('a picture held on the list is taken once by the new screen, and survives reset', () => {
       const picked = new Blob(['x']);
       expect(facade.takePhotoToRead()).toBeNull();

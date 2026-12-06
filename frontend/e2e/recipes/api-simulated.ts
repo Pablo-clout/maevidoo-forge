@@ -109,8 +109,16 @@ export async function simulateApi(page: Page, start: Recipe[] = []) {
   /** The photos of each recipe, cover first. */
   const photos = new Map<number, PhotoStored[]>();
   let nextPhoto = 1;
-  /** The answer of the next readings; a test may make it wait (a promise it settles). */
-  const reading: { answer: () => Promise<ReadingAnswer> | ReadingAnswer } = { answer: () => ({ status: 200, json: READ_DRAFT }) };
+  /**
+   * The answer of the next readings, told the reader asked (`?reader=`: `ollama` or `claude`); a test
+   * may make it wait (a promise it settles). `readers`: the reader of each reading sent, in order.
+   */
+  const reading: { answer: (reader: string) => Promise<ReadingAnswer> | ReadingAnswer; readers: string[] } = {
+    answer: () => ({ status: 200, json: READ_DRAFT }),
+    readers: [],
+  };
+  /** The picture of each reading sent, in order. */
+  const readingBodies: Buffer[] = [];
   const photosOf = (id: number) => photos.get(id) ?? [];
   const photoList = (id: number) => ({ photos: photosOf(id).map((p) => ({ id: p.id })) });
   const now = () => new Date().toISOString();
@@ -220,7 +228,7 @@ export async function simulateApi(page: Page, start: Recipe[] = []) {
     return error(route, 400, 'unreadable_request');
   }
 
-  /** `POST /api/recipes/readings`: the file is checked as a photo's, then the answer set by the test. */
+  /** `POST /api/recipes/readings?reader=`: the file is checked as a photo's, then the answer set by the test. */
   async function readingRoute(route: Route) {
     const request = route.request();
     if (request.method() !== 'POST') return error(route, 400, 'unreadable_request');
@@ -228,11 +236,16 @@ export async function simulateApi(page: Page, start: Recipe[] = []) {
     if (!file || file.length === 0) return error(route, 400, 'invalid_input', [{ field: 'file', code: 'required' }]);
     if (file.length > PHOTO_BYTES_MAX) return error(route, 400, 'invalid_input', [{ field: 'file', code: 'too_long' }]);
     if (!imageType(file)) return error(route, 400, 'invalid_input', [{ field: 'file', code: 'format' }]);
-    const answer = await reading.answer();
+    // the API's default reader is Ollama; an unknown one is refused before the file is read
+    const reader = new URL(request.url()).searchParams.get('reader') ?? 'ollama';
+    if (reader !== 'ollama' && reader !== 'claude') return error(route, 400, 'invalid_input', [{ field: 'reader', code: 'format' }]);
+    reading.readers.push(reader);
+    readingBodies.push(file);
+    const answer = await reading.answer(reader);
     // the page may have stopped waiting (« Annuler »): the route is then already gone
     if (answer.status === 200) return route.fulfill({ json: answer.json }).catch(() => undefined);
     return error(route, answer.status, answer.code).catch(() => undefined);
   }
 
-  return { recipes, requests, photos, reading };
+  return { recipes, requests, photos, reading, readingBodies };
 }

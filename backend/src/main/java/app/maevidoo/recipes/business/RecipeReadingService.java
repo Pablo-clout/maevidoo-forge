@@ -5,33 +5,35 @@ import app.maevidoo.common.api.Upload;
 import app.maevidoo.common.business.FieldError;
 import app.maevidoo.common.business.InvalidInputException;
 import app.maevidoo.recipes.api.PhotoFormat;
+import app.maevidoo.recipes.api.ReaderChoice;
 import app.maevidoo.recipes.api.RecipeReading;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
 /**
  * Use case "read a recipe on a photo": checks the image as a photo of a recipe is checked, has it read by the
- * {@link RecipeReader}, brings the result within the limits ({@link RecipeReadingCleaner}). Nothing is stored.
+ * {@link RecipeReader} asked for ({@link RecipeReaders}), brings the result within the limits
+ * ({@link RecipeReadingCleaner}). Nothing is stored.
  */
 @Service
 public class RecipeReadingService {
 
-    private final RecipeReader reader;
+    private final RecipeReaders readers;
 
-    RecipeReadingService(RecipeReader reader) {
-        this.reader = reader;
+    RecipeReadingService(RecipeReaders readers) {
+        this.readers = readers;
     }
 
     /**
-     * The draft read on {@code file} (the bytes of the part sent, null when there was none).
+     * The draft read on {@code file} (the bytes of the part sent, null when there was none) by {@code reader}.
      *
      * @throws InvalidInputException  {@code required}, {@code too_long} or {@code format} on {@code file}
      * @throws RecipeReadingException {@code no_recipe_found} when neither a title, an ingredient nor a step was
      *                                read; {@code reading_failed} or {@code reading_unavailable} from the reader
      */
-    public RecipeReading read(byte[] file) {
+    public RecipeReading read(byte[] file, ReaderChoice reader) {
         PhotoFormat format = checkedFormat(file);
-        RecipeReading reading = RecipeReadingCleaner.clean(reader.read(file, format));
+        RecipeReading reading = RecipeReadingCleaner.clean(readers.of(reader).read(file, format));
         if (reading.title() == null && reading.ingredients().isEmpty() && reading.steps().isEmpty()) {
             throw new RecipeReadingException(RecipeErrorCode.NO_RECIPE_FOUND);
         }

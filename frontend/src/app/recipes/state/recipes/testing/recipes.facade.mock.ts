@@ -24,13 +24,14 @@ export interface RecipesMockState {
   failurePhoto: PhotoFailure | null;
   statusReading: Status;
   failureReading: ReadingFailure | null;
+  offerClaude: boolean;
 }
 
 /**
  * Deterministic mock of RecipesFacade for container specs: plain writable signals (set them to put
  * the screen in a state) and intentions that record their calls. `save`, `remove`, the photo
- * intentions and `readPhoto` resolve with what `responseSave` / `responseRemove` / `responsePhoto` /
- * `responseReading` hold; `holdPhotoToRead` / `takePhotoToRead` really keep the picture.
+ * intentions, `readPhoto` and `readWithClaude` resolve with what `responseSave` / `responseRemove` /
+ * `responsePhoto` / `responseReading` / `responseClaude` hold; `declineClaude` clears `offerClaude`; `holdPhotoToRead` / `takePhotoToRead` really keep the picture.
  */
 export class RecipesFacadeMock extends RecipesFacade {
   readonly list;
@@ -51,6 +52,7 @@ export class RecipesFacadeMock extends RecipesFacade {
   readonly failurePhoto;
   readonly statusReading;
   readonly failureReading;
+  readonly offerClaude;
 
   readonly calls: { intent: string; args: unknown[] }[] = [];
   responseSave: () => Promise<Recipe | null> = async () => null;
@@ -59,6 +61,8 @@ export class RecipesFacadeMock extends RecipesFacade {
   responsePhoto: (intent: string, arg: unknown) => Promise<boolean> = async () => true;
   /** Answer of `readPhoto`. */
   responseReading: (file: Blob) => Promise<DraftRecipe | null> = async () => null;
+  /** Answer of `readWithClaude`. */
+  responseClaude: () => Promise<DraftRecipe | null> = async () => null;
   /** The picture `holdPhotoToRead` keeps. */
   photoToRead: Blob | null = null;
 
@@ -82,6 +86,7 @@ export class RecipesFacadeMock extends RecipesFacade {
     this.failurePhoto = signal<PhotoFailure | null>(state.failurePhoto ?? null);
     this.statusReading = signal<Status>(state.statusReading ?? 'idle');
     this.failureReading = signal<ReadingFailure | null>(state.failureReading ?? null);
+    this.offerClaude = signal<boolean>(state.offerClaude ?? false);
   }
 
   /** The calls made to one intent, in order. */
@@ -129,6 +134,16 @@ export class RecipesFacadeMock extends RecipesFacade {
   readPhoto(file: Blob): Promise<DraftRecipe | null> {
     this.calls.push({ intent: 'readPhoto', args: [file] });
     return this.responseReading(file);
+  }
+
+  readWithClaude(): Promise<DraftRecipe | null> {
+    this.calls.push({ intent: 'readWithClaude', args: [] });
+    return this.responseClaude();
+  }
+
+  declineClaude(): void {
+    this.calls.push({ intent: 'declineClaude', args: [] });
+    this.offerClaude.set(false);
   }
 
   cancelReading(): void {
