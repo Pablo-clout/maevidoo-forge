@@ -5,7 +5,7 @@ A developer recipe book, built with the forge agentic framework.
 ## Requirements
 
 - JDK 25 (the backend build stops with a clear message on an older JDK)
-- Node.js and npm (Angular app)
+- Node.js `^22.22.3 || ^24.15.0 || >=26.0.0` and npm (Angular app; the range is Angular 22's, declared in `frontend/package.json` `engines`)
 
 ## Run
 
@@ -50,3 +50,18 @@ Tests: `mvn -f backend/pom.xml verify` and `npm --prefix frontend test`.
 Réglages (`backend/src/main/resources/application.properties`) : `maevidoo.reading.ollama.url` (vide = Ollama coupé), `maevidoo.reading.ollama.model`, `maevidoo.reading.ollama.timeout` (120 s par défaut ; l'application attend 150 s au plus), `maevidoo.reading.ollama.connect-timeout` (5 s : PC en veille ou éteint → échec rapide), `maevidoo.reading.ollama.keep-alive` (30 min : le modèle reste chargé entre deux photos), `maevidoo.reading.ollama.context-length` (8192). Modèle absent (pas de `ollama pull`) ou PC éteint : la lecture échoue et l'application propose Claude. « Annuler » arrête aussi la lecture côté serveur (Ollama cesse de générer). Détails : `docs/api-recipes.md` § Reading a recipe from a photo.
 
 **Dépannage.** Si Ollama échoue à chaque photo alors que le PC répond (erreur 500/400 dans ses journaux au sujet du `format`), sa conversion du schéma JSON en grammaire refuse peut-être les champs « valeur ou null » écrits `anyOf` : remplacer, dans `RecipeReadingPrompt.schema()`, `anyOf [type, null]` par `"type": ["string", "null"]` (une seule méthode, `nullable`) est le repli à essayer. Le schéma n'a pas encore été essayé sur un vrai Ollama.
+## Checks
+
+GitHub Actions (`.github/workflows/ci.yml`) runs these on every pushed branch and every pull request
+to `main`; any failure fails the run. To run them locally, from the repository root:
+
+```sh
+mvn -f backend/pom.xml verify            # backend build and tests (JDK 25)
+npm --prefix frontend ci                 # once, or after package-lock.json changes
+npm --prefix frontend run lint
+node tools/areas-check.mjs               # the area map (areas.json) against the code
+npm --prefix frontend test
+npm --prefix frontend run build
+(cd frontend && npx playwright install chromium)   # once per Playwright version
+npm --prefix frontend run e2e            # journeys at 360 px, API simulated; starts the app on :4200
+```

@@ -108,22 +108,21 @@ export function fold(text: string): string {
 
 const ARTICLES = new Set(['de', 'd', 'du', 'des', 'le', 'la', 'l', 'les']);
 const singular = (w: string) => (w.length >= 3 && /[sx]$/.test(w) ? w.slice(0, -1) : w);
-const split = (text: string) =>
-  fold(text)
-    .replace(/\([^)]*\)?/g, ' ')
+const split = (text: string, keepBrackets = false) =>
+  (keepBrackets ? fold(text) : fold(text).replace(/\([^)]*\)?/g, ' '))
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 /** The words of a food name: folded, brackets dropped, each without its plural s/x. */
 const wordsOf = (text: string) => split(text).map(singular);
-/** The words of an ingredient name or a search: the same, leading articles dropped too. */
-function ingredientWords(name: string): string[] {
-  const words = split(name);
+/** The words of an ingredient name or a search: the same, leading articles dropped too; brackets kept as words when asked. */
+function ingredientWords(name: string, keepBrackets = false): string[] {
+  const words = split(name, keepBrackets);
   let start = 0;
   while (start < words.length - 1 && ARTICLES.has(words[start])) start++;
   return words.slice(start).map(singular);
 }
-/** The key of a choice (contract § Ingredient name key). */
-export const keyOf = (name: string) => ingredientWords(name).join(' ');
+/** The key of a choice (contract § Ingredient name key): the words in brackets are kept, « farine (T45) » ≠ « farine ». */
+export const keyOf = (name: string) => ingredientWords(name, true).join(' ');
 const clean = (name: string) => name.trim().replace(/\s+/g, ' ');
 const unitKey = (unit: string) => wordsOf(unit.replace(/\./g, '')).join(' ');
 const UNIT_BY_KEY = new Map(UNITS.map(([unit, grams, exact]) => [unitKey(unit), { grams, exact }]));
