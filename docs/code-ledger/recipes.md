@@ -13,15 +13,15 @@
 - kind: defect · size: S
 - where: `frontend/src/app/recipes/state/recipes/facade/recipes.facade.impl.ts:163-168, 201, 101-114, 257-264`; `frontend/src/app/recipes/detail/detail-container.ts:160-166`
 - check: `recipes.facade.impl.spec.ts:339-351` — un second `savePhoto` avec une autre image n'appelle pas `addPhoto`
-- status: open · batch B-2 (`epics/sweeps/code-2026-12-04.md`)
-- first seen: 2026-12-04 · last seen: 2026-12-04
+- status: fixed 7c4f8ac, 6767476 (recipes/T04)
+- first seen: 2026-12-04 · last seen: 2026-12-06
 
 ### C-3 · Moyenne — Ce qui est tapé pendant un enregistrement est perdu quand il réussit
 - kind: defect · size: S
 - where: `frontend/src/app/recipes/form/form-recipe.html:131`; `edit/edit-container.ts:126-131`; `new/new-container.ts:63-67`; `form/form-recipe.ts:179-186`; `form/input-guard.ts:13`
 - check: suivre `edit-container.ts:126` → `release()` → `hasChanges()` false → garde passe ; aucun spec ne tape pendant un envoi
-- status: open · batch B-2
-- first seen: 2026-12-04 · last seen: 2026-12-04
+- status: fixed 7c4f8ac (recipes/T04) — le formulaire est verrouillé (`inert`) pendant un enregistrement
+- first seen: 2026-12-04 · last seen: 2026-12-06
 
 ### P-3 · Proposition — Sortir les photos de la façade des recettes
 - kind: proposal · size: M
