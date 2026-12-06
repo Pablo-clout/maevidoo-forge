@@ -4,6 +4,7 @@ import app.maevidoo.common.data.TextFold;
 import app.maevidoo.recipes.api.TagSummary;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -26,6 +27,9 @@ public interface RecipeRepository extends JpaRepository<RecipeEntity, Long>, Jpa
             countQuery = "select count(distinct t.name) from RecipeEntity r join r.tags t"
                     + " where t.foldKey like :pattern escape '\\'")
     Page<TagSummary> findTags(@Param("pattern") String pattern, Pageable pageable);
+
+    /** The recipe created with this {@code Idempotency-Key}, if any. */
+    Optional<RecipeEntity> findByCreationKey(UUID creationKey);
 
     /**
      * The recipe, its row locked until the end of the transaction ({@code select … for update}): the changes

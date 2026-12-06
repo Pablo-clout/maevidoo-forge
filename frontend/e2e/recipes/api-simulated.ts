@@ -119,6 +119,16 @@ export async function simulateApi(page: Page, start: Recipe[] = []) {
   };
   /** The picture of each reading sent, in order. */
   const readingBodies: Buffer[] = [];
+  /**
+   * Creations (`POST /api/recipes`): the recipe each `Idempotency-Key` created (a key seen again answers
+   * that recipe, nothing created); `keys`: the key of each POST, in order. A test may make the next answers
+   * get lost: the recipe is created, the connection is cut before the answer (`answersToLose`).
+   */
+  const creation: { byKey: Map<string, number>; keys: (string | undefined)[]; answersToLose: number } = {
+    byKey: new Map(),
+    keys: [],
+    answersToLose: 0,
+  };
   const photosOf = (id: number) => photos.get(id) ?? [];
   const photoList = (id: number) => ({ photos: photosOf(id).map((p) => ({ id: p.id })) });
   const now = () => new Date().toISOString();
@@ -167,10 +177,21 @@ export async function simulateApi(page: Page, start: Recipe[] = []) {
       return route.fulfill({ json: { items, page: number, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) } });
     }
     if (path === '/api/recipes' && method === 'POST') {
-      const input = request.postDataJSON();
-      const recipe: Recipe = { ...input, tags: cleanTags(input.tags), id: next++, version: 0, createdAt: now(), editedAt: now() };
-      recipes.set(recipe.id, recipe);
-      return route.fulfill({ status: 201, json: { ...recipe, photos: [] }, headers: { Location: `/api/recipes/${recipe.id}` } });
+      const key = (await request.headerValue('idempotency-key')) ?? undefined;
+      creation.keys.push(key);
+      const already = key !== undefined ? recipes.get(creation.byKey.get(key.toLowerCase()) ?? -1) : undefined;
+      let recipe = already;
+      if (!recipe) {
+        const input = request.postDataJSON();
+        recipe = { ...input, tags: cleanTags(input.tags), id: next++, version: 0, createdAt: now(), editedAt: now() } as Recipe;
+        recipes.set(recipe.id, recipe);
+        if (key !== undefined) creation.byKey.set(key.toLowerCase(), recipe.id);
+      }
+      if (creation.answersToLose > 0) {
+        creation.answersToLose--;
+        return route.abort('connectionreset');
+      }
+      return route.fulfill({ status: 201, json: { ...recipe, photos: photoList(recipe.id).photos }, headers: { Location: `/api/recipes/${recipe.id}` } });
     }
     const existing = raw !== undefined && id !== null ? recipes.get(id) : undefined;
     if (!existing) return error(route, 404, 'recipe_not_found');
@@ -247,5 +268,5 @@ export async function simulateApi(page: Page, start: Recipe[] = []) {
     return error(route, answer.status, answer.code).catch(() => undefined);
   }
 
-  return { recipes, requests, photos, reading, readingBodies };
+  return { recipes, requests, photos, reading, readingBodies, creation };
 }

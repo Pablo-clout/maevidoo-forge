@@ -117,6 +117,7 @@ class ErrorHandler {
     private static HttpStatus status(ErrorKind kind) {
         return switch (kind) {
             case INVALID, UNREADABLE -> HttpStatus.BAD_REQUEST;
+            case FORBIDDEN -> HttpStatus.FORBIDDEN;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case CONFLICT -> HttpStatus.CONFLICT;
             case UNPROCESSABLE -> HttpStatus.UNPROCESSABLE_CONTENT;

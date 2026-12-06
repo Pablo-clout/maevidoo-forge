@@ -1,7 +1,6 @@
 package app.maevidoo.recipes.data.migration;
 
 import app.maevidoo.recipes.api.RecipeCategory;
-import app.maevidoo.recipes.data.RecipeEntity;
 import app.maevidoo.recipes.data.SearchText;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -29,6 +28,16 @@ class RecipeCategoryTagsSearchMigration implements JavaMigration {
 
     private static final MigrationVersion VERSION = MigrationVersion.fromVersion("3");
     private static final String DESCRIPTION = "recipes category tags search text";
+    /*
+     * The columns as this migration created them: written here, never read from constants of the live code, so
+     * that changing those later does not change what this migration did (a wider column is a new migration).
+     */
+    private static final int CATEGORY_LENGTH = 20;
+    /** {@code RecipeCategory.OTHER} as stored when this migration ran (by its name). */
+    private static final String CATEGORY_OTHER = "OTHER";
+    private static final int TAG_LENGTH = 30;
+    private static final int FOLD_KEY_LENGTH = 60;
+    private static final int SEARCH_TEXT_LENGTH = 13_000;
 
     @Override
     public MigrationVersion getVersion() {
@@ -55,19 +64,19 @@ class RecipeCategoryTagsSearchMigration implements JavaMigration {
     public void migrate(Context context) throws SQLException {
         Connection connection = context.getConnection();
         try (Statement ddl = connection.createStatement()) {
-            ddl.execute("ALTER TABLE recipe ADD COLUMN category VARCHAR(" + RecipeEntity.CATEGORY_LENGTH + ")");
-            ddl.execute("UPDATE recipe SET category = '" + RecipeCategory.OTHER.name() + "'");
+            ddl.execute("ALTER TABLE recipe ADD COLUMN category VARCHAR(" + CATEGORY_LENGTH + ")");
+            ddl.execute("UPDATE recipe SET category = '" + CATEGORY_OTHER + "'");
             ddl.execute("ALTER TABLE recipe ALTER COLUMN category SET NOT NULL");
             ddl.execute("CREATE INDEX recipe_category ON recipe (category)");
             ddl.execute("CREATE TABLE recipe_tag ("
                     + "recipe_id BIGINT NOT NULL REFERENCES recipe (id) ON DELETE CASCADE, "
                     + "position INTEGER NOT NULL, "
-                    + "name VARCHAR(" + RecipeEntity.TAG_LENGTH + ") NOT NULL, "
-                    + "fold_key VARCHAR(" + (RecipeEntity.TAG_LENGTH * 2) + ") NOT NULL, "
+                    + "name VARCHAR(" + TAG_LENGTH + ") NOT NULL, "
+                    + "fold_key VARCHAR(" + FOLD_KEY_LENGTH + ") NOT NULL, "
                     + "PRIMARY KEY (recipe_id, position))");
             ddl.execute("CREATE INDEX recipe_tag_name ON recipe_tag (name)");
             ddl.execute("CREATE INDEX recipe_tag_fold_key ON recipe_tag (fold_key)");
-            ddl.execute("ALTER TABLE recipe ADD COLUMN search_text VARCHAR(" + SearchText.MAX_LENGTH + ")");
+            ddl.execute("ALTER TABLE recipe ADD COLUMN search_text VARCHAR(" + SEARCH_TEXT_LENGTH + ")");
         }
         fillSearchText(connection);
         try (Statement ddl = connection.createStatement()) {

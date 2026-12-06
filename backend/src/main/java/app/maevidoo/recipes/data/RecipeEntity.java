@@ -18,6 +18,7 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.hibernate.annotations.BatchSize;
 
 /**
@@ -76,6 +77,10 @@ public class RecipeEntity {
     @Column(name = "edited_at", nullable = false)
     private Instant editedAt;
 
+    /** The {@code Idempotency-Key} the recipe was created with, or null; unique (a key creates one recipe). */
+    @Column(name = "creation_key", unique = true, updatable = false)
+    private UUID creationKey;
+
     @ElementCollection
     @CollectionTable(name = "recipe_ingredient", joinColumns = @JoinColumn(name = "recipe_id"))
     @OrderColumn(name = "position")
@@ -97,8 +102,10 @@ public class RecipeEntity {
         // for JPA
     }
 
-    public RecipeEntity(RecipeInput input, Instant now) {
+    /** A new recipe; {@code creationKey}: the {@code Idempotency-Key} it is created with, or null. */
+    public RecipeEntity(RecipeInput input, Instant now, UUID creationKey) {
         this.createdAt = now;
+        this.creationKey = creationKey;
         replaceWith(input, now);
     }
 

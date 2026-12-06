@@ -34,11 +34,14 @@ describe('RecipesFacadeImpl', () => {
   let repository: { [K in keyof RecipesRepository]: ReturnType<typeof vi.fn> };
   let facade: RecipesFacade;
   let images: { prepare: ReturnType<typeof vi.fn> };
+  let keys = 0;
 
   beforeEach(() => {
+    keys = 0;
     repository = {
       list: vi.fn(), tags: vi.fn(), read: vi.fn(), create: vi.fn(), edit: vi.fn(), delete: vi.fn(),
       addPhoto: vi.fn(), coverPhoto: vi.fn(), deletePhoto: vi.fn(), readPhoto: vi.fn(),
+      creationKey: vi.fn(() => `key-${++keys}`),
     };
     images = { prepare: vi.fn(async () => new Blob(['jpeg'], { type: 'image/jpeg' })) };
     TestBed.configureTestingModule({
@@ -175,6 +178,51 @@ describe('RecipesFacadeImpl', () => {
     expect(repository.edit).toHaveBeenCalledWith(7, input, 0);
   });
 
+  describe('the Idempotency-Key of a creation (recipes/T05 AC-1)', () => {
+    const keySent = (call: number) => repository.create.mock.calls[call][1];
+
+    it('a retry of the same input after a lost answer sends the same key; a success forgets it', async () => {
+      repository.create.mockRejectedValueOnce(appError(0)).mockResolvedValueOnce(recipe).mockResolvedValueOnce(recipe);
+      expect(await facade.save(input)).toBeNull();
+      expect(facade.errorSave()?.status).toBe(0);
+      expect(await facade.save(input)).toEqual(recipe);
+      expect(keySent(1)).toBe(keySent(0));
+      await facade.save(input);
+      expect(keySent(2)).not.toBe(keySent(0));
+    });
+
+    it('after a server error too (500, the dev proxy\'s 502/504)', async () => {
+      repository.create.mockRejectedValueOnce(appError(500, 'internal_error')).mockRejectedValueOnce(appError(504)).mockResolvedValueOnce(recipe);
+      await facade.save(input);
+      await facade.save(input);
+      await facade.save(input);
+      expect(new Set(repository.create.mock.calls.map((c) => c[1])).size).toBe(1);
+    });
+
+    it('a refusal (4xx) created nothing: the next save draws a new key', async () => {
+      repository.create.mockRejectedValueOnce(appError(400, 'invalid_input', [{ field: 'title', code: 'required' }])).mockResolvedValueOnce(recipe);
+      await facade.save(input);
+      await facade.save(input);
+      expect(keySent(1)).not.toBe(keySent(0));
+    });
+
+    it('another input, or a new screen, draws a new key', async () => {
+      repository.create.mockRejectedValue(appError(0));
+      await facade.save(input);
+      await facade.save({ ...input, title: 'Crêpes fines' });
+      expect(keySent(1)).not.toBe(keySent(0));
+      facade.reset();
+      await facade.save({ ...input, title: 'Crêpes fines' });
+      expect(keySent(2)).not.toBe(keySent(1));
+    });
+  });
+
+  it('save: an error that is not an AppError reads as unanswered, never breaks the screen (AC-9)', async () => {
+    repository.create.mockRejectedValueOnce(new TypeError('x is undefined'));
+    expect(await facade.save(input)).toBeNull();
+    expect(facade.errorSave()).toEqual({ status: 0, code: null, fields: [] });
+  });
+
   it('save: a failure keeps the error (409)', async () => {
     repository.edit.mockRejectedValue(appError(409, 'stale_version'));
     expect(await facade.save(input, { id: 7, version: 0 })).toBeNull();
@@ -279,6 +327,17 @@ describe('RecipesFacadeImpl', () => {
       }
       expect(repository.addPhoto).not.toHaveBeenCalled();
       expect(ids()).toEqual([4]);
+    });
+
+    it('savePhoto: a picture the browser fails on unexpectedly is said unreadable, never breaks the card (AC-9)', async () => {
+      await opened(4);
+      images.prepare.mockRejectedValueOnce(new DOMException('canvas failed'));
+      expect(await facade.savePhoto(new Blob(['x']))).toBe(false);
+      expect(facade.failurePhoto()).toBe('unreadable');
+      repository.coverPhoto.mockRejectedValueOnce(new TypeError('photos is undefined'));
+      expect(await facade.selectCover(4)).toBe(false);
+      expect(facade.failurePhoto()).toBe('network');
+      expect(repository.addPhoto).not.toHaveBeenCalled();
     });
 
     it('savePhoto: each refusal of the API has its failure; the photos stay as they were; trying again works', async () => {

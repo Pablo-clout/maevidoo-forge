@@ -251,6 +251,12 @@ export const READING_TIMEOUT_MS: Readonly<Record<ReadingReader, number>> = {
   claude: 120_000,
 };
 
+/**
+ * The longest the app waits for any other request of the recipes API: past it, the request fails as
+ * unanswered (status 0, like the network), so the screen offers « Retry » rather than staying busy.
+ */
+export const REQUEST_TIMEOUT_MS = 30_000;
+
 /** Codes of a failed reading — the API's `code` of a 422 and a 503. */
 export const ReadingErrorCode = {
   NoRecipeFound: 'no_recipe_found',

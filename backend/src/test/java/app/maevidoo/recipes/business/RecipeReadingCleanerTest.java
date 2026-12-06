@@ -161,4 +161,16 @@ class RecipeReadingCleanerTest {
                 reading.ingredients(), reading.steps(), reading.tags());
         assertThat(RecipeValidator.validate(input)).isEqualTo(input);
     }
+
+    /** recipes/T05: what is read stays within what the API accepts (control characters, folded tag length). */
+    @Test
+    void controlCharactersAreDroppedAndATagIsCutUntilItsFoldedKeyFits() {
+        RecipeReading reading = clean(raw("Tar\u0007te", null, null,
+                List.of(new Ingredient(null, "g\u0000", "sel\u0007")), List.of("Sa\u0001ler"),
+                List.of("각".repeat(30), "été\u0007")));
+        assertThat(reading.title()).isEqualTo("Tarte");
+        assertThat(reading.ingredients()).containsExactly(new Ingredient(null, "g", "sel"));
+        assertThat(reading.steps()).containsExactly(new Step("Saler"));
+        assertThat(reading.tags()).containsExactly("각".repeat(20), "été");
+    }
 }

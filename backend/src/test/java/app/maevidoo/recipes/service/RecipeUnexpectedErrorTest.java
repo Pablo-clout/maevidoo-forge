@@ -23,6 +23,7 @@ import app.maevidoo.recipes.data.RecipeRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.springframework.data.domain.Pageable;
@@ -30,10 +31,12 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -69,6 +72,24 @@ class RecipeUnexpectedErrorTest {
         assertNoTechnicalDetail(result);
     }
 
+    /**
+     * recipes/T05 AC-1: two creations with the same new key at once — the second loses on the unique key when
+     * writing, and answers the recipe the first one created (201), not a 500.
+     */
+    @Test
+    void theSameKeyTwiceAtOnceAnswersTheFirstRecipe() throws Exception {
+        RecipeEntity first = new RecipeEntity(new RecipeInput("Tarte", 4, "main",
+                List.of(new Ingredient(null, null, "Sel")), List.of(new Step("Saler")), List.of()), Instant.EPOCH, null);
+        ReflectionTestUtils.setField(first, "id", 7L);
+        UUID key = UUID.randomUUID();
+        when(recipes.findByCreationKey(key)).thenReturn(Optional.empty(), Optional.of(first));
+        when(recipes.saveAndFlush(any(RecipeEntity.class))).thenThrow(new DataIntegrityViolationException("unique"));
+        mvc.perform(json(post("/api/recipes"), body("\"Tarte\"", "4")).header("Idempotency-Key", key.toString()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.title").value("Tarte"));
+    }
+
     @Test
     void responses4xxCarryNoTraceNorClass() throws Exception {
         assertNoTechnicalDetail(mvc.perform(json(post("/api/recipes"), "{\"title\": ")).andReturn());
@@ -93,7 +114,7 @@ class RecipeUnexpectedErrorTest {
     @Test
     void lockFailureAtWriteReturns409() throws Exception {
         RecipeEntity stored = new RecipeEntity(new RecipeInput("Tarte", 4, "main",
-                List.of(new Ingredient(null, null, "Sel")), List.of(new Step("Saler")), List.of()), Instant.EPOCH);
+                List.of(new Ingredient(null, null, "Sel")), List.of(new Step("Saler")), List.of()), Instant.EPOCH, null);
         when(recipes.findById(anyLong())).thenReturn(Optional.of(stored));
         doThrow(new ObjectOptimisticLockingFailureException(RecipeEntity.class, 1L)).when(recipes).flush();
         mvc.perform(json(put("/api/recipes/1"), body("\"Tarte\"", "4").replaceFirst("\\{", "{\"version\": 0, ")))

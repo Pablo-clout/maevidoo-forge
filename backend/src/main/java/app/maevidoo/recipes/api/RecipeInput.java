@@ -9,4 +9,11 @@ import java.util.List;
  */
 public record RecipeInput(String title, Integer servings, String category, List<Ingredient> ingredients,
         List<Step> steps, List<String> tags) {
+
+    /**
+     * HTTP header of a creation: a UUID the client draws once per recipe it creates, and sends again with the
+     * same body when it does not know whether the first one arrived; a key already seen gives back the recipe
+     * it created instead of a second one. Also the {@code field} of its error ({@code format}).
+     */
+    public static final String IDEMPOTENCY_KEY = "Idempotency-Key";
 }

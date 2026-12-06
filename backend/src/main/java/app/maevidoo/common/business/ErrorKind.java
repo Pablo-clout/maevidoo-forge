@@ -9,6 +9,8 @@ public enum ErrorKind {
     INVALID,
     /** The request could not be read at all. */
     UNREADABLE,
+    /** The request is refused whatever its content (a write sent by a page of another site). */
+    FORBIDDEN,
     /** The resource does not exist. */
     NOT_FOUND,
     /** The resource changed since it was read. */

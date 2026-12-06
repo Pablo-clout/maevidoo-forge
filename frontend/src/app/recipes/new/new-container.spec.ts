@@ -315,24 +315,123 @@ describe('New recipe (form)', () => {
     expect(after.defaultPrevented).toBe(true);
   });
 
-  it('opening the form abandons an earlier save (reset), and a save finishing after leaving does nothing', async () => {
-    const { root, facade, router, fill, save, stable } = await openNew();
+  it('opening the form abandons an earlier save (reset)', async () => {
+    const { facade } = await openNew();
     expect(facade.callsOf('reset')).toHaveLength(1);
-    let end!: (r: ReturnType<typeof recipe>) => void;
-    facade.responseSave = () => new Promise((ok) => (end = ok));
+  });
+
+  // recipes/T05 AC-4: leaving while a save runs never leaves a recipe created without a word
+  it('while a save runs « Annuler » is unavailable; leaving waits for the save, then opens the recipe created', async () => {
+    const { root, facade, router, fill, save } = await openNew();
+    let end!: (r: ReturnType<typeof recipe> | null) => void;
+    facade.responseSave = () => {
+      facade.statusSave.set('loading');
+      return new Promise((ok) => (end = ok));
+    };
     await fill();
     await save();
-    // the person leaves while the save runs ("Leave")
+    expect(button(root, T.cancel).isDisabled()).toBe(true);
+
+    // back button or a link while it runs: no question yet, the save is waited for
     const exit = router.navigateByUrl('/elsewhere');
+    // one turn of the event loop: the guard has run (a navigation waits, so the fixture is never stable)
+    await new Promise((turn) => setTimeout(turn));
+    expect(dialogOpen(root)).toBeNull();
+    facade.statusSave.set('success');
+    end(recipe({ id: 12 }));
+    expect(await exit).toBe(false);
+    await vi.waitFor(() => expect(router.url).toBe('/recipes/12'));
+  });
+
+  it('leaving while a save runs that then fails asks « Quitter sans enregistrer ? » as usual', async () => {
+    const { root, facade, router, fill, save } = await openNew();
+    let end!: (r: ReturnType<typeof recipe> | null) => void;
+    facade.responseSave = () => {
+      facade.statusSave.set('loading');
+      return new Promise((ok) => (end = ok));
+    };
+    await fill();
+    await save();
+    const exit = router.navigateByUrl('/elsewhere');
+    // one turn of the event loop: the guard has run (a navigation waits, so the fixture is never stable)
+    await new Promise((turn) => setTimeout(turn));
+    expect(dialogOpen(root)).toBeNull();
+    facade.errorSave.set(appError(0));
+    facade.statusSave.set('error');
+    end(null);
     await vi.waitFor(() => expect(dialogOpen(root)).not.toBeNull());
+    expect(button(root, T.cancel).isDisabled()).toBe(false);
     dialogOpen(root)!.button(text('form.exit.leave')).press();
     expect(await exit).toBe(true);
-    const navigation = vi.spyOn(router, 'navigate');
-    end(recipe({ id: 12 }));
-    await vi.waitFor(() => expect(facade.callsOf('save')).toHaveLength(1));
-    await stable();
-    expect(navigation).not.toHaveBeenCalled();
     expect(router.url).toBe('/elsewhere');
+  });
+
+  // recipes/T05 AC-2
+  it('a field error goes as soon as that field is changed; the others stay until the next save', async () => {
+    const { root, save, stable } = await openNew();
+    field(root, T.title).type('x'.repeat(121));
+    field(root, T.servings).type('0');
+    field(root, T.quantity).type('abc');
+    await stable();
+    await save();
+    expect(field(root, T.title).error()).toContain(text('errors.too_long', { max: 120 }));
+    field(root, T.title).type('Crêpes');
+    await stable();
+    expect(field(root, T.title).error()).toBeNull();
+    expect(field(root, T.title).isInvalid()).toBe(false);
+    expect(field(root, T.servings).error()).toContain(text('errors.out_of_range', { min: 1, max: 100 }));
+    expect(field(root, T.name).error()).toContain(text('errors.required'));
+    expect(root.textContent).toContain(text('errors.list_empty', { what: text('form.atLeast.step') }));
+
+    // a row's field, and a list error: each goes with its own change
+    field(root, T.name).type('farine');
+    await stable();
+    expect(field(root, T.name).error()).toBeNull();
+    expect(field(root, T.quantity).error()).toContain(text('errors.format', { example: '0,5' }));
+    field(root, T.step(1)).type('Mélanger.');
+    await stable();
+    expect(root.textContent).not.toContain(text('errors.list_empty', { what: text('form.atLeast.step') }));
+    expect(field(root, T.servings).error()).not.toBeNull();
+  });
+
+  // recipes/T05 AC-10 (and AC-2 for a server error)
+  it('server errors on a tag, the tags and the category show on their field, and go when it changes', async () => {
+    const { root, facade, fill, save, stable } = await openNew();
+    facade.responseSave = async () => {
+      facade.errorSave.set(
+        appError(400, 'invalid_input', [
+          { field: 'tags[1]', code: 'too_long' },
+          { field: 'category', code: 'format' },
+        ]),
+      );
+      return null;
+    };
+    await fill();
+    chipsField(root, text('form.tags')).type('court,각각각,');
+    await stable();
+    await save();
+    await vi.waitFor(() => expect(chipsField(root, text('form.tags')).error()).toContain(text('errors.tags.too_long', { max: 30 })));
+    expect(selectField(root, text('form.category')).error()).toContain(text('errors.category.format'));
+    expect(messages(root)).toHaveLength(0);
+
+    chipsField(root, text('form.tags')).remove('각각각');
+    await stable();
+    expect(chipsField(root, text('form.tags')).error()).toBeNull();
+    expect(selectField(root, text('form.category')).error()).toContain(text('errors.category.format'));
+  });
+
+  // recipes/T05 AC-7
+  it('a name or a unit holding a control character (pasted) is refused before sending, with its own text', async () => {
+    const { root, facade, fill, save, stable } = await openNew();
+    await fill('Crêpes', 'sel\u0007');
+    field(root, T.unit).type('g\u0000');
+    await stable();
+    await save();
+    expect(facade.callsOf('save')).toEqual([]);
+    expect(field(root, T.name).error()).toContain(text('errors.text.format'));
+    expect(field(root, T.unit).error()).toContain(text('errors.text.format'));
+    expect(field(root, T.name).hasFocus()).toBe(false);
+    expect(field(root, T.unit).hasFocus()).toBe(true);
   });
 });
 

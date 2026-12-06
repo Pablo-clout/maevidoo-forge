@@ -75,7 +75,9 @@ export abstract class RecipesFacade {
   /**
    * Creates the recipe, or changes it when `target` is given. Resolves with the recipe saved, or
    * null when it failed (see `errorSave`), a save of the same screen was already running
-   * (no double send), or a screen opened since (`select`, `reset`) abandoned it.
+   * (no double send), or a screen opened since (`select`, `reset`) abandoned it. A creation carries an
+   * `Idempotency-Key`: after one whose outcome stayed unknown (no answer, server error), the same input
+   * saved again (« Retry ») sends the same key, so a recipe created after all is answered, not doubled.
    */
   abstract save(input: RecipeInput, target?: TargetEdit): Promise<Recipe | null>;
   /**

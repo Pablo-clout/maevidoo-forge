@@ -12,6 +12,7 @@ import app.maevidoo.recipes.business.RecipeNotFoundException;
 import app.maevidoo.recipes.business.RecipeService;
 import java.net.URI;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -70,9 +72,20 @@ class RecipeController {
         return service.read(parseId(id));
     }
 
+    /**
+     * Creates a recipe; with {@code Idempotency-Key}, a key already seen answers the recipe it created (201 again,
+     * nothing created).
+     */
     @PostMapping
-    ResponseEntity<Recipe> create(@RequestBody RecipeInput input) {
-        Recipe recipe = service.create(input);
+    ResponseEntity<Recipe> create(@RequestBody RecipeInput input,
+                                  @RequestHeader(name = RecipeInput.IDEMPOTENCY_KEY, required = false) String key) {
+        Recipe recipe;
+        try {
+            recipe = service.create(input, key);
+        } catch (DataIntegrityViolationException e) {
+            // the same key sent twice at once: the second one lost on the unique key, the first one is the answer
+            recipe = service.created(key).orElseThrow(() -> e);
+        }
         return ResponseEntity.created(URI.create(PATH + "/" + recipe.id())).body(recipe);
     }
 

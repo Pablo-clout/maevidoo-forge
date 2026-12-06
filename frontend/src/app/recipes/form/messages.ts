@@ -25,6 +25,9 @@ const MAX_LENGTH: Readonly<Record<string, number>> = {
 /** Fields whose errors have their own texts (`errors.<field>.<code>` of fr.json). */
 const OWN_MESSAGES: readonly string[] = ['tags', 'category'];
 
+/** A text field of an ingredient row, whose `format` error is about its characters, not a number. */
+const TEXT_FIELD = /\.(name|unit)$/;
+
 /** Smallest quantity the API accepts: one unit of the last allowed decimal. */
 const QUANTITY_MIN = 10 ** -LIMITS.quantityDecimals;
 
@@ -61,6 +64,8 @@ export function messageOfField(error: ErrorInput): Text {
   if (OWN_MESSAGES.includes(error.field)) {
     return { key: `errors.${error.field}.${error.code}`, params: paramsOf(error.field, error.code) };
   }
+  // a name or a unit has no format but its characters: a control character pasted in it
+  if (error.code === FieldErrorCode.Format && TEXT_FIELD.test(error.field)) return { key: 'errors.text.format' };
   return { key: errorKey(error.code), params: paramsOf(error.field, error.code) };
 }
 

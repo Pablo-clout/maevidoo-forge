@@ -23,6 +23,12 @@ class RecipeTitleSortKeyMigration implements JavaMigration {
 
     private static final MigrationVersion VERSION = MigrationVersion.fromVersion("2");
     private static final String DESCRIPTION = "recipes title sort key";
+    /**
+     * Length of the column as this migration created it: written here, never read from a constant of the live
+     * code, so that changing that constant later does not change what this migration did (a wider column is a
+     * new migration).
+     */
+    private static final int TITLE_SORT_KEY_LENGTH = 500;
 
     @Override
     public MigrationVersion getVersion() {
@@ -49,7 +55,7 @@ class RecipeTitleSortKeyMigration implements JavaMigration {
     public void migrate(Context context) throws SQLException {
         Connection connection = context.getConnection();
         try (Statement ddl = connection.createStatement()) {
-            ddl.execute("ALTER TABLE recipe ADD COLUMN title_sort_key VARCHAR(" + TitleSortKey.MAX_LENGTH + ")");
+            ddl.execute("ALTER TABLE recipe ADD COLUMN title_sort_key VARCHAR(" + TITLE_SORT_KEY_LENGTH + ")");
         }
         try (Statement select = connection.createStatement();
              ResultSet rows = select.executeQuery("SELECT id, title FROM recipe");
