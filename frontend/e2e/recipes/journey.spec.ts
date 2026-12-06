@@ -162,3 +162,48 @@ test('tidy and find: a category and tags as chips, then search and filter the li
   await page.getByRole('link', { name: fr.list.clearFilters }).click();
   await expect(cards).toHaveCount(3);
 });
+
+// screen-arrival/T01 AC-1, AC-2: the address follows the search and the filters, the focus stays put
+test('searching with a pause, choosing tags or a category: the focus stays in the control used', async ({ page }) => {
+  const at = new Date().toISOString();
+  const base = { servings: 4, steps: [{ text: 'Cuire.' }], version: 0, createdAt: at, editedAt: at };
+  await simulateApi(page, [
+    { ...base, id: 1, title: 'Poulet rôti', category: 'main', ingredients: [{ quantity: null, unit: null, name: 'poulet' }], tags: ['rapide'] },
+    { ...base, id: 2, title: 'Crème brûlée', category: 'dessert', ingredients: [{ quantity: null, unit: null, name: 'œufs' }], tags: ['été'] },
+  ]);
+  await page.goto('/recipes');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+
+  // Typed on the keyboard (fill() would put the focus back each time), with a pause longer than 300 ms
+  const search = page.getByRole('searchbox', { name: fr.list.search });
+  await search.click();
+  await page.keyboard.type('creme');
+  await expect(page).toHaveURL(/\?q=creme$/);
+  await page.waitForTimeout(800); // the pause the person makes between two words is what is tested
+  await page.keyboard.type(' brulee');
+  await expect(search).toHaveValue('creme brulee');
+  await expect(search).toBeFocused();
+  await expect(page).toHaveURL(/\?q=creme(\+|%20)brulee$/);
+  await search.clear();
+  await expect(page).toHaveURL(/\/recipes$/);
+
+  // A tag chosen with the keyboard, then removed: the focus stays in the tag filter
+  const filter = page.getByRole('combobox', { name: fr.list.tags });
+  await filter.click();
+  await page.keyboard.type('rap');
+  await expect(page.getByRole('option', { name: 'rapide', exact: true })).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\?tag=rapide$/);
+  await expect(filter).toBeFocused();
+  await page.keyboard.press('Backspace');
+  await expect(page).toHaveURL(/\/recipes$/);
+  await expect(filter).toBeFocused();
+
+  // A category: the focus stays on the link pressed
+  const dessert = page.getByRole('link', { name: fr.categories.dessert, exact: true });
+  await dessert.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\?category=dessert$/);
+  await expect(dessert).toBeFocused();
+});

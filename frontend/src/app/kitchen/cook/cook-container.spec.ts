@@ -296,6 +296,18 @@ describe('Kitchen mode', () => {
     expect(TestBed.inject(Title).getTitle()).toBe('Crêpes');
   });
 
+  // screen-arrival/T01 AC-6
+  it('another recipe in the address (/cook/7 → /cook/8) closes the ingredients panel', async () => {
+    const { facade, root, router, stable } = await open('/cook/7?step=2', CookContainer, loaded);
+    button(root, text('cook.ingredients')).press();
+    await stable();
+    expect(panel(root).isOpen()).toBe(true);
+    await router.navigateByUrl('/cook/8?step=2');
+    await stable();
+    expect(facade.callsOf('select')).toEqual([[7], [8]]);
+    expect(panel(root).isOpen()).toBe(false);
+  });
+
   it('the focus goes to the heading on arrival', async () => {
     const { root, stable } = await open('/cook/7', CookContainer, loaded);
     await stable();
