@@ -67,6 +67,14 @@ final class PhotoImage {
         return decodeReduced(bytes, format).map(PhotoImage::toThumbnail);
     }
 
+    /**
+     * Whether an image of this format decodes cleanly (same test as {@link #thumbnail}): a photo sent to be read
+     * is refused with {@code format} as a photo to keep would be.
+     */
+    static boolean decodes(byte[] bytes, PhotoFormat format) {
+        return decodeReduced(bytes, format).isPresent();
+    }
+
     private static Optional<BufferedImage> decodeReduced(byte[] bytes, PhotoFormat format) {
         ImageReader reader = ImageIO.getImageReadersByFormatName(format == PhotoFormat.JPEG ? JPEG_NAME : PNG_NAME)
                 .next();

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, viewChild, viewChildren } from '@angular/core';
 import { UiButton, UiDialog, UiDialogConfirmation, UiMessage } from '@app/ui-wrapper';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { PhotoPicker } from '../form/photo-picker';
 import { LIMITS, PhotoFailure, PhotoRef, photoAddress } from '../state/recipes';
 
 /**
@@ -13,7 +14,7 @@ import { LIMITS, PhotoFailure, PhotoRef, photoAddress } from '../state/recipes';
 @Component({
   selector: 'app-photos-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiButton, UiDialog, UiDialogConfirmation, UiMessage, TranslocoPipe],
+  imports: [PhotoPicker, UiButton, UiDialog, UiDialogConfirmation, UiMessage, TranslocoPipe],
   template: `
     <section class="section" aria-labelledby="detail-photos">
       <h2 id="detail-photos">{{ 'detail.photos.title' | transloco }}</h2>
@@ -50,10 +51,9 @@ import { LIMITS, PhotoFailure, PhotoRef, photoAddress } from '../state/recipes';
       }
       @if (photos().length < max) {
         <div>
-          <ui-button #add [busy]="sending()" (press)="choose()">{{ 'detail.photos.add' | transloco }}</ui-button>
+          <!-- the phone's own picker (camera or gallery) -->
+          <app-photo-picker #add [busy]="sending()" (picked)="picked.emit($event)">{{ 'detail.photos.add' | transloco }}</app-photo-picker>
         </div>
-        <!-- the phone's own picker (camera or gallery); no wrapper exists for a file control, the button above opens it -->
-        <input #file class="photos__file" type="file" accept="image/*" hidden tabindex="-1" (change)="pick(file)" />
       } @else {
         <p class="photos__full">{{ 'detail.photos.full' | transloco: { max: max } }}</p>
       }
@@ -140,8 +140,7 @@ export class PhotosView {
   protected readonly max = LIMITS.photosMax;
   /** The numbers the failure texts quote: 10 photos, 5 MB. */
   protected readonly failureParams = { max: LIMITS.photosMax, size: Math.round(LIMITS.photoBytes / (1024 * 1024)) };
-  private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('file');
-  private readonly buttonAdd = viewChild<UiButton>('add');
+  private readonly buttonAdd = viewChild<PhotoPicker>('add');
   private readonly thumbnails = viewChildren<UiButton>('thumbnail');
 
   /** The photo open in the viewer and its place, or null when it is closed (or that photo is gone). */
@@ -166,17 +165,6 @@ export class PhotosView {
 
   protected address(photoId: number, size: 'full' | 'thumbnail'): string {
     return photoAddress(this.recipeId(), photoId, size);
-  }
-
-  protected choose(): void {
-    this.fileInput()?.nativeElement.click();
-  }
-
-  protected pick(input: HTMLInputElement): void {
-    const file = input.files?.[0];
-    // emptied, so that choosing the same picture again (a retry) is seen as a change
-    input.value = '';
-    if (file) this.picked.emit(file);
   }
 
   /** Moves the focus to the thumbnail at `index` (the last one when fewer); false when there is none. */

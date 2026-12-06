@@ -1,6 +1,7 @@
 import { Signal } from '@angular/core';
 import { AppError, Status } from '@app/shared-state/core';
-import { PhotoChange, PhotoFailure, Recipe, RecipeFilter, RecipeSummary, RecipeInput, TagSummary } from '../model/recipes.model';
+import { PhotoChange, PhotoFailure, ReadingFailure, Recipe, RecipeFilter, RecipeSummary, RecipeInput, TagSummary } from '../model/recipes.model';
+import { DraftRecipe } from '../model/recipes.validators';
 
 /** What a change needs to name: the recipe and the version that was read (optimistic lock). */
 export interface TargetEdit {
@@ -46,6 +47,16 @@ export abstract class RecipesFacade {
   abstract readonly photoChange: Signal<PhotoChange | null>;
   /** Why the last change of the photos failed (one message per case), or null. */
   abstract readonly failurePhoto: Signal<PhotoFailure | null>;
+  /** Status of the last reading of a photo (`readPhoto`): `loading` while the recipe is being read. */
+  abstract readonly statusReading: Signal<Status>;
+  /** Why the last reading of a photo failed (one message per case), or null. */
+  abstract readonly failureReading: Signal<ReadingFailure | null>;
+  /**
+   * The last reading, by Ollama, failed in a way Claude may not (no recipe found, not configured,
+   * not reachable, too slow): the screen asks whether to read the same photo with Claude instead.
+   * False once answered (`readWithClaude`, `declineClaude`), after a reading by Claude, or a cancel.
+   */
+  abstract readonly offerClaude: Signal<boolean>;
 
   /**
    * Loads the first page of the list (a new call replaces the one in flight), with `filter` when
@@ -87,7 +98,35 @@ export abstract class RecipesFacade {
    */
   abstract removePhoto(photoId: number): Promise<boolean>;
   /**
-   * Forgets everything (back to the initial state). A save or removal still running is abandoned:
+   * Reads a recipe on a photo (a cookbook page, a handwritten sheet) to fill the "new recipe" form:
+   * the picture is redrawn (JPEG, ≤ 1600 px) and sent to be read by Ollama, always first (never by
+   * Claude unasked: see `offerClaude`); nothing is stored. Resolves with
+   * the form's draft (what was not read is what an empty form holds), or null when it failed (see
+   * `failureReading`), was cancelled (`cancelReading`), replaced by a newer reading, or a screen
+   * opened since (`reset`) abandoned it.
+   */
+  abstract readPhoto(file: Blob): Promise<DraftRecipe | null>;
+  /**
+   * The cook accepted to have the photo read by Claude (the photo leaves for Anthropic): the picture
+   * Ollama failed on, as already redrawn, is read again with `reader=claude`. Same outcome as
+   * `readPhoto`; resolves null at once when Claude is not offered (`offerClaude`). A failure of
+   * Claude offers nothing more.
+   */
+  abstract readWithClaude(): Promise<DraftRecipe | null>;
+  /** The cook declined Claude: the offer goes, the failure stays said, the picture is forgotten. */
+  abstract declineClaude(): void;
+  /** Stops waiting for the reading in flight: it resolves null, the status goes back to idle. */
+  abstract cancelReading(): void;
+  /**
+   * Keeps a picture chosen on another screen (the list) for the "new recipe" screen to read when it
+   * opens: a browser opens its picker only on a press, so the picker opens where the press is.
+   */
+  abstract holdPhotoToRead(file: Blob): void;
+  /** The picture kept by `holdPhotoToRead`, once (then forgotten), or null. */
+  abstract takePhotoToRead(): Blob | null;
+  /**
+   * Forgets everything (back to the initial state) but a picture held to read. A save, removal or
+   * reading still running is abandoned:
    * its outcome is ignored and it no longer blocks a new one. A new form calls it when it opens.
    */
   abstract reset(): void;

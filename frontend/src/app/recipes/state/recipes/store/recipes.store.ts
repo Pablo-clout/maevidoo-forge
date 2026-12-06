@@ -1,7 +1,7 @@
 import { computed } from '@angular/core';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 import { AppError, Resource, failed, isLoading, resource, succeeded } from '@app/shared-state/core';
-import { NO_FILTER, PhotoChange, PhotoRef, Recipe, RecipeFilter, RecipePage, RecipeSummary, TagSummary } from '../model/recipes.model';
+import { NO_FILTER, PhotoChange, PhotoRef, ReadingReader, Recipe, RecipeFilter, RecipePage, RecipeSummary, TagSummary } from '../model/recipes.model';
 
 /** The pages of the list loaded so far, and the number of the next one (null when none is left). */
 export interface RecipeListing {
@@ -12,7 +12,9 @@ export interface RecipeListing {
 /**
  * One status per resource: the list (its first page), the next page asked for, the tags in use, the
  * recipe opened, the last save, the last removal, the last change of the opened recipe's photos (its
- * value: which change it was). `filter` is what the list shown was asked with.
+ * value: which change it was), the last reading of a photo (`reading`: its outcome is handed to the
+ * screen; its value is who read — kept when it failed, so that Claude can be offered after Ollama — or
+ * null once the offer is declined). `filter` is what the list shown was asked with.
  */
 export interface RecipesState {
   filter: RecipeFilter;
@@ -23,6 +25,7 @@ export interface RecipesState {
   save: Resource<Recipe | null>;
   delete: Resource<null>;
   photo: Resource<PhotoChange | null>;
+  reading: Resource<ReadingReader | null>;
 }
 
 type Key = keyof RecipesState;
@@ -36,6 +39,7 @@ const initial: RecipesState = {
   save: resource<Recipe | null>(null),
   delete: resource<null>(null),
   photo: resource<PhotoChange | null>(null),
+  reading: resource<ReadingReader | null>(null),
 };
 
 function listing(shown: readonly RecipeSummary[], page: RecipePage): RecipeListing {
@@ -108,6 +112,18 @@ export const RecipesStore = signalStore(
           },
         };
       });
+    },
+    /** A reading of a photo by `reader` starts (the one before is forgotten, its failure too). */
+    startReading(reader: ReadingReader): void {
+      patchState(store, { reading: isLoading(resource<ReadingReader | null>(reader)) });
+    },
+    /** The offer to read again with another reader is declined: the failure stays, the reader is forgotten. */
+    forgetReader(): void {
+      patchState(store, (state) => ({ reading: { ...state.reading, value: null } }));
+    },
+    /** Forgets the last reading of a photo (cancelled): back to idle, no failure shown. */
+    forgetReading(): void {
+      patchState(store, { reading: initial.reading });
     },
     /** Removes a recipe from the list without reloading it. */
     removeFromList(id: number): void {

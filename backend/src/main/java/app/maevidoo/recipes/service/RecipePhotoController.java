@@ -88,7 +88,8 @@ class RecipePhotoController {
         return RecipeController.isId(raw) ? Long.parseLong(raw) : NO_PHOTO;
     }
 
-    private static byte[] bytes(MultipartFile file) {
+    /** The bytes of an uploaded part, null when there was none (also used by {@link RecipeReadingController}). */
+    static byte[] bytes(MultipartFile file) {
         if (file == null) {
             return null;
         }

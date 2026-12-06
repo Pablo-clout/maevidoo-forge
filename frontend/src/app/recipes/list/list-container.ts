@@ -23,6 +23,7 @@ export const SEARCH_DELAY_MS = 300;
  * "My recipes" (/recipes): loads the first page on arrival and on each change of the filter in the
  * address (`?q=&category=&tag=…`), the next ones on demand, and the tag suggestions as the person types. Typing in the search
  * box writes `q` into the address after a pause (replacing the entry, so "back" leaves the list).
+ * « Import from a photo » keeps the picture chosen and opens "New recipe", which reads it.
  */
 @Component({
   selector: 'app-list-container',
@@ -42,6 +43,7 @@ export const SEARCH_DELAY_MS = 300;
     (searched)="search($event)"
     (tagsChanged)="filterTags($event)"
     (tagTyped)="facade.suggestTags($event)"
+    (photoPicked)="importPhoto($event)"
   />`,
   styleUrl: '../screen.css',
 })
@@ -148,6 +150,12 @@ export class ListContainer {
       queryParams: { [ListQuery.Tag]: tags.length ? tags : null },
       queryParamsHandling: 'merge',
     });
+  }
+
+  /** A picture chosen on the list: kept by the facade, read by the "new recipe" screen it opens. */
+  protected importPhoto(file: File): void {
+    this.facade.holdPhotoToRead(file);
+    void this.router.navigate(['/recipes/new']);
   }
 
   private cancelSearch(): void {

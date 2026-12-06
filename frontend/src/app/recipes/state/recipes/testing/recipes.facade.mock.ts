@@ -1,7 +1,8 @@
 import { signal } from '@angular/core';
 import { AppError, Status } from '@app/shared-state/core';
 import { ListPage, TargetEdit, RecipesFacade } from '../facade/recipes.facade';
-import { NO_FILTER, PhotoChange, PhotoFailure, Recipe, RecipeFilter, RecipeSummary, RecipeInput, TagSummary } from '../model/recipes.model';
+import { NO_FILTER, PhotoChange, PhotoFailure, ReadingFailure, Recipe, RecipeFilter, RecipeSummary, RecipeInput, TagSummary } from '../model/recipes.model';
+import { DraftRecipe } from '../model/recipes.validators';
 
 /** Initial state of the mock facade; every field optional. */
 export interface RecipesMockState {
@@ -21,12 +22,16 @@ export interface RecipesMockState {
   statusPhoto: Status;
   photoChange: PhotoChange | null;
   failurePhoto: PhotoFailure | null;
+  statusReading: Status;
+  failureReading: ReadingFailure | null;
+  offerClaude: boolean;
 }
 
 /**
  * Deterministic mock of RecipesFacade for container specs: plain writable signals (set them to put
- * the screen in a state) and intentions that record their calls. `save`, `remove` and the photo
- * intentions resolve with what `responseSave` / `responseRemove` / `responsePhoto` hold.
+ * the screen in a state) and intentions that record their calls. `save`, `remove`, the photo
+ * intentions, `readPhoto` and `readWithClaude` resolve with what `responseSave` / `responseRemove` /
+ * `responsePhoto` / `responseReading` / `responseClaude` hold; `declineClaude` clears `offerClaude`; `holdPhotoToRead` / `takePhotoToRead` really keep the picture.
  */
 export class RecipesFacadeMock extends RecipesFacade {
   readonly list;
@@ -45,12 +50,21 @@ export class RecipesFacadeMock extends RecipesFacade {
   readonly statusPhoto;
   readonly photoChange;
   readonly failurePhoto;
+  readonly statusReading;
+  readonly failureReading;
+  readonly offerClaude;
 
   readonly calls: { intent: string; args: unknown[] }[] = [];
   responseSave: () => Promise<Recipe | null> = async () => null;
   responseRemove: () => Promise<boolean> = async () => true;
   /** Answer of `savePhoto`, `selectCover` and `removePhoto`, told which intent was called. */
   responsePhoto: (intent: string, arg: unknown) => Promise<boolean> = async () => true;
+  /** Answer of `readPhoto`. */
+  responseReading: (file: Blob) => Promise<DraftRecipe | null> = async () => null;
+  /** Answer of `readWithClaude`. */
+  responseClaude: () => Promise<DraftRecipe | null> = async () => null;
+  /** The picture `holdPhotoToRead` keeps. */
+  photoToRead: Blob | null = null;
 
   constructor(state: Partial<RecipesMockState> = {}) {
     super();
@@ -70,6 +84,9 @@ export class RecipesFacadeMock extends RecipesFacade {
     this.statusPhoto = signal<Status>(state.statusPhoto ?? 'idle');
     this.photoChange = signal<PhotoChange | null>(state.photoChange ?? null);
     this.failurePhoto = signal<PhotoFailure | null>(state.failurePhoto ?? null);
+    this.statusReading = signal<Status>(state.statusReading ?? 'idle');
+    this.failureReading = signal<ReadingFailure | null>(state.failureReading ?? null);
+    this.offerClaude = signal<boolean>(state.offerClaude ?? false);
   }
 
   /** The calls made to one intent, in order. */
@@ -112,6 +129,37 @@ export class RecipesFacadeMock extends RecipesFacade {
   removePhoto(photoId: number): Promise<boolean> {
     this.calls.push({ intent: 'removePhoto', args: [photoId] });
     return this.responsePhoto('removePhoto', photoId);
+  }
+
+  readPhoto(file: Blob): Promise<DraftRecipe | null> {
+    this.calls.push({ intent: 'readPhoto', args: [file] });
+    return this.responseReading(file);
+  }
+
+  readWithClaude(): Promise<DraftRecipe | null> {
+    this.calls.push({ intent: 'readWithClaude', args: [] });
+    return this.responseClaude();
+  }
+
+  declineClaude(): void {
+    this.calls.push({ intent: 'declineClaude', args: [] });
+    this.offerClaude.set(false);
+  }
+
+  cancelReading(): void {
+    this.calls.push({ intent: 'cancelReading', args: [] });
+  }
+
+  holdPhotoToRead(file: Blob): void {
+    this.calls.push({ intent: 'holdPhotoToRead', args: [file] });
+    this.photoToRead = file;
+  }
+
+  takePhotoToRead(): Blob | null {
+    this.calls.push({ intent: 'takePhotoToRead', args: [] });
+    const file = this.photoToRead;
+    this.photoToRead = null;
+    return file;
   }
 
   reset(): void {

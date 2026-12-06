@@ -255,4 +255,28 @@ describe('My recipes (list)', () => {
     expect(linkTexts(root, 'chip')).toEqual([]);
     expect(() => chipsField(root, text('list.tags'))).toThrow();
   });
+
+  // import-photo/T02 AC-1: « Importer depuis une photo » beside « Nouvelle recette », in both states of the bar
+  it.each([
+    ['with recipes', [summary(1, 'Crêpes', 4)], 'list.new'],
+    ['empty', [], 'list.addFirst'],
+  ] as const)('%s: « Importer depuis une photo » opens the picker here, keeps the picture and opens « Nouvelle recette »', async (_, list, newKey) => {
+    const { root, facade, router } = await open('/recipes', ListContainer, { statusList: 'success', list: [...list] });
+    const bar = root.querySelector('ui-bar-actions')!;
+    expect(link(bar, text(newKey)).href()).toBe('/recipes/new');
+    const input = bar.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input.accept).toBe('image/*');
+    expect(input.hasAttribute('capture')).toBe(false);
+    const picker = vi.spyOn(input, 'click').mockImplementation(() => undefined);
+    button(bar, text('list.import')).press();
+    expect(picker).toHaveBeenCalledTimes(1);
+    expect(router.url).toBe('/recipes');
+
+    const photo = new File(['jpeg'], 'IMG_0001.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(input, 'files', { value: [photo], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    expect(facade.callsOf('holdPhotoToRead')).toEqual([[photo]]);
+    await vi.waitFor(() => expect(router.url).toBe('/recipes/new'));
+  });
 });
+
