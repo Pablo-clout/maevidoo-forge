@@ -8,15 +8,15 @@
 - kind: defect · size: S
 - where: `frontend/src/app/core/navigation/focus-arrival.ts:22-29`; atteint depuis `recipes/list/list-container.ts:131-141` (recherche) et `:144-150` (filtre par étiquettes); `recipes/recipes.routes.ts:12` sans `FOCUS_BY_SCREEN`
 - check: taper `creme`, attendre 1 s, taper ` brulee` → le champ garde `creme`, focus sur « Mes recettes »
-- status: open · batch B-1 (`epics/sweeps/code-2026-12-04.md`)
-- first seen: 2026-12-04 · last seen: 2026-12-04
+- status: fixed e808c6b, 3f1b126 (screen-arrival/T01)
+- first seen: 2026-12-04 · last seen: 2026-12-06
 
 ### C-4 · Moyenne — L'écran « ouverture d'une recette » existe trois fois (cuisine, nutrition, fiche), et les copies ont divergé
 - kind: debt · size: M
 - where: `kitchen/cook/cook-states.ts` ≈ `nutrition/composition/nutrition-states.ts`; `cook-container.ts:24-26, 80-119` ≈ `nutrition-container.ts:27-29, 99-146`; `recipes/detail/detail-container.ts:26-37` + `loading-states.ts`
 - check: `diff frontend/src/app/kitchen/cook/cook-states.ts frontend/src/app/nutrition/composition/nutrition-states.ts`
-- status: open · batch B-1
-- first seen: 2026-12-04 · last seen: 2026-12-04
+- status: fixed e808c6b (screen-arrival/T01) — cuisine et nutrition utilisent `core/opening/` ; la fiche recette reste à migrer (idée)
+- first seen: 2026-12-04 · last seen: 2026-12-06
 
 ## Réserve — nettoyée par les tâches qui passent ici
 

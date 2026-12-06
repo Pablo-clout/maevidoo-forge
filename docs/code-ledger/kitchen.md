@@ -4,7 +4,7 @@
 
 ## Important
 
-(aucun — l'écran « ouverture d'une recette » copié est dans `shared.md`, C-4)
+(aucun — l'écran « ouverture d'une recette » copié était `shared.md` C-4, corrigé le 2026-12-06)
 
 ## Réserve — nettoyée par les tâches qui passent ici
 
@@ -31,7 +31,7 @@
 
 ### C-25 · Basse — « Quitter » et « Terminer » ajoutent une entrée d'historique : Retour depuis la fiche rouvre le mode cuisine
 - kind: defect · size: S
-- where: `cook-states.ts:26`, `cook-view.ts:43` (routerLink), `cook-container.ts:144-146` (sans `replaceUrl`)
+- where: `core/opening/opening-states.ts` (ex-`cook-states.ts:26`), `cook-view.ts:43` (routerLink), `cook-container.ts:144-146` (sans `replaceUrl`)
 - check: ouvrir le mode cuisine, Quitter, puis Retour du téléphone
 - status: backlog — change un comportement : demander avant de corriger
 - first seen: 2026-12-04
@@ -52,7 +52,7 @@
 
 ### C-28 · Basse — Code mort dans le point chaud : `focusIngredients()` sans appelant, trois exports utilisés seulement dans leur fichier
 - kind: debt · size: S
-- where: `cook-view.ts` (`focusIngredients`, `SWIPE_MIN_PX`, `NavigationKey`); `cook-container.ts` (`idFrom`)
+- where: `cook-view.ts` (`focusIngredients`, `SWIPE_MIN_PX`, `NavigationKey`) — la partie `idFrom` est partie avec screen-arrival/T01
 - check: `grep -rn "focusIngredients\|SWIPE_MIN_PX\|NavigationKey" frontend/src`
 - status: backlog
 - first seen: 2026-12-04
