@@ -203,4 +203,45 @@ class RecipeInvalidInputTest {
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/recipes/" + id)).andExpect(content().json(created, JsonCompareMode.STRICT));
     }
+
+    /** recipes/T05 AC-5 (C-9): a tag of 30 characters whose folded key overflows its column → 400 on it, never 500. */
+    @Test
+    void aTagFoldedLongerThanItsColumnIs400OnItNever500() throws Exception {
+        String hangul = "각".repeat(30);
+        create(body("\"Tarte\"", "4").replaceFirst("\\{", "{\"tags\": [\"ok\", \"" + hangul + "\"], "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_input"))
+                .andExpect(jsonPath("$.errors[0].field").value("tags[1]"))
+                .andExpect(jsonPath("$.errors[0].code").value("too_long"));
+        nothingIsWritten();
+        // 20 syllables fold to 60 letters: the column's length, accepted
+        create(body("\"Tarte\"", "4").replaceFirst("\\{", "{\"tags\": [\"" + "각".repeat(20) + "\"], "))
+                .andExpect(status().isCreated());
+    }
+
+    /** recipes/T05 AC-7 (C-30 of nutrition): a name or a unit with a control character → 400 format, as nutrition does. */
+    @ParameterizedTest
+    @ValueSource(strings = {"sel\\u0007", "\\u0000poivre", "thym\\u007f", "a\\ud800b"})
+    void aNameOrAUnitWithAControlCharacterIsRefused(String text) throws Exception {
+        String body = """
+                {"title": "T", "servings": 4, "category": "main",
+                 "ingredients": [{"name": "%s"}, {"unit": "%s", "name": "sel"}], "steps": [{"text": "Saler"}]}
+                """.formatted(text, text);
+        create(body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field").value(containsInAnyOrder("ingredients[0].name", "ingredients[1].unit")))
+                .andExpect(jsonPath("$.errors[*].code").value(containsInAnyOrder("format", "format")))
+                .andExpect(jsonPath("$.errors[?(@.field == 'ingredients[0].name')].message")
+                        .value("Le nom de l’ingrédient 1 contient un caractère invalide."));
+        nothingIsWritten();
+    }
+
+    @Test
+    void spacesInsideANameAreNotControlCharacters() throws Exception {
+        String body = """
+                {"title": "T", "servings": 4, "category": "main",
+                 "ingredients": [{"name": "sel\\tfin", "unit": "c.\\u00a0à\\u00a0s."}], "steps": [{"text": "Saler"}]}
+                """;
+        create(body).andExpect(status().isCreated());
+    }
 }

@@ -94,7 +94,8 @@
         "server": "Le changement n'a pas pu être enregistré. Réessayez.",
         "sendNetwork": "La photo n'a pas pu être envoyée : le serveur est injoignable. Vérifiez la connexion, puis réessayez.",
         "sendServer": "La photo n'a pas pu être envoyée. Réessayez."
-      }
+      },
+      "busy": "Une autre modification des photos est en cours : cette photo n'a pas été ajoutée. Choisissez-la de nouveau une fois la modification terminée."
     }
   },
   "form": {
@@ -194,6 +195,9 @@
     "category": {
       "required": "Choisissez une catégorie.",
       "format": "Choisissez une catégorie de la liste."
+    },
+    "text": {
+      "format": "Caractère invisible refusé : retapez le texte."
     }
   },
   "categories": {

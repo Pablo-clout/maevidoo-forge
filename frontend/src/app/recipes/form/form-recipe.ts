@@ -53,6 +53,15 @@ interface EditedStepLine {
   readonly text: WritableSignal<string>;
 }
 
+/** An error shown under a field, and what the field held when it was found: changing it hides the error. */
+interface ShownError {
+  readonly error: ErrorInput;
+  readonly value: string;
+}
+
+/** The value of a field whose row was removed: never equal to what the row held. */
+const ROW_GONE = '\u0000gone';
+
 let next = 0;
 const ingredient = (quantity = '', unit = '', name = ''): EditedIngredientLine => ({
   key: ++next,
@@ -110,7 +119,8 @@ export class FormRecipe {
   protected readonly tags = signal<readonly string[]>([]);
   protected readonly ingredients = signal<readonly EditedIngredientLine[]>([]);
   protected readonly steps = signal<readonly EditedStepLine[]>([]);
-  protected readonly errors = signal<ReadonlyMap<string, ErrorInput>>(new Map());
+  /** The errors shown, by field key ("title", "i<row key>.name"…), each with the value it was found on. */
+  protected readonly errors = signal<ReadonlyMap<string, ShownError>>(new Map());
   protected readonly dialogExit = signal(false);
   protected readonly dialogReload = signal(false);
 
@@ -172,6 +182,14 @@ export class FormRecipe {
         this.displayErrors(toDisplayedLines(server, this.match));
       });
     });
+    // effect: an error goes as soon as its field is changed (the person is correcting it); the others
+    // stay until the next save checks everything again.
+    effect(() => {
+      const shown = this.errors();
+      if (shown.size === 0) return;
+      const kept = new Map([...shown].filter(([key, { value }]) => this.valueOf(key) === value));
+      if (kept.size < shown.size) untracked(() => this.errors.set(kept));
+    });
     afterNextRender(() => {
       if (this.focusTitle()) this.fieldTitle().focus();
       // the tag field offers the most used tags as soon as it is entered
@@ -227,7 +245,7 @@ export class FormRecipe {
   }
 
   protected textError(key: string): string | null {
-    const error = this.errors().get(key);
+    const error = this.errors().get(key)?.error;
     if (!error) return null;
     const { key: keyText, params = {} } = messageOfField(error);
     const translated = Object.fromEntries(
@@ -291,10 +309,10 @@ export class FormRecipe {
 
   /** Errors on displayed rows, keyed by the rows' stable keys; focus goes to the first one. */
   private displayErrors(errors: readonly ErrorInput[]): void {
-    const byKey = new Map<string, ErrorInput>();
+    const byKey = new Map<string, ShownError>();
     for (const error of errors) {
       const key = this.fieldKey(error.field);
-      if (key && !byKey.has(key)) byKey.set(key, error);
+      if (key && !byKey.has(key)) byKey.set(key, { error, value: untracked(() => this.valueOf(key)) });
     }
     this.errors.set(byKey);
     afterNextRender(() => this.focusFirstError(), { injector: this.injector });
@@ -307,6 +325,30 @@ export class FormRecipe {
     if (!m) return null;
     const line = (m[1] === 'ingredients' ? this.ingredients() : this.steps())[Number(m[2])];
     return line ? `${m[1] === 'ingredients' ? 'i' : 'e'}${line.key}.${m[3]}` : null;
+  }
+
+  /** What the field of an error key holds now, as text (a list as JSON); a removed row's never matches. */
+  private valueOf(key: string): string {
+    switch (key) {
+      case 'title':
+        return this.title();
+      case 'servings':
+        return this.servings();
+      case 'category':
+        return this.category();
+      case 'tags':
+        return JSON.stringify(this.tags());
+      case 'ingredients':
+        return JSON.stringify(this.draft().ingredients);
+      case 'steps':
+        return JSON.stringify(this.draft().steps);
+    }
+    const m = /^([ie])(\d+)\.(quantity|unit|name|text)$/.exec(key);
+    if (!m) return ROW_GONE;
+    const row = Number(m[2]);
+    if (m[1] === 'e') return this.steps().find((l) => l.key === row)?.text() ?? ROW_GONE;
+    const line = this.ingredients().find((l) => l.key === row);
+    return line ? line[m[3] as 'quantity' | 'unit' | 'name']() : ROW_GONE;
   }
 
   private focusFirstError(): void {

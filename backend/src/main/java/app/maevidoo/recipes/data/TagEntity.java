@@ -11,7 +11,10 @@ import jakarta.persistence.Embeddable;
 @Embeddable
 public record TagEntity(
         @Column(name = "name", length = RecipeEntity.TAG_LENGTH, nullable = false) String name,
-        @Column(name = "fold_key", length = RecipeEntity.TAG_LENGTH * 2, nullable = false) String foldKey) {
+        @Column(name = "fold_key", length = TagEntity.FOLD_KEY_LENGTH, nullable = false) String foldKey) {
+
+    /** Length of the {@code recipe_tag.fold_key} column (migration 3): a longer folded tag is refused at input. */
+    public static final int FOLD_KEY_LENGTH = 60;
 
     static TagEntity of(String name) {
         return new TagEntity(name, TextFold.fold(name));

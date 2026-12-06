@@ -6,6 +6,7 @@ import {
   toDisplayedLines,
   readTags,
   cleanTag,
+  isText,
 } from './recipes.validators';
 
 const draft = (partial: Partial<DraftRecipe> = {}): DraftRecipe => ({
@@ -22,6 +23,14 @@ const errors = (b: DraftRecipe) => {
   return r.valid ? [] : r.errors;
 };
 const x = (n: number) => 'x'.repeat(n);
+
+describe('isText (recipes/T05 AC-7): the characters the API accepts in a name or a unit', () => {
+  it('refuses a control character but the spaces, and a lone surrogate half', () => {
+    expect(isText('sel fin\tde Guérande 😀\n')).toBe(true);
+    expect(isText('c.\u00a0à\u00a0s.\u001f')).toBe(true);
+    for (const bad of ['sel\u0007', '\u0000', '\u001b', 'x\u007f', '\u0085', 'a\ud83d', '\ude00a']) expect(isText(bad)).toBe(false);
+  });
+});
 
 describe('validateInput', () => {
   it('accepts a full recipe and trims every text', () => {

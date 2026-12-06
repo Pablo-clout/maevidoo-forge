@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { LIST_PAGE_SIZE } from '../model/recipes.model';
+import { LIST_PAGE_SIZE, READING_TIMEOUT_MS, REQUEST_TIMEOUT_MS, ReadingReader } from '../model/recipes.model';
 import { RecipesRepository } from './recipes.repository';
 
 describe('RecipesRepository', () => {
@@ -206,5 +206,66 @@ describe('RecipesRepository', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('recipes/T05', () => {
+    const recipeDto = { id: 3, title: 'T', servings: 2, category: 'main', ingredients: [], steps: [], tags: [], version: 0, createdAt: '', editedAt: '' };
+    const input = { title: 'T', servings: 2, category: 'main' as const, ingredients: [{ quantity: null, unit: null, name: 'sel' }], steps: [{ text: 'a' }], tags: [] };
+
+    it('POST sends the Idempotency-Key it is given (AC-1)', async () => {
+      const created = repository.create(input, 'k-1');
+      const req = http.expectOne('/api/recipes');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.headers.get('Idempotency-Key')).toBe('k-1');
+      req.flush(recipeDto, { status: 201, statusText: 'Created' });
+      expect((await created).id).toBe(3);
+    });
+
+    it('creationKey: a version 4 UUID, a new one each time', () => {
+      const a = repository.creationKey();
+      expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      expect(repository.creationKey()).not.toBe(a);
+    });
+
+    it('a request unanswered after 30 s fails as unanswered (status 0), and is cancelled (AC-8)', async () => {
+      vi.useFakeTimers();
+      try {
+        const created = repository.create(input, 'k-2');
+        const req = http.expectOne('/api/recipes');
+        const outcome = expect(created).rejects.toEqual({ status: 0, code: null, fields: [] });
+        await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
+        expect(req.cancelled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        await outcome;
+        expect(req.cancelled).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a reading keeps its own, longer, timeout', async () => {
+      vi.useFakeTimers();
+      try {
+        const reading = repository.readPhoto(new Blob(['x']), undefined, ReadingReader.Ollama);
+        const req = http.expectOne((r) => r.url === '/api/recipes/readings');
+        await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+        expect(req.cancelled).toBe(false);
+        const outcome = expect(reading).rejects.toMatchObject({ status: 0 });
+        await vi.advanceTimersByTimeAsync(READING_TIMEOUT_MS.ollama);
+        await outcome;
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a 200 that is not the contract\'s shape rejects as an AppError, never a TypeError (AC-9)', async () => {
+      const read = repository.read(3);
+      http.expectOne('/api/recipes/3').flush({ id: 3, title: 'T' });
+      await expect(read).rejects.toEqual({ status: 0, code: null, fields: [] });
+
+      const list = repository.list(0);
+      http.expectOne('/api/recipes?page=0&size=20').flush('<html>proxy</html>');
+      await expect(list).rejects.toEqual({ status: 0, code: null, fields: [] });
+    });
   });
 });

@@ -20,6 +20,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -82,11 +84,33 @@ public class RecipeService {
         return RecipeMapper.toRecipe(find(id), photos.findIds(id));
     }
 
+    /**
+     * Creates the recipe. {@code creationKey}: the {@code Idempotency-Key} sent, or null; when a recipe was
+     * already created with it (the client did not get the answer and sends the creation again), that recipe
+     * is returned as it is now and nothing is created, whatever the body. Two creations with the same new key
+     * at once: the second fails on the unique key when writing ({@link #created} then finds the first).
+     */
     @Transactional
-    public Recipe create(RecipeInput input) {
+    public Recipe create(RecipeInput input, String creationKey) {
+        UUID key = RecipeValidator.creationKey(creationKey);
+        Optional<Recipe> already = key == null ? Optional.empty() : created(key);
+        if (already.isPresent()) {
+            return already.get();
+        }
         RecipeInput cleaned = RecipeValidator.validate(input);
-        RecipeEntity recipe = recipes.saveAndFlush(new RecipeEntity(cleaned, now()));
+        RecipeEntity recipe = recipes.saveAndFlush(new RecipeEntity(cleaned, now(), key));
         return RecipeMapper.toRecipe(recipe, List.of());
+    }
+
+    /** The recipe created with this {@code Idempotency-Key} (as sent), if any. */
+    @Transactional(readOnly = true)
+    public Optional<Recipe> created(String creationKey) {
+        UUID key = RecipeValidator.creationKey(creationKey);
+        return key == null ? Optional.empty() : created(key);
+    }
+
+    private Optional<Recipe> created(UUID key) {
+        return recipes.findByCreationKey(key).map(r -> RecipeMapper.toRecipe(r, photos.findIds(r.id())));
     }
 
     /**

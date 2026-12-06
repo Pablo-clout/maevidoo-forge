@@ -4,17 +4,21 @@ import app.maevidoo.common.api.FieldCode;
 import app.maevidoo.common.business.FieldError;
 import app.maevidoo.common.business.InputText;
 import app.maevidoo.common.business.InvalidInputException;
+import app.maevidoo.common.data.TextFold;
 import app.maevidoo.recipes.api.Ingredient;
 import app.maevidoo.recipes.api.RecipeCategory;
 import app.maevidoo.recipes.api.RecipeEdit;
 import app.maevidoo.recipes.api.RecipeInput;
 import app.maevidoo.recipes.api.Step;
+import app.maevidoo.recipes.data.TagEntity;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * Input rules of a recipe (HTTP contract § Limits): strips the spaces around texts,
@@ -34,6 +38,11 @@ public final class RecipeValidator {
     static final BigDecimal QUANTITY_MAX = BigDecimal.valueOf(1_000_000);
     static final int TAGS_MAX = 10;
     static final int TAG_MAX = 30;
+    /**
+     * Longest tag once folded ({@link TextFold}, the key its suggestions search on): the column it is stored in.
+     * Folding may lengthen a tag (a hangul syllable becomes 2 or 3 letters), so a tag of 30 characters may not fit.
+     */
+    static final int TAG_FOLDED_MAX = TagEntity.FOLD_KEY_LENGTH;
     /** Separator of the tags in the form: a tag never holds one. */
     static final String TAG_SEPARATOR = ",";
 
@@ -50,7 +59,31 @@ public final class RecipeValidator {
     private static final String CATEGORY = "category";
     private static final String TAGS = "tags";
 
+    /** An {@code Idempotency-Key}: a UUID written in full (8-4-4-4-12 hexadecimal digits). */
+    private static final Pattern UUID_TEXT =
+            Pattern.compile("\\p{XDigit}{8}-\\p{XDigit}{4}-\\p{XDigit}{4}-\\p{XDigit}{4}-\\p{XDigit}{12}");
+
     private RecipeValidator() {
+    }
+
+    /**
+     * The {@code Idempotency-Key} of a creation: null when absent, else the UUID it holds; anything else is a
+     * {@code format} error on {@code Idempotency-Key}.
+     */
+    public static UUID creationKey(String sent) {
+        if (sent == null) {
+            return null;
+        }
+        if (!UUID_TEXT.matcher(sent).matches()) {
+            throw new InvalidInputException(List.of(FieldError.of(RecipeInput.IDEMPOTENCY_KEY, FieldCode.FORMAT,
+                    "error.recipe.creation_key.format")));
+        }
+        return UUID.fromString(sent);
+    }
+
+    /** Whether a cleaned tag fits its folded key's column ({@link #TAG_FOLDED_MAX}). */
+    static boolean foldedFits(String tag) {
+        return TextFold.fold(tag).length() <= TAG_FOLDED_MAX;
     }
 
     /** Validates a creation; returns the cleaned input (blanks removed, empty unit → null, quantity normalized). */
@@ -142,6 +175,9 @@ public final class RecipeValidator {
         } else if (name.length() > NAME_MAX) {
             errors.add(FieldError.of(prefix + NAME, FieldCode.TOO_LONG,
                     "error.recipe.ingredient.name.too_long", number, NAME_MAX));
+        } else if (!InputText.isText(name)) {
+            // the nutrition zone refuses such a name: stored here, the recipe could never be composed
+            errors.add(FieldError.of(prefix + NAME, FieldCode.FORMAT, "error.recipe.ingredient.name.format", number));
         }
 
         BigDecimal quantity = sent.quantity();
@@ -154,6 +190,8 @@ public final class RecipeValidator {
         if (unit != null && unit.length() > UNIT_MAX) {
             errors.add(FieldError.of(prefix + UNIT, FieldCode.TOO_LONG,
                     "error.recipe.ingredient.unit.too_long", number, UNIT_MAX));
+        } else if (unit != null && !InputText.isText(unit)) {
+            errors.add(FieldError.of(prefix + UNIT, FieldCode.FORMAT, "error.recipe.ingredient.unit.format", number));
         }
         return new Ingredient(quantityInRange ? normalize(quantity) : quantity, unit, name);
     }
@@ -234,6 +272,8 @@ public final class RecipeValidator {
                 errors.add(FieldError.of(field, FieldCode.TOO_LONG, "error.recipe.tag.too_long", number, TAG_MAX));
             } else if (tag.contains(TAG_SEPARATOR)) {
                 errors.add(FieldError.of(field, FieldCode.FORMAT, "error.recipe.tag.format", number));
+            } else if (!foldedFits(tag)) {
+                errors.add(FieldError.of(field, FieldCode.TOO_LONG, "error.recipe.tag.folded_too_long", number));
             } else {
                 cleaned.add(tag);
             }

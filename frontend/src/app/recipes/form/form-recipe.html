@@ -134,7 +134,8 @@
       }
     </ui-message>
   }
-  <ui-button [fullWidth]="true" [disabled]="locked()" (press)="abandon.emit()">{{ 'form.cancel' | transloco }}</ui-button>
+  <!-- not while a save runs: its outcome is shown first (a recipe created is opened, never left behind) -->
+  <ui-button [fullWidth]="true" [disabled]="locked() || sendInProgress()" (press)="abandon.emit()">{{ 'form.cancel' | transloco }}</ui-button>
   <ui-button [fullWidth]="true" variant="main" [busy]="sendInProgress()" [disabled]="locked()" (press)="submit()">{{
     (sendInProgress() ? 'form.saving' : 'form.save') | transloco
   }}</ui-button>

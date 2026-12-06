@@ -101,6 +101,57 @@ test('while a save runs, the fields cannot be changed; the card opens with what 
   expect(api.recipes.get(1)?.title).toBe('Tarte');
 });
 
+// recipes/T05 AC-1: a creation whose answer is lost, then « Réessayer », makes one recipe and opens it
+test('a lost answer, then Save again: one recipe, and its card opens', async ({ page }) => {
+  const api = await simulateApi(page);
+  api.creation.answersToLose = 1;
+  await page.goto('/recipes/new');
+  await page.getByLabel(fr.form.title).fill('Tarte');
+  await page.getByLabel(fr.form.name).fill('pommes');
+  await page.getByRole('textbox', { name: fr.form.step.replace('{{number}}', '1'), exact: true }).fill('Cuire.');
+  await page.getByRole('button', { name: fr.form.save }).click();
+  await expect(page.getByRole('alert').filter({ hasText: fr.errors.internal_error })).toBeVisible();
+  await expect(page).toHaveURL(/\/recipes\/new$/);
+  expect(api.recipes.size).toBe(1); // created all the same, the answer lost on the way
+
+  await page.getByRole('button', { name: fr.form.save }).click();
+  await expect(page).toHaveURL(/\/recipes\/1$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tarte');
+  expect(api.recipes.size).toBe(1);
+  expect(api.creation.keys).toHaveLength(2);
+  expect(api.creation.keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(api.creation.keys[1]).toBe(api.creation.keys[0]);
+});
+
+// recipes/T05 AC-4: leaving while a creation runs never leaves a recipe created without a word
+test('back while a creation runs: « Annuler » unavailable, the screen waits, then opens the recipe created', async ({ page }) => {
+  const api = await simulateApi(page);
+  let answer!: () => void;
+  const held = new Promise<void>((ok) => (answer = ok));
+  await page.route('**/api/recipes', async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.fallback();
+  });
+  await page.goto('/recipes');
+  await page.getByRole('link', { name: fr.list.addFirst }).click();
+  await page.getByLabel(fr.form.title).fill('Tarte');
+  await page.getByLabel(fr.form.name).fill('pommes');
+  await page.getByRole('textbox', { name: fr.form.step.replace('{{number}}', '1'), exact: true }).fill('Cuire.');
+  await page.getByRole('button', { name: fr.form.save }).click();
+  await expect(page.getByRole('button', { name: fr.form.saving })).toBeVisible();
+  await expect(page.getByRole('button', { name: fr.form.cancel })).toBeDisabled();
+
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  answer();
+  await expect(page).toHaveURL(/\/recipes\/1$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tarte');
+  expect(api.recipes.size).toBe(1);
+  // the form gave way to the card in the history: back goes to the list
+  await page.goBack();
+  await expect(page).toHaveURL(/\/recipes$/);
+});
+
 test('a long list comes in pages: "See more recipes" adds the next one', async ({ page }) => {
   const at = new Date().toISOString();
   const start = Array.from({ length: 25 }, (_, i) => ({

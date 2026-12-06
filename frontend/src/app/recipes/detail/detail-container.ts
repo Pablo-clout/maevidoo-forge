@@ -69,6 +69,7 @@ export function stateOpening(facade: RecipesFacade): StateOpening | null {
           [failureInSection]="failureInSection()"
           [retryable]="retryable()"
           [failureInViewer]="failureInViewer()"
+          [pickIgnored]="pickIgnored()"
           (picked)="addPhoto($event)"
           (retry)="retryPhoto()"
           (opened)="openPhoto($event)"
@@ -101,6 +102,8 @@ export class DetailContainer {
   private readonly viewerActed = signal(false);
   /** The last picture chosen, kept until it is added: « Retry » sends it again (a camera shot is nowhere else). */
   private readonly lastPicked = signal<File | null>(null);
+  /** A picture was chosen while another change of the photos ran: it was not added, and the card says so. */
+  protected readonly pickIgnored = signal(false);
 
   private readonly photoLoading = computed(() => this.facade.statusPhoto() === 'loading');
   private readonly failedChange = computed(() => (this.facade.statusPhoto() === 'error' ? this.facade.photoChange() : null));
@@ -158,6 +161,13 @@ export class DetailContainer {
   }
 
   protected async addPhoto(file: File): Promise<void> {
+    // one change of the photos at a time: a picture chosen meanwhile is not sent, and not kept for
+    // « Retry » either (that stays the picture being sent) — the card says to choose it again
+    if (this.photoLoading()) {
+      this.pickIgnored.set(true);
+      return;
+    }
+    this.pickIgnored.set(false);
     // a new action: the outcome of the last one (« Photo ajoutée »…) no longer stands
     this.announcer.clear();
     this.lastPicked.set(file);

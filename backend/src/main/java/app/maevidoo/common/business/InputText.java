@@ -40,6 +40,45 @@ public final class InputText {
         return trimmed == null ? null : INNER_SPACES.matcher(trimmed).replaceAll(ONE_SPACE);
     }
 
+    /**
+     * Whether a text holds only characters a person can type and read back: no control character other than
+     * the spaces (tab, line end…) and no lone half of a surrogate pair. A name with one ({@code "sel\u0007"})
+     * is refused rather than stored, so that whatever reads it later (the nutrition zone) never chokes on it.
+     */
+    public static boolean isText(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.isHighSurrogate(c) && i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
+                i++;
+            } else if (Character.isSurrogate(c)
+                    || (Character.getType(c) == Character.CONTROL && !Character.isWhitespace(c))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The text without the characters {@link #isText} refuses (control characters other than spaces, lone
+     * surrogate halves). Null stays null.
+     */
+    public static String withoutControls(String text) {
+        if (text == null || isText(text)) {
+            return text;
+        }
+        StringBuilder kept = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.isHighSurrogate(c) && i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
+                kept.append(c).append(text.charAt(++i));
+            } else if (!Character.isSurrogate(c)
+                    && !(Character.getType(c) == Character.CONTROL && !Character.isWhitespace(c))) {
+                kept.append(c);
+            }
+        }
+        return kept.toString();
+    }
+
     private static boolean isBlank(char c) {
         return c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r' || c == '﻿'
                 || c == ' ' || c == ' ' || Character.getType(c) == Character.SPACE_SEPARATOR;

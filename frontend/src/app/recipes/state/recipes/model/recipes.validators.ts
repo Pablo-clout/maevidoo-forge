@@ -42,6 +42,21 @@ export type ResultValidation =
 
 const QUANTITY_PATTERN = /^(\d+([.,]\d*)?|[.,]\d+)$/;
 
+/**
+ * Whether a name or a unit holds only characters the API accepts (`format` otherwise): no control
+ * character but the spaces (tab, line end…: Java's `Character.isWhitespace`, U+0009–000D and
+ * U+001C–001F), and no lone half of a surrogate pair. Pasted text can hold one.
+ */
+export function isText(text: string): boolean {
+  for (const character of text) {
+    // a lone surrogate half comes out of the iteration alone; a pair comes out whole (above U+FFFF)
+    const code = character.codePointAt(0) ?? 0;
+    const control = code <= 0x08 || (code >= 0x0e && code <= 0x1b) || (code >= 0x7f && code <= 0x9f);
+    if (control || (code >= 0xd800 && code <= 0xdfff)) return false;
+  }
+  return true;
+}
+
 /** Reads a typed quantity ("0,5" or "0.5"); empty → null. */
 export function readQuantity(text: string): { value: number | null } | { code: FieldErrorCode } {
   const raw = text.trim();
@@ -102,9 +117,11 @@ export function validateInput(draft: DraftRecipe): ResultValidation {
     if ('code' in quantity) errors.push({ field: `ingredients[${i}].quantity`, code: quantity.code });
     const unit = line.unit.trim();
     if (unit.length > LIMITS.unit) errors.push({ field: `ingredients[${i}].unit`, code: FieldErrorCode.TooLong });
+    else if (!isText(unit)) errors.push({ field: `ingredients[${i}].unit`, code: FieldErrorCode.Format });
     const name = line.name.trim();
     if (!name) errors.push({ field: `ingredients[${i}].name`, code: FieldErrorCode.Required });
     else if (name.length > LIMITS.name) errors.push({ field: `ingredients[${i}].name`, code: FieldErrorCode.TooLong });
+    else if (!isText(name)) errors.push({ field: `ingredients[${i}].name`, code: FieldErrorCode.Format });
     ingredients.push({ quantity: 'value' in quantity ? quantity.value : null, unit: unit || null, name });
     linesIngredients.push(i);
   });

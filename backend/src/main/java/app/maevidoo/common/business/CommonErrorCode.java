@@ -6,6 +6,9 @@ public enum CommonErrorCode implements ErrorCode {
             "error.invalid_input.title", "error.invalid_input.detail"),
     UNREADABLE_REQUEST("unreadable_request", ErrorKind.UNREADABLE,
             "error.unreadable_request.title", "error.unreadable_request.detail"),
+    /** A write sent by a page of another site (its {@code Origin} is not the app's). */
+    FORBIDDEN_ORIGIN("forbidden_origin", ErrorKind.FORBIDDEN,
+            "error.forbidden_origin.title", "error.forbidden_origin.detail"),
     STALE_VERSION("stale_version", ErrorKind.CONFLICT,
             "error.stale_version.title", "error.stale_version.detail"),
     INTERNAL_ERROR("internal_error", ErrorKind.UNEXPECTED,
