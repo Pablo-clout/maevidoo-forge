@@ -11,7 +11,6 @@ import com.anthropic.core.JsonValue;
 import com.anthropic.errors.AnthropicServiceException;
 import com.anthropic.models.beta.AnthropicBeta;
 import com.anthropic.models.beta.messages.BetaBase64ImageSource;
-import com.anthropic.models.beta.messages.BetaContentBlock;
 import com.anthropic.models.beta.messages.BetaContentBlockParam;
 import com.anthropic.models.beta.messages.BetaImageBlockParam;
 import com.anthropic.models.beta.messages.BetaJsonOutputFormat;
@@ -40,8 +39,11 @@ class ClaudeRecipeReader implements RecipeReader, AutoCloseable {
 
     /** Room for the thinking (always on with Claude Opus 5.5) and for a long recipe in JSON. */
     static final long MAX_TOKENS = 16_000L;
-    /** Reading a page is extraction, not reasoning: medium (the model's default) is enough. */
-    static final BetaOutputConfig.Effort EFFORT = BetaOutputConfig.Effort.MEDIUM;
+    /**
+     * Reading a page is copying, not reasoning: low effort keeps the thinking short, so that a long page is read
+     * within the timeout instead of being paid for and then dropped.
+     */
+    static final BetaOutputConfig.Effort EFFORT = BetaOutputConfig.Effort.LOW;
     /** A refusal by the model is retried server-side on a fallback model before it reaches us. */
     static final AnthropicBeta FALLBACK_BETA = AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01;
     /** The timeout is the whole wait the cook accepts: no retry on top of it. */

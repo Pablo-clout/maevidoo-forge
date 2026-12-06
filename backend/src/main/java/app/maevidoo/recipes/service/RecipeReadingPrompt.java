@@ -50,18 +50,21 @@ final class RecipeReadingPrompt {
      * category one of the contract's codes, no other field.
      */
     static Map<String, Object> schema() {
-        Map<String, Object> ingredient = object(Map.of(
-                "quantity", nullable(Map.of("type", "number")),
-                "unit", nullable(Map.of("type", "string")),
-                "name", Map.of("type", "string")));
-        return object(Map.of(
-                "title", nullable(Map.of("type", "string")),
-                "servings", nullable(Map.of("type", "integer")),
-                "category", nullable(Map.of("type", "string", "enum",
-                        Arrays.stream(RecipeCategory.values()).map(RecipeCategory::code).toList())),
-                "ingredients", Map.of("type", "array", "items", ingredient),
-                "steps", Map.of("type", "array", "items", Map.of("type", "string")),
-                "tags", Map.of("type", "array", "items", Map.of("type", "string"))));
+        Map<String, Object> ingredient = new LinkedHashMap<>();
+        ingredient.put("quantity", nullable(Map.of("type", "number")));
+        ingredient.put("unit", nullable(Map.of("type", "string")));
+        ingredient.put("name", Map.of("type", "string"));
+        // in the order of the page (and of the instructions): a model that fills the fields in the order of the
+        // schema, as Ollama's grammar does, reads the title first
+        Map<String, Object> recipe = new LinkedHashMap<>();
+        recipe.put("title", nullable(Map.of("type", "string")));
+        recipe.put("servings", nullable(Map.of("type", "integer")));
+        recipe.put("category", nullable(Map.of("type", "string", "enum",
+                Arrays.stream(RecipeCategory.values()).map(RecipeCategory::code).toList())));
+        recipe.put("ingredients", Map.of("type", "array", "items", object(ingredient)));
+        recipe.put("steps", Map.of("type", "array", "items", Map.of("type", "string")));
+        recipe.put("tags", Map.of("type", "array", "items", Map.of("type", "string")));
+        return object(recipe);
     }
 
     /**
@@ -91,7 +94,7 @@ final class RecipeReadingPrompt {
         Map<String, Object> object = new LinkedHashMap<>();
         object.put("type", "object");
         object.put("properties", properties);
-        object.put("required", properties.keySet().stream().sorted().toList());
+        object.put("required", List.copyOf(properties.keySet()));
         object.put("additionalProperties", false);
         return object;
     }

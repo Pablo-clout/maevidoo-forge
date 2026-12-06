@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -31,6 +32,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
@@ -58,13 +61,23 @@ class RecipeReadingApiTest {
     @MockitoBean
     ClaudeRecipeReader claude;
 
+    /**
+     * The answer of the route as the client gets it: the reading runs off the request thread (it stops when the
+     * client goes away), so MockMvc dispatches its result once it is there.
+     */
+    static ResultActions answered(MockMvc mvc, RequestBuilder request) throws Exception {
+        ResultActions sent = mvc.perform(request);
+        MvcResult started = sent.andReturn();
+        return started.getRequest().isAsyncStarted() ? mvc.perform(asyncDispatch(started)) : sent;
+    }
+
     ResultActions send(byte[] bytes) throws Exception {
-        return mvc.perform(multipart(READINGS)
+        return answered(mvc, multipart(READINGS)
                 .file(new MockMultipartFile("file", "page.jpg", MediaType.IMAGE_JPEG_VALUE, bytes)));
     }
 
     ResultActions send(byte[] bytes, String reader) throws Exception {
-        return mvc.perform(multipart(READINGS).queryParam("reader", reader)
+        return answered(mvc, multipart(READINGS).queryParam("reader", reader)
                 .file(new MockMultipartFile("file", "page.jpg", MediaType.IMAGE_JPEG_VALUE, bytes)));
     }
 
@@ -159,7 +172,7 @@ class RecipeReadingApiTest {
 
     @Test
     void noFilePartIsRequired() throws Exception {
-        mvc.perform(multipart(READINGS))
+        answered(mvc, multipart(READINGS))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("invalid_input"))
                 .andExpect(jsonPath("$.errors[0].field").value("file"))

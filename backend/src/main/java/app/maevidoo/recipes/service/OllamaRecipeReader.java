@@ -26,7 +26,7 @@ import tools.jackson.core.JacksonException;
 /**
  * The default {@link RecipeReader}: a vision model served by Ollama, usually on the cook's own computer, reads the
  * photo ({@code POST {url}/api/chat}, the image in base64, the JSON schema of the answer as {@code format}, no
- * streaming, temperature 0). Instructions, schema and parsing are shared with Claude ({@link RecipeReadingPrompt}).
+ * streaming, no thinking, temperature 0, the model kept loaded, a context large enough for a long recipe). Instructions, schema and parsing are shared with Claude ({@link RecipeReadingPrompt}).
  * The JDK's HTTP client is enough for one JSON request: no Ollama library. The image and the text read are never
  * logged: a failure logs only the HTTP status or the kind of exception.
  */
@@ -47,14 +47,19 @@ class OllamaRecipeReader implements RecipeReader, AutoCloseable {
     private final URI chat;
     private final String model;
     private final Duration timeout;
+    private final String keepAlive;
+    private final int contextLength;
 
     /** A reader on the configured Ollama; a blank or invalid url means "Ollama off" (no client is made). */
     OllamaRecipeReader(OllamaProperties properties) {
         this.model = properties.model();
         this.timeout = properties.timeout();
+        this.keepAlive = properties.keepAlive();
+        this.contextLength = properties.contextLength();
         this.chat = properties.hasUrl() ? chatUri(properties.url()) : null;
         this.client = chat == null ? null : HttpClient.newBuilder()
-                .connectTimeout(timeout)
+                // short: a computer asleep or off fails at once, not after the whole reading time
+                .connectTimeout(properties.connectTimeout())
                 .version(HttpClient.Version.HTTP_1_1)
                 .build();
     }
@@ -100,6 +105,7 @@ class OllamaRecipeReader implements RecipeReader, AutoCloseable {
             LOG.warn("Reading a photo failed: Ollama could not be reached ({})", cause.getClass().getSimpleName());
             throw RecipeReadingPrompt.failed();
         } catch (InterruptedException e) {
+            // the cook went away (ReadingRunner): cancelling closes the connection, and Ollama stops generating
             sent.cancel(true);
             Thread.currentThread().interrupt();
             throw RecipeReadingPrompt.failed();
@@ -112,7 +118,11 @@ class OllamaRecipeReader implements RecipeReader, AutoCloseable {
         return draft(response.body());
     }
 
-    /** The request: the model, the instructions, the image, the schema of the answer, no streaming, temperature 0. */
+    /**
+     * The request: the model, the instructions, the image, the schema of the answer, no streaming, no thinking
+     * (a thinking model would spend the timeout reasoning before it copies), the model kept loaded
+     * ({@code keep_alive}), temperature 0 and the context window ({@code options.num_ctx}).
+     */
     String body(byte[] image) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
@@ -121,8 +131,13 @@ class OllamaRecipeReader implements RecipeReader, AutoCloseable {
                 Map.of("role", USER, "content", RecipeReadingPrompt.REQUEST,
                         "images", List.of(Base64.getEncoder().encodeToString(image)))));
         body.put("stream", false);
+        body.put("think", false);
+        body.put("keep_alive", keepAlive);
         body.put("format", RecipeReadingPrompt.schema());
-        body.put("options", Map.of("temperature", TEMPERATURE));
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("temperature", TEMPERATURE);
+        options.put("num_ctx", contextLength);
+        body.put("options", options);
         return RecipeReadingPrompt.JSON.writeValueAsString(body);
     }
 

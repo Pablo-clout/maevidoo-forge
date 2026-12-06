@@ -13,6 +13,7 @@ import app.maevidoo.recipes.business.RawRecipeReading;
 import app.maevidoo.recipes.business.RecipeErrorCode;
 import app.maevidoo.recipes.business.RecipeReadingException;
 import com.anthropic.client.AnthropicClient;
+import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.ObjectMappers;
 import com.anthropic.errors.AnthropicIoException;
 import com.anthropic.models.beta.messages.BetaMessage;
@@ -21,6 +22,8 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -31,7 +34,7 @@ import org.mockito.Mockito;
 class ClaudeRecipeReaderTest {
 
     private static final ReadingProperties PROPERTIES =
-            new ReadingProperties("sk-ant-test-key", "claude-opus-5-5", Duration.ofSeconds(60));
+            new ReadingProperties("sk-ant-test-key", "claude-opus-5-5", Duration.ofSeconds(90));
 
     /** A message of the API as JSON, the text of its last block being {@code text}. */
     static BetaMessage answer(String stopReason, String text) throws Exception {
@@ -102,7 +105,7 @@ class ClaudeRecipeReaderTest {
 
     @Test
     void withoutAKeyEveryReadingIsUnavailable() {
-        ReadingProperties noKey = new ReadingProperties(" ", "claude-opus-5-5", Duration.ofSeconds(60));
+        ReadingProperties noKey = new ReadingProperties(" ", "claude-opus-5-5", Duration.ofSeconds(90));
         try (ClaudeRecipeReader reader = new ClaudeRecipeReader(noKey)) {
             assertThat(failure(() -> reader.read(image("jpg", 10, 10), PhotoFormat.JPEG)))
                     .isEqualTo(RecipeErrorCode.READING_UNAVAILABLE);
@@ -161,5 +164,26 @@ class ClaudeRecipeReaderTest {
     @Test
     void theKeyNeverAppearsInThePrintedSettings() {
         assertThat(PROPERTIES.toString()).doesNotContain("sk-ant-test-key").contains("claude-opus-5-5");
+    }
+
+    /**
+     * A3: the cook went away (the reading's thread, a virtual thread, is interrupted): the connection to the API
+     * is closed, so the answer is not generated for nobody. A simulated API on a raw socket sees the close.
+     */
+    @Test
+    void anInterruptedReadingClosesItsConnectionToTheApi() throws Exception {
+        try (SlowOllama api = SlowOllama.silent();
+             ClaudeRecipeReader reader = new ClaudeRecipeReader(PROPERTIES, AnthropicOkHttpClient.builder()
+                     .apiKey("sk-ant-test-key").baseUrl(api.url()).timeout(Duration.ofSeconds(30)).maxRetries(0)
+                     .build())) {
+            AtomicReference<RecipeErrorCode> outcome = new AtomicReference<>();
+            Thread reading = Thread.ofVirtual().start(
+                    () -> outcome.set(failure(() -> reader.read(image("jpg", 10, 10), PhotoFormat.JPEG))));
+            assertThat(api.received.await(5, TimeUnit.SECONDS)).isTrue();
+            reading.interrupt();
+            assertThat(api.closed.await(5, TimeUnit.SECONDS)).as("the API sees the connection closed").isTrue();
+            reading.join(Duration.ofSeconds(5));
+            assertThat(outcome.get()).isEqualTo(RecipeErrorCode.READING_FAILED);
+        }
     }
 }

@@ -52,6 +52,9 @@
 - Files to touch: backend recipes/{api/ReaderChoice, business/{RecipeReaders, RecipeReadingService}, service/{RecipeReadingPrompt, OllamaRecipeReader, OllamaProperties, ClaudeRecipeReader, ReadingConfiguration, RecipeReadingController}}, resources/{application.properties, messages.properties}, test resources + tests; frontend state/recipes/{model, data/repository, store, facade/*, testing/mock} + specs, new/{import-photo-view, new-container} + spec, public/i18n/fr.json, e2e/recipes/{api-simulated, import-photo.spec}; docs/api-recipes.md; README.md.
 - Reuse: `PhotoSize` parse pattern + `FieldError`/`InvalidInputException`; `ClaudeRecipeReader` instructions/schema/records (moved, not copied); `RecipeReadingCleaner` unchanged; front `LastWins`, `readingFailureOf`, `RecipeImages.prepare`, `UiButton`/`UiMessage`; e2e `simulateApi().reading` (gains the reader of each request). Ollama: JDK `HttpClient` + Jackson 3 (`tools.jackson`, already on the classpath) — no SDK (library-first).
 
+### Mend
+- Findings A1–A6, F3, F4, F6 (backend, properties, docs, README); front findings are another author's. Steps: A1/A2 in `OllamaRecipeReader` + `OllamaProperties` (+ application.properties); A4 `RecipeReadingPrompt.schema()` in LinkedHashMaps; A5 `ClaudeRecipeReader.EFFORT` LOW + `maevidoo.reading.timeout=90s`; F3 import; F6 checks in the records' compact constructors; A3 new `ReadingRunner` (DeferredResult, reading on a virtual thread, connection probe, interrupt on close) used by `RecipeReadingController`; tests per finding; docs + README.
+
 ## Decisions
 <!-- Only real ones — a choice a future reader could not guess from the code. The close keeps three at most. -->
 - [date] decision — why
@@ -77,6 +80,20 @@
 - Left as follow-up: the schema uses `anyOf [type, null]` for nullable fields (accepted by Claude); Ollama's conversion of a JSON schema to a grammar was not checked against a real Ollama — if `qwen3-vl` ignores or rejects it, `type: ["string","null"]` is the fallback to try (one place, `RecipeReadingPrompt.schema`). Ledger C-16/C-17/C-19 sit in files touched but need decisions beyond S: left.
 - Backlog picked up: none.
 - Blocking questions: none.
+
+### Mend — 2026-12-06
+- A1 fixed: `maevidoo.reading.ollama.connect-timeout` (5 s) is the HTTP client's connect timeout; the reading timeout stays 120 s.
+- A2 fixed: the request adds `"think": false`, `"keep_alive"` (`maevidoo.reading.ollama.keep-alive`, `30m`) and `options.num_ctx` (`maevidoo.reading.ollama.context-length`, 8192); temperature 0 kept.
+- A3 fixed: the route returns a `DeferredResult` (`ReadingRunner`): the reading runs on a virtual thread; every second, once the request is async, a no-op `ReadListener` makes `ServletInputStream.available()` look at the socket without blocking (> 0 or IOException = the client closed); then, or on the async error/timeout, the thread is interrupted → `OllamaRecipeReader` cancels its `sendAsync` (closes the connection: Ollama stops generating); the Claude path stops the same way (the SDK's OkHttp call on an interrupted virtual thread closes its socket — tested). Backstop 5 min past which the request answers 502 (each reader still bounds itself). Tried first and dropped: probing with `103 Early Hints` — Tomcat buffers them until the final response (nothing reaches a dead socket) and the JDK client refuses more than 8 interim responses.
+- A4 fixed: schema fields in order title, servings, category, ingredients, steps, tags (ingredient: quantity, unit, name), `required` in that order; `anyOf` kept, fallback `type: [x, "null"]` written in README § Dépannage.
+- A5 fixed: Claude effort LOW, server timeout 90 s; docs say the front waits 120 s for Claude (value set by the front author's mend).
+- A6 fixed: README firewall rule limited to the API machine's address (PowerShell `-RemoteAddress`), and `ANTHROPIC_LOG` to keep unset in production.
+- F3 fixed: unused `BetaContentBlock` import removed.
+- F4 fixed: docs ErrorBody codes list adds `no_recipe_found` (422), `reading_failed` (502), `reading_unavailable` (503); the « 502 du proxy » sentence says how a plain-text proxy 502/504 is read.
+- F6 fixed: `OllamaProperties` and `ReadingProperties` check their settings in the compact constructor (model, timeouts, keep-alive, context length; url and key may be blank = reader off), message = the setting's name, never its value. Chosen over `@Validated` + Bean Validation: `spring-boot-starter-validation` is absent and would be a new dependency for two records; the check also holds for a record built in a test.
+- exposes (changed): `RecipeReadingController.read` now returns `DeferredResult<RecipeReading>` (same route, same answers); `OllamaProperties(url, model, timeout, connectTimeout, keepAlive, contextLength)`; `ReadingRunner.run(Supplier, ServletRequest)`; test helper `RecipeReadingApiTest.answered(mvc, request)` (MockMvc async dispatch), `SlowOllama`.
+- assumption: the probe treats any byte sent after the photo as "client gone" (a browser never pipelines on this route).
+- Left as follow-up: none.
 
 ## Self-check
 <!-- PASS = the author's claim that the work is ready for the end review — not a verdict. The mend appends `### Mend` with the tests run and the reviewer's reproduction, now passing. -->
@@ -105,6 +122,17 @@
   - 390x844 offer (readings blocked → 502, picture set by --before): 0 High, 0 Medium, 1 Low (`cramped-chevron` on the category select — existing wrapper, known since T02), no overflow, 0 page errors
   - 320x568 offer: same, 0 High, 0 Medium, 1 Low
   - 390x844 / 320x568 as loaded: 0 High, 0 Medium, 1 Low (same)
+
+### Mend — PASS
+- `JAVA_HOME=/opt/jdk25 mvn -q -f backend/pom.xml verify` → exit 0, 40 suites, 310 tests, 0 failures, 0 errors (LayerBordersTest, ZoneBordersTest, MessagesTest green; was 39/304).
+- A1: `OllamaRecipeReaderTest.aComputerThatDoesNotAnswerFailsAtTheConnectTimeout` (full accept queue = no answer to the connection; connect 300 ms, reading 30 s → 502 in < 5 s, `HttpConnectTimeoutException` logged).
+- A2: `sendsTheImageTheModelTheSchemaNoStreamingAndTemperatureZero` asserts `think` false, `keep_alive` "30m", `options.num_ctx` 8192; config test asserts the defaults (5 s, 30m, 8192).
+- A3 (the reviewer's case, now passing): `RecipeReadingDisconnectTest` (real Tomcat on a free port, simulated Ollama on a raw socket): a client that sends a photo then closes → the simulated Ollama sees its connection closed (≈ 1.3 s); a reading of 3 s (several probes) still answers 200 with the draft. Mutation: probe never reporting "gone" → the first test red. Reader level: `anInterruptedReadingClosesItsConnectionToOllama`, `ClaudeRecipeReaderTest.anInterruptedReadingClosesItsConnectionToTheApi` (SDK on a simulated API) green.
+- A4: schema order via LinkedHashMap; the Ollama test still compares `format` to `RecipeReadingPrompt.schema()`, Claude tests green (10/10).
+- A5: `ClaudeRecipeReaderTest` checks `EFFORT` in the request (now LOW); config test `modelAndTimeoutHaveTheirDefaults` → 90 s.
+- F6: `RecipeReadingConfigurationTest.aMissingOrWrongSettingIsRefusedWithItsName` (7 cases + blank url allowed).
+- F3, F4, A6: read in the diff (import gone; docs codes and proxy sentence; README firewall/`ANTHROPIC_LOG`).
+- Existing reading tests (`RecipeReadingApiTest`, config test) now go through MockMvc's async dispatch: all green.
 
 ## Debug
 <!-- Only when /forge-debug ran. -->

@@ -40,7 +40,7 @@ import tools.jackson.databind.JsonNode;
 @ExtendWith(OutputCaptureExtension.class)
 class OllamaRecipeReaderTest {
 
-    private static final String RECIPE = """
+    static final String RECIPE = """
             {"title": "Tarte aux pommes de mamie", "servings": 6, "category": "dessert",
              "ingredients": [{"quantity": 250, "unit": "g", "name": "farine"},
                              {"quantity": null, "unit": null, "name": "sel"}],
@@ -95,7 +95,7 @@ class OllamaRecipeReaderTest {
     }
 
     /** An answer of {@code /api/chat} (stream false) whose message holds {@code content}. */
-    private static String chat(String content) {
+    static String chat(String content) {
         return RecipeReadingPrompt.JSON.writeValueAsString(Map.of(
                 "model", "qwen3-vl:32b", "created_at", "2026-12-06T18:40:00Z",
                 "message", Map.of("role", "assistant", "content", content),
@@ -107,7 +107,11 @@ class OllamaRecipeReaderTest {
     }
 
     private OllamaRecipeReader reader(String url, Duration timeout) {
-        return new OllamaRecipeReader(new OllamaProperties(url, "qwen3-vl:32b", timeout));
+        return new OllamaRecipeReader(properties(url, timeout, Duration.ofSeconds(5)));
+    }
+
+    static OllamaProperties properties(String url, Duration timeout, Duration connectTimeout) {
+        return new OllamaProperties(url, "qwen3-vl:32b", timeout, connectTimeout, "30m", 8192);
     }
 
     private OllamaRecipeReader reader() {
@@ -135,6 +139,10 @@ class OllamaRecipeReaderTest {
         assertThat(body.get("model").asString()).isEqualTo("qwen3-vl:32b");
         assertThat(body.get("stream").asBoolean()).isFalse();
         assertThat(body.get("options").get("temperature").asInt()).isZero();
+        // A2: no thinking, the model kept loaded, a context large enough for a long recipe
+        assertThat(body.get("think").asBoolean(true)).isFalse();
+        assertThat(body.get("keep_alive").asString()).isEqualTo("30m");
+        assertThat(body.get("options").get("num_ctx").asInt()).isEqualTo(8192);
         JsonNode messages = body.get("messages");
         assertThat(messages.get(0).get("role").asString()).isEqualTo("system");
         assertThat(messages.get(0).get("content").asString()).isEqualTo(RecipeReadingPrompt.INSTRUCTIONS);
@@ -220,6 +228,54 @@ class OllamaRecipeReaderTest {
         try (OllamaRecipeReader reader = reader("http://127.0.0.1:" + closedPort, Duration.ofSeconds(5))) {
             assertThat(failure(() -> reader.read(image("jpg", 10, 10), PhotoFormat.JPEG)))
                     .isEqualTo(RecipeErrorCode.READING_FAILED);
+        }
+    }
+
+    /**
+     * A1: a computer asleep answers no connection at all; the reading fails at the short connect timeout, not
+     * after the whole reading time. Simulated by a server whose queue of connections is full: the system drops
+     * the next connection attempts without an answer.
+     */
+    @Test
+    void aComputerThatDoesNotAnswerFailsAtTheConnectTimeout() throws IOException {
+        try (ServerSocket full = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            List<java.net.Socket> queued = new java.util.ArrayList<>();
+            try {
+                for (int i = 0; i < 3; i++) {
+                    java.net.Socket socket = new java.net.Socket();
+                    socket.connect(full.getLocalSocketAddress(), 200);
+                    queued.add(socket);
+                }
+            } catch (IOException e) {
+                // the queue is full: the next attempt gets no answer, as with a computer asleep
+            }
+            long start = System.nanoTime();
+            String url = "http://127.0.0.1:" + full.getLocalPort();
+            try (OllamaRecipeReader reader = new OllamaRecipeReader(
+                    properties(url, Duration.ofSeconds(30), Duration.ofMillis(300)))) {
+                assertThat(failure(() -> reader.read(image("jpg", 10, 10), PhotoFormat.JPEG)))
+                        .isEqualTo(RecipeErrorCode.READING_FAILED);
+            }
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
+            for (java.net.Socket socket : queued) {
+                socket.close();
+            }
+        }
+    }
+
+    /** A3: the cook went away (the reading's thread is interrupted): the connection to Ollama is closed. */
+    @Test
+    void anInterruptedReadingClosesItsConnectionToOllama() throws Exception {
+        try (SlowOllama ollama = SlowOllama.silent();
+             OllamaRecipeReader reader = reader(ollama.url(), Duration.ofSeconds(30))) {
+            AtomicReference<RecipeErrorCode> outcome = new AtomicReference<>();
+            Thread reading = Thread.ofVirtual().start(
+                    () -> outcome.set(failure(() -> reader.read(image("jpg", 10, 10), PhotoFormat.JPEG))));
+            assertThat(ollama.received.await(5, TimeUnit.SECONDS)).isTrue();
+            reading.interrupt();
+            assertThat(ollama.closed.await(5, TimeUnit.SECONDS)).as("Ollama sees the connection closed").isTrue();
+            reading.join(Duration.ofSeconds(5));
+            assertThat(outcome.get()).isEqualTo(RecipeErrorCode.READING_FAILED);
         }
     }
 
