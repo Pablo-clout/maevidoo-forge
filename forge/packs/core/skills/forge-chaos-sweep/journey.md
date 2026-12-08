@@ -31,6 +31,7 @@ A senior will read your report and check each point. A short list with numbers i
    - `dead end`: no way forward, or the way forward is on another screen that nothing points to;
    - `lost`: input or progress that disappeared, and what triggered it;
    - `doubt`: a moment where you could not tell whether something had worked or what would happen next, **and what you had to do to find out**;
+   - `mismatch`: a figure or explanatory text on one screen that contradicts another screen (quote both values and both screens);
    - `wrong or missing words`: text that told your person something false, or was silent where money, dates or an irreversible step were involved (quote it).
 4. **Do it a second time** from a fresh browser for each finding: `again: 2/2`, or what differed.
 5. **Check the decision.** Search the project's documents: when the product asks for exactly this behaviour, it is not a finding unless the screen also fails to tell the user. Say `docs: silent`, `docs: ask for it (<where>) but the screen does not say so`, or drop it.
@@ -46,7 +47,7 @@ EFFORT: <screens visited> screens, about <n> clicks, <n> fields typed, for the w
 FINDINGS (at most 8, most costly first)
 F1 · sev n · sure n · <screen(s)>
   moment: <where in the errand>
-  cost: <clicks / retyped / remembered / dead end / lost / doubt / words — with the number or the quote>
+  cost: <clicks / retyped / remembered / dead end / lost / doubt / mismatch / words — with the number or the quote>
   what the person needed instead: <one sentence>
   docs: <silent | ask for it (<where>) but the screen does not say so>
   again: <2/2 …>

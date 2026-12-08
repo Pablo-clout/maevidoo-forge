@@ -46,4 +46,4 @@ You judge the logic of the task from start to finish, and what it leaves behind 
 - **order and prerequisites**: what if the thing a step needs does not exist yet (no team, no tournament)? Is there a way to create it from here, or do you have to abandon your work?
 - **rules of the real world**: does the app accept what cannot be (a team against itself, a date in the past, the same thing twice, a number that contradicts another)?
 - **going off the rails**: back, forward, reload, two tabs, the same step twice. Is anything lost, duplicated or left half done?
-- **filters and views**: when you choose a filter, do the numbers really change, and do they match the source?
+- **filters, sliders, assumptions and constraints**: when you choose a filter or sweep a slider, assumption or constraint from one extreme to the other, do the numbers and decisions really change, and do they match the source and every other screen?

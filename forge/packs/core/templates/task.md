@@ -1,13 +1,13 @@
-# Task: {{title}}
+# Task: {{title}}   <!-- plain human words describing what this task does (in docs.language when set) — never a bare cryptic code -->
 
 ## Meta
 - status: planned | in_progress | blocked | done   <!-- the only place status lives: `backlog.mjs list` reads it here -->
 - type: feature | bug | chore | spike | refactor
 - ceremony: lite | standard | governed
-- ceremony_reason:        <!-- one line: why this level (auto) — raises during the run are appended: `→ governed: <evidence>` -->
+- ceremony_reason:        <!-- one line: why this level (auto) -->
 - ceremony_override: none | min | normal | strict
-- depends_on: []            <!-- task ids of this feature, or a full name, feature/id: each must be closed (an archive file) before this one starts -->
-- areas: []                 <!-- the area or areas this task works in (forge/project.md → areas); with no area map, one word naming the part of the files it owns; `shared` when it edits a file another task also edits, `shared:<part>` (`shared:db`) to name which part: two with different parts may run together — `backlog.mjs next` reads it to say which tasks may be built together -->
+- depends_on: []            <!-- task ids of this feature, or a full name, feature/id: each must be closed (an archive file) before this one starts; `<task>@landed` is satisfied once that task is `done` on the working branch, closed or not -->
+- areas: []                 <!-- the area or areas this task works in (forge/project.md → areas); with no area map, one word naming the part of the files it owns; `shared` when it edits a file another task also edits, `shared:<part>` (`shared:db`) to name which part: two with different parts may run together -->
 - product_class: micro | standard | complex
 - orient: done | skipped (path-scoped micro non-UI)
 - brief_source: []   <!-- required when user briefs exist — forge/packs/core/rules/brief-fidelity.md -->
@@ -20,8 +20,7 @@
 -
 
 ## Acceptance criteria
-<!-- Stable ids; each maps to evidence the **author** can produce (test name, command, author screenshot, manual step) — judges and the tester re-verify on their own, so never write "tester screenshot" here. [BO] prefix for ops/money ACs.
-     With a brief: derive from its "done when" + Align answers — never Align alone (brief-fidelity.md). -->
+<!-- Stable ids; each maps to evidence the **author** can produce (test name, command, author screenshot, manual step) — judges and the tester re-verify on their own, so never write "tester screenshot" here. [BO] prefix for ops/money ACs. -->
 
 | Id | Behaviour | Evidence |
 |----|-----------|----------|
@@ -32,11 +31,11 @@
 -
 
 ## Touches
-<!-- Where this task meets another task of the plan: which one, what meets. Plan of two tasks or more: one line `alone: <what the application already in service shows if this task ships without the others>`, or `alone: nothing changes for a user`. Empty is valid for a single task that meets no other. -->
+<!-- Where this task meets another task of the plan: which one, what meets. Plan of two tasks or more: one line `alone: <what the application already in service shows if this task ships without the others>`, or `alone: nothing changes for a user`. -->
 -
 
 ## For the owner
-<!-- What only the owner can decide, and what the code does meanwhile. Empty is valid for a single task that meets no other. -->
+<!-- What only the owner can decide, and what the code does meanwhile. -->
 -
 
 ## Load
@@ -52,11 +51,9 @@
 ## Visual (UI only)
 - visual_fidelity: none | interpretive | pixel
 - visual_refs: []   <!-- explicit SSOT file paths, one per file (visual-qa § SSOT lock) — never a bare folder.
-                         Example: [mockup/proposals/ssot/opt-b-shell.html, docs/ux/grades.md].
                          Include UX docs the brief cites; DNA/rejected only in Notes, labeled. -->
 - viewports: []
 - interaction_states: []
-<!-- Auto: any visual_refs ⇒ fidelity ≥ interpretive; ceremony ≥ standard. pixel ⇒ governed. -->
 
 ## DoD
 - [ ]

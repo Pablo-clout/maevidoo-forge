@@ -21,6 +21,7 @@ Measured on a test app with twenty planted problems, on a cheap model: ten gener
   - `no-journeys`: skip the journey testers of § 2c.
 - Read:
   - `forge/project.md` (`commands.*`, `sweep_data`, `chaos`, `areas`);
+  - `forge/packs/core/rules/execution-contract.md` § Model inheritance — which word to pass on this harness; what main checks itself is checked on the session's model;
   - `forge/packs/core/rules/shell-commands.md` — main, and the one rule passed to every tester: never wait in a loop;
   - `docs/vision.md` (what the product is meant to be), `docs/features.md` (the workflows) and `docs/ui-canon.md` when present;
   - `docs/sweep-ledger.md` and the latest `epics/sweeps/chaos-*.md` (what is already known);
@@ -50,7 +51,7 @@ Chaos is destructive by design. Do what `forge/packs/core/skills/forge-sweep/SKI
 1. **Workflows.** A workflow is one thing a user comes to do: *create a tournament*, *add a match*, *read the statistics*, *invite a parent*. Take them from the flows of `docs/features.md`; without that file, from the navigation and the routes, 5 to 20 of them. Each is one line and a starting URL, plus the account or the state it needs. Do not cut a workflow into its fields and cases: that is the tester's freedom.
    - **Off the map**: set the map beside the app's real navigation and routes. What the app offers and no workflow mentions is the off-map list (`forge/packs/core/rules/product-docs.md` § 4). It becomes **one more workflow**, "what is written nowhere", starting at the home screen, given to one tester with the `workflow` specialty. With no map at all, the whole run is off the map, and it ends by proposing one.
 2. **How many testers, and which model.** Look it up first (`forge/packs/core/rules/asking.md`): the request, then `chaos` in `forge/project.md`. What is still open goes in **one question, through the host's question tool**:
-   - *The testers' model*: offer the cheapest models **this host lists**, cheapest first. Forge holds no list of models and suggests none by name on its own; if the host shows no choice, the testers inherit the session's model, and the question says so.
+   - *The testers' model*: offer the cheapest models **this host lists**, cheapest first. Forge holds no list of models and suggests none by name on its own; if the host shows no choice, the testers inherit the session's model, and the question says so. The answer is written under the line of **this harness** (`chaos.testers_model` → `<harness>: <its word>`); a value written for another harness is never passed, and none for this one means the question is asked.
    - *How many testers*: default one per specialty for each workflow, so `workflows × 3`. Show the total and what it means: `5 workflows × 3 specialties = 15 testers, 5 at once`. Two testers with the same workflow and the same specialty bring little: on the test app they shared most of their findings, while three specialists on one workflow found almost twice what two generalists did.
    - The project has areas and the request names none → every area (`forge/packs/core/rules/areas.md` § 3b); this is not asked.
    Record the answer under `chaos` in `forge/project.md`, so a scheduled run does not ask again. A scheduled run with nothing recorded runs `tool-only` and says so.

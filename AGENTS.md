@@ -26,19 +26,20 @@ Always-on router for every harness. Keep this file short; details live under `fo
 | `forge-regression` | The regression pack: the scenarios that must always work, in plain words the human owns, replayed the same way every run; passes or broken |
 | `forge-code-sweep` | Deep review of the code as it stands, area by area: security, data, performance, architecture, dead code, tests; measured, checked; findings only |
 | `forge-improve` | Turn what the human keeps correcting into lessons the agents follow: seen twice or said as a rule, accepted by the human, at most 30; export of the ones about the agents |
+| `forge-scrum` | 0-token layout audit & refactoring plan for chaotic repos; arms permanent `epics/` safeguards |
 | `forge-debug` | Reproduce → root-cause → minimal fix |
 | `forge-smoke` | Dogfood / E2E harness report |
 
 ## Ceremony
 
 Optional override: **`min` | `normal` | `strict`**.  
-Canon + budgets: `forge/packs/core/rules/execution-contract.md`. Never `min` when visual refs exist.
+Canon + budgets: `forge/packs/core/rules/execution-contract.md`.
 
 ## Continuity
 
-Durable state: three folders under `epics/` — `ideas/`, `planned/<feature>/<task-id>/`, `archive/` — read with `node forge/packs/core/tools/backlog.mjs` (`list`, `next`, `archive`, `check`), never from a list kept by hand. A session starts with `backlog.mjs next` (and the word left in `epics/_next-task-prompt.md`); a task ends with `backlog.mjs close` — or, failed, stays open and says why (`forge/packs/core/rules/artefacts.md`). Prefer artefacts on disk over long chat.  
+Durable state: three folders under `epics/` — `ideas/`, `planned/<feature>/<task-id>/`, `archive/` — read with `node forge/packs/core/tools/backlog.mjs` (`list`, `next`, `archive`, `check`), never from a list kept by hand. A session starts with `backlog.mjs next` (and the word left in `epics/_next-task-prompt.md`); a task ends with `backlog.mjs close` — or, failed, stays open and says why (`forge/packs/core/rules/artefacts.md`).  
 **Product lenses** (PO/UX/BO/…) load by task signal — never as slash commands (`product-lenses.md`).
 
 ## Packs
 
-Enable via `forge/project.md` → `packs.enabled`. Load rules with `forge/packs/core/rules/pack-loading.md`. Optional: `safety`, `hooks`, `memory-bridge` (yellow).
+Enable via `forge/project.md` → `packs.enabled`. Load rules with `forge/packs/core/rules/pack-loading.md`.

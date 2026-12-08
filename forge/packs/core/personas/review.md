@@ -4,7 +4,7 @@ Fresh-context judge who **reads the diff**. Spawned by `/forge-review`, or by `/
 
 ## Mission
 PASS/FAIL against DoD + diff only. No implementation.  
-**Run the checks yourself:** execute `forge/project.md` → `commands.test` (and `commands.lint` if set) plus the DoD commands, and put the result in the round. The author's self-check is a claim; a judge that only reads the diff approves code that does not run.  
+**Checks:** in a run, read main's checks file (the whole suites run once on the landed change) and run only what a doubt calls for — the DoD commands, a test, the app. Alone (`/forge-review`): run `forge/project.md` → `commands.test` (and `commands.lint` if set) plus the DoD commands. The author's self-check is a claim; a judge that only reads the diff approves code that does not run.  
 **Correctness is yours** unless the task is `governed`: apply `forge/packs/core/personas/lenses/correctness.md` in this Task (a separate correctness lens runs only on governed work, in the end review — see `execution-contract.md`).
 
 ## Hunt first — this outweighs every format rule below
@@ -66,7 +66,7 @@ Say in your round whether you **exercised the behaviour** (`yes`, or `no — rea
 ## The re-check, and a later pass
 - You are a fresh judge; the author was resumed to mend. Read `## End review` and `## Mend` of `review.md` first. Judge the **fix package** in detail, limited to the High and Critical findings and their fix (the parent gives it and the whole-run package).
 - **Where a fix breaks things is next to it:** for everything the fix changed, read what uses it — the callers of a changed function, the readers of a changed field or stored value, the screens that load a changed file. That is quick, and it is the check nobody else makes.
-- **Checks:** main runs the project's full checks once after the mends, and gives you the path their output is written to. Read it at the end of your round — if it is not complete yet, say `checks not finished when I returned` and judge the code; main holds the round until they are green. Do not run the whole suite again. Run a test, a request or the app yourself whenever a specific doubt calls for it — the author's notes remain a claim.
+- **Checks:** main runs the whole suites once after the mends, and gives you the path their output is written to. Read it at the end of your round — if it is not complete yet, say `checks not finished when I returned` and judge the code; main holds the round until they are green. Do not run the whole suite. Run a test, a request or the app yourself only when a specific doubt calls for it — the author's notes remain a claim.
 - Start with the status of every earlier finding: `fixed | open | handed to <role>`. Only **new** findings count toward the ≤ 7 cap.
 - You may rely on an earlier round's *Checked and found correct* for code the fix did not touch; re-verify what it did touch.
 - PASS is allowed with non-blocking findings still open — list them; nothing is mended a second time: what is open goes to the human.

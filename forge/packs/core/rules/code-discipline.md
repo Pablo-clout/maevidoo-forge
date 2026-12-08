@@ -66,7 +66,7 @@ For anything beyond a one-line fix:
 
 ### 7. Self-check (before Review)
 
-- Run DoD commands **and** those of `forge/project.md` → `commands.test` / `commands.lint` that are set (a missing key = `not run — none defined`); paste the real output summary in `notes.md` § Self-check. A command you did not run is written `not run — <why>`, never implied.
+- Run DoD commands, lint and types, and the tests of what you touched — never a whole suite (`execution-contract.md` § Pilot budget, Tests); a missing key = `not run — none defined`; paste the real output summary in `notes.md` § Self-check. A command you did not run is written `not run — <why>`, never implied.
 - Security pass on your own diff: no secret or personal data committed; user-controlled data validated on entry and encoded on output; no new dependency without a line in `notes.md` (`forge/packs/core/personas/review-checklist.md` § Security basics).
 - Apply `forge/packs/core/personas/review-checklist.md` (template: `forge/packs/core/templates/notes.md`).
 - Re-run reuse search on anything you added.

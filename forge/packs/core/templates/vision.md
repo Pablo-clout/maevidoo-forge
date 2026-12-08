@@ -24,6 +24,7 @@
 - **Shape:** <!-- e.g. single-page web app + REST API + Postgres; mobile-first web, no native app -->
 - **Technologies:** <!-- languages, frameworks, database, hosting, authentication -->
 - **Rules that must hold:** <!-- the few architectural decisions nobody may break without a decision: e.g. "every table has row-level security", "no business rule in the UI layer" -->
+- **Domain invariants & worked reference (optional):** <!-- for apps with calculation, pricing, tax or scoring engines: key causal invariants and a pointer to 1–2 worked reference cases (e.g. docs/domain-reference.md) so reviewers have an oracle independent of the code -->
 - **Detail:** <!-- the documents that say more: docs/architecture.md, an ADR folder -->
 
 ## 5. The UI and UX direction

@@ -233,7 +233,7 @@
         "moment": { "$ref": "#/$defs/nonEmptyString" },
         "cost_kind": {
           "type": "string",
-          "enum": ["clicks", "retyped", "remembered", "dead end", "lost", "doubt", "words"]
+          "enum": ["clicks", "retyped", "remembered", "dead end", "lost", "doubt", "words", "mismatch"]
         },
         "cost": {
           "$ref": "#/$defs/nonEmptyString",

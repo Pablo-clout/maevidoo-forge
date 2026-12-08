@@ -4,6 +4,7 @@
 - code_root: .            <!-- app subfolder the code targets (e.g. a prototype dir) — set explicitly when repo root ≠ app root -->
 - brief_source: []        <!-- link user briefs (forge/packs/core/rules/brief-fidelity.md) -->
 - epic:                   <!-- optional: the larger theme this feature belongs to — a line here, never a folder -->
+- merge_stop: end of package   <!-- where we stop to review and merge into the main branch (default: end of package, or e.g. after task 3/5 / after package 2/4) -->
 
 ## Goal
 <!-- Faithful to the brief: quote or dense paraphrase. Never one line when the brief says more. -->

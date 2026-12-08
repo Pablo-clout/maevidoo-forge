@@ -49,7 +49,7 @@ Prefer subagent for search. **Forbidden:** random multi-file “try fixes” wit
 ### 4. Verify
 
 - Re-run the failing check; record the result in `notes.md` § Debug (verify)
-- While looking for the cause and trying a fix: only the tests that cover the code in question (`areas.test` of its area when `forge/project.md` has `areas`). **The project's full checks run once, at the end**, when the failing check passes — in the background, while you write the notes. 
+- While looking for the cause and trying a fix: only the tests that cover the code in question (`areas.test` of its area when `forge/project.md` has `areas`). **The project's full checks run once, at the end**, by you (no main follows: `execution-contract.md` § Pilot budget), when the failing check passes — in the background, while you write the notes. 
 - If still failing: new hypothesis (do not repeat the same patch). Max **3** fix attempts, then stop for human. **Stop means stop**: taking back what attempt 3 added, however safe it looks, is a fourth move — it is the human's to order
 
 ### 5. Self-check

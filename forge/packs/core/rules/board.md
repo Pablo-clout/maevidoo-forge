@@ -12,8 +12,7 @@ One thing is in no file: **which agent is running right now**. Main records it, 
 | something worth a line | `… --agent main --event note --text "<what>"` — a level raised, the mend started, a run stopped |
 
 - **Same agent name at start and at end**, and the same `--task` — the task's name as `backlog.mjs list` prints it: that pair is what makes the dot on the card go out. A sweep with no task uses the report's name as `--task` (`sweep-2026-11-27`).
-- It replaces nothing: the one-line announce in chat stays (`Spawning agent: …`).
-- It is a log for a person to look at. **No command reads it to decide anything**, and a missing line breaks nothing. The one thing a command reads is the answers the human gave on the page (below).
+- It is a log for a person to look at. **No command reads it to decide anything.** The one thing a command reads is the answers the human gave on the page (below).
 - The log lives in `epics/.board/`, git-ignored: the tool writes that ignore file itself (`epics/.board/.gitignore`). Never create that folder by hand, and add nothing to the project's `.gitignore`.
 
 ## A question left for the human — answered on the page
@@ -27,9 +26,10 @@ The host's question tool stays the way to ask while the human is there (`asking.
 
 ## A link that follows the work — when the host can publish an Artifact
 
-On a host that has an Artifact tool (Claude Code on claude.ai), the board can live at **one private link for the project**. Elsewhere this section does not apply.
+On a host that has an Artifact tool (Claude Code on claude.ai), the board can live at **one private link for the project**.
 
-- **Turned on by the human, once.** They ask for it ("publish the board"). Main runs `node forge/packs/core/tools/board.mjs build --artifact`, publishes `epics/.board/artifact.html` with the host's Artifact tool, and writes the link in `forge/project.md` → `board.artifact`. **No `board.artifact` in `forge/project.md` → never publish**: the page holds task texts, reports and what was decided at each close.
+- **Turned on by the human, once.** Main runs `node forge/packs/core/tools/board.mjs build --artifact`, publishes `epics/.board/artifact.html` with the host's Artifact tool, and writes the link in `forge/project.md` → `board.artifact`. **No `board.artifact` in `forge/project.md` → never publish**: the page holds task texts, reports and what was decided at each close.
 - **Kept up to date by the commands.** With `board.artifact` set, main builds and publishes again **to that same link** — reading the artifact first when the tool asks for it — at these moments, and no others: a task is picked up; the end review has returned; a task closes; a sweep starts and ends; main asks the human a question. One publish each; never one per agent.
 - **Private by default.** Forge never changes who can see it, and never puts the link in a commit message or in a file other than `forge/project.md`.
+- The fixed line in `epics/_next-task-prompt.md` (`templates/next-task-prompt.md`) is what brings this back after a context summary.
 - A publish that fails (no tool, no network, refused) is one line in the final message and stops nothing.

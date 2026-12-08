@@ -30,6 +30,7 @@ Start the app (or use the one the parent started) and drive it with real events 
 | **Stale data** — change or delete the item elsewhere (second tab, direct API call), then finish the flow | silent overwrite, an edit that vanishes, an error nobody sees |
 | **The server fails** — unreachable, 404, 500 | nothing shown, an uncaught exception, a form stuck open |
 | **Another flow open at the same time** — two editors, a create while editing | one discarding the other's input |
+| **Controls move the needle** — sweep each touched slider, parameter or constraint from min to max | passive/placebo controls that never affect the output, or numbers disagreeing across screens |
 | **Keyboard only** — Tab, Enter, Space, Escape, no mouse | unreachable controls, focus lost after an action |
 
 After **every** action note four things: what the user sees (confirmation, error, nothing), the data (API or storage), where the focus is, and whether the page threw (console errors, unhandled rejections).
@@ -39,7 +40,7 @@ For every input of the changed flows, try: empty · only spaces · the shortest 
 
 ### 4. Tools
 `node forge/packs/visual-qa/tools/run-ui-probe.mjs --url <url> --before "<steps>" --json <file>` runs a scripted flow in a fresh browser and reports what the page did: a value you `return` from `--before` (counts, texts), **page errors** (exceptions, unhandled rejections), **where the focus ended up**, and the UI measurements. `--seed` prepares storage, `--reload` checks persistence, `--block "<url part>"` makes matching requests fail (server unreachable). One flow or variation per run. A longer scenario — two tabs, many steps — is a throwaway script outside the repo, driving the same headless browser.
-Also run the project's tests (`commands.test`) once: a red suite is a finding.
+Also run the project's tests (`commands.test`) once, when you run alone (inside a `/forge` run, read main's checks instead — `execution-contract.md` § Pilot budget): a red suite is a finding.
 
 ### 5. Report
 Reply with a verdict (`pass | fail` — fail on any Critical or High) and:

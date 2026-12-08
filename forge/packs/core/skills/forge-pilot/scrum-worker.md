@@ -24,17 +24,17 @@ Nothing was corrected → note nothing. Never write a lesson here: that is `/for
 
 ## 3. Write the context in `epics/_next-task-prompt.md`
 
-One paragraph, from template `forge/packs/core/templates/next-task-prompt.md`: what was just completed, and what the next session should know that no file says. Never what is next — nobody copies that by hand: `node forge/packs/core/tools/backlog.mjs next` says it, after the close.
+One paragraph, from template `forge/packs/core/templates/next-task-prompt.md`: what was just completed, and what the next session should know that no file says. Never what is next: `backlog.mjs next` says it.
 
 ## 4. Close — one command
 
 ```bash
 node forge/packs/core/tools/backlog.mjs close <feature>/<task-id> --shipped "<the sentence>" \
      [--decision "<decision — why>"]… [--idea "<title of a follow-up — `Bug: …` for a defect seen and not fixed>"]… \
-     --mode forge|pilot|debug --judged no|testers|review|full --check "<what to check in particular>"
+     --mode forge|pilot|debug --judged no|testers|review|full --check "<what to check in particular>" [--keep-package]
 ```
 
-It writes `epics/archive/<year>/<feature>--<task-id>.md`, files each idea in `epics/ideas/` under the task's feature, adds the task's entry to the sweep queue (`epics/to-sweep/<feature>--<task-id>.md`), removes the task folder (the feature folder too when no task is left in it) and makes one commit of exactly those paths, with what steps 2 and 3 wrote: `<the sentence> [<feature>/<task-id>]`, the decisions as its body. Report what it printed, including `deleted, never in git`, `deleted with an uncommitted edit` and `left uncommitted`.
+It writes `epics/archive/<year>/<feature>--<task-id>.md`, files each idea in `epics/ideas/` under the task's feature, adds the task's entry to the sweep queue (`epics/to-sweep/<feature>--<task-id>.md`), removes the task folder (the feature folder too when no task is left in it, unless `--keep-package` is passed for a multi-wave package — closed later via `backlog.mjs close-package <feature>`) and makes one commit of exactly those paths, with what steps 2 and 3 wrote: `<the sentence> [<feature>/<task-id>]`, the decisions as its body. Report what it printed, including `deleted, never in git`, `deleted with an uncommitted edit` and `left uncommitted`.
 
 - **Exit 2 — it refused, and changed nothing.** It says why and the way on: correct what it names and run it again. Never do by hand what it refused to do. Each criterion id needs its line of evidence in `notes.md` § Self-check; `--unmet "<why>"` only when the human said, in this session, to close it as it is — with no human there the run has failed and closes nothing.
 - **Exit 1 — it failed, and has undone itself**: git did not take the commit (a hook of the project). Report the message; the human settles it, then run it again. A rule of the project on commit messages refuses the subject → close with `--no-commit`, then commit the paths it lists under a subject the project accepts, keeping `[<feature>/<task-id>]` in it.

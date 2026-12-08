@@ -18,6 +18,7 @@
 - [ ] **DoD** — testing bar named (unit / build / E2E) proportionate to risk
 - [ ] **Dependencies** — `depends_on` clear; blockers named
 - [ ] **BO slice** — if ops/money/export impacted: ≥1 `[BO]` AC **or** explicit N/A + reason
+- [ ] **Inputs & sensitivity** — for money, scoring or calculation inputs: explicitly decide whether each new parameter is **binding** (changes the calculation) or **informational**, and include ≥1 sensitivity/causal-invariant AC in the plan
 - [ ] **Out of scope** — written; do not resurrect without human approval
 
 ## Craft checklist (apply, don’t essay)

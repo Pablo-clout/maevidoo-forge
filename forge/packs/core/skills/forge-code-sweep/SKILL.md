@@ -48,7 +48,7 @@ A part is what one reader can hold in mind: **an area**, or a slice of it.
 
 ### 2. Measure first — what a tool can say, no reader has to guess
 Main runs what **the project already has**, and only that. **Nothing is installed**: a tool that is missing is one line under *Not measured*, with what it would have shown.
-- the project's own checks: `commands.lint`, the type check, `commands.test` **with its timings** (the ten slowest tests, the total), the build and the size of what it produces;
+- the project's own checks: `commands.lint`, the type check, `commands.test` **with its timings** (the ten slowest tests, the total, and each area's fast tests timed alone: over 30 seconds is a finding — `forge/packs/core/rules/areas.md` § 2), the build and the size of what it produces;
 - `areas.check` and `areas.boundary` when the project has areas — and the count of exceptions in its register;
 - dependencies: the audit command of the package manager in use (known vulnerabilities), the outdated list, what is declared and never imported;
 - dead code and duplication detectors, a secret scanner, a query or migration linter — when one is configured in the project;

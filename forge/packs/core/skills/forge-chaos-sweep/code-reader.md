@@ -18,7 +18,8 @@ Load what fits your part, then read with it in hand:
 - always: `forge/packs/core/personas/review-checklist.md` (*AI-generated scrutiny*, *Correctness*, *Security basics*, *Hygiene*, *Maintainability*) and `forge/packs/core/rules/code-discipline.md`;
 - the rules of the packs enabled in `forge/project.md` that match your files, loaded as `forge/packs/core/rules/pack-loading.md` says: only those;
 - **server code**: who may call each route and on whose records; input checked where it enters; several writes that must succeed or fail together; ids, dates, amounts and rounding; the second call, the stale call, the call out of order; what an error answers;
-- **browser code**: text put into the page; what is read from the address bar and where it sends the user; state kept in memory that can differ from what the screen shows; a refused request, a double click, the same page open twice; where keyboard focus goes.
+- **browser code**: text put into the page; what is read from the address bar and where it sends the user; state kept in memory that can differ from what the screen shows; a refused request, a double click, the same page open twice; where keyboard focus goes;
+- **pure logic / calculation engines**: trace every exposed parameter, slider or constraint from entry to the decision/calculation output (flag any passive or bypassed input); verify progressive/marginal rules evaluate on the full stacked base rather than an isolated slice, and that every screen reads from one model.
 
 Look for defects a user, the owner or an attacker would meet. Style you would have written differently is not a finding.
 
