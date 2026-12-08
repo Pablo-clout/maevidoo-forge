@@ -10,12 +10,25 @@ layout: number               # the last migration applied to this project (forge
 profiles:
   ceremony_default: auto | lite | standard | governed   # auto (default): the orchestrator picks per task
   worker_tier: strong | fast   # who writes the code. fast (default when unset) = cheaper/faster model ⇒ never below standard for a behaviour change
+  team: wide                   # optional — every ready task of a plan starts at once, on the same files too (rules/depends-on.md rule 2b); absent: only tasks whose areas do not overlap
+  agents_at_once: number       # optional — how many workers or reviewers start in one wave; absent: all at once (up to 8 authors). For a host whose quota cuts agents started together; may be a map per harness, as the model keys
   gate: auto | always          # auto (default): /forge goes on by itself after planning unless the task is risky; always: it asks Go every time
   # Optional — default when absent is inherit (omit Task model → same as parent chat).
   # Set only to force a host-specific slug on every Forge spawn; never invent ids.
   # subagent_model: inherit | <host-slug>
   # coder_model: <host-slug>       # the authors only (Code agents, mend included); absent = inherit
-  # reviewer_model: <host-slug>    # the end-review reviewers only; absent = inherit
+  # reviewer_model: <host-slug>    # every reviewer: the reader of the plan, the end review and its lenses, the read of a large mend, the re-check; absent = inherit. A reviewer on a real database always inherits
+  # every model key (these three, and chaos.testers_model) may also be written per harness, when the project is opened in more than one:
+  # coder_model:
+  #   claude: haiku
+  #   antigravity: flash
+  #   cursor: inherit
+  # Optional named quota/model presets — switch in one line (`backlog.mjs profile <name>`) or in chat (`profile: <name>`).
+  # Active preset overrides matching keys below for the current harness; omitted keys fall back to top-level profiles.*.
+  # model_profile: gemini
+  # model_profiles:
+  #   gemini:     { coder_model: { claude: sonnet, antigravity: flash }, reviewer_model: { claude: haiku, antigravity: flash }, agents_at_once: { antigravity: 3 } }
+  #   claude_gpt: { coder_model: { antigravity: inherit }, reviewer_model: { antigravity: inherit }, agents_at_once: { antigravity: 3 } }
 packs:
   enabled:                   # list of pack ids under forge/packs/
     - core                   # always implied; may still be listed
@@ -52,13 +65,13 @@ areas:                       # optional — the project is cut into areas (forge
   check: string              # every file has an area
   boundary: string           # the import rule and its counted exceptions, e.g. npm run lint
   changed: string            # which areas a change reaches
-  test: string               # unit tests of one area, with {area}, e.g. npm run test:area -- {area}
+  test: string               # the FAST tests of one area, with {area}, e.g. npm run test:area -- {area} — under 30 seconds an area (rules/areas.md § 2)
   e2e: string                # browser or end-to-end tests of one area, with {area}
   enter: string              # how a test enters an area by state: the shared helper, e.g. app.phone(role, url)
   shared: [string]           # the shared code every area may import
 sweep_data: disposable       # optional — set only when commands.url is a remote test instance whose data may be created and deleted by /forge-sweep
 chaos:                       # optional — written by /forge-chaos-sweep after the human answered once, so later runs do not ask again
-  testers_model: string      # the model the human chose for the testers, as the host names it. Forge never fills it in by itself
+  testers_model: string      # the model the human chose for the testers, as the host names it — or a map per harness, as the profiles keys (claude: haiku · antigravity: flash_lite). Forge never fills it in by itself
   testers: number            # how many testers per workflow (default 2)
   at_once: number            # how many testers run at the same time (default 5)
   accounts: string           # how each tester gets its own test account, e.g. "chaos01@test.local … chaos15@test.local, password in .env.test"
@@ -96,6 +109,22 @@ Set a host-specific slug only when you intentionally want every Forge worker on 
 ### Coder and reviewer models (`profiles.coder_model`, `profiles.reviewer_model`)
 
 Optional host slugs, each for one role: the authors (Code agents, mend included) and the end-review reviewers. Absent = inherit; `subagent_model` stays the default for every other worker. **Forge never picks a model by itself** — these keys are the human's choice. What was measured (30 Nov 2026): a cheap coder under a precise plan scores like a strong one; the planner's model is what counts, and the planner runs on the session's model.
+
+**One project, several harnesses.** A slug belongs to one host: a Claude slug means nothing to Antigravity or Cursor, and the reverse. When the project is opened in more than one, write the key as a small map, one line per harness (`claude`, `cursor`, `antigravity`, `copilot`, or the name the host gives itself) instead of one slug. An agent takes the line of the harness it runs in; no line for it means inherit; it never passes a slug written for another harness. One slug written plain still applies everywhere, as before — keep it only when a single harness opens the project.
+
+**Starting values** — what `/forge-init` writes for the harness it runs in when the keys are absent, and says so; the human changes them freely, and a line already there is never replaced:
+
+| Harness | Session (chosen when the session opens, not here) | `coder_model` | `reviewer_model` | `agents_at_once` |
+|---|---|---|---|---|
+| `claude` | the strongest the plan allows | `sonnet` | `haiku` | — |
+| `antigravity` | the model chosen in its picker (not `Orchestrator` mode) | `flash` | `flash` | `3` |
+| any other | — | no line: inherit | no line: inherit | — |
+
+Why these: measured on Claude models (30 Nov – 1 Dec 2026), a precise plan makes a cheaper author score like a strong one, and cheap reviewers that read find what a strong one finds; a reviewer working on a real database is worth the session's model. Antigravity takes four words and no model name (`inherit`, `pro`, `flash`, `flash_lite`): on current builds (`agy v1.5.11+`), `flash` and `pro` route to Gemini 4 Hydrogen (High / Extra High) while `flash_lite` routes to Gemini 3.5 Flash-Lite. Measured on a 12 h continuous run of a real project (2–3 Dec 2026): capping Antigravity at 2–3 parallel `flash` agents ran >38 `flash` and 8 `inherit` agents with 0 `resource_exhausted` cuts (whereas 6 started together cut 4 in 3 minutes). On any harness, a reviewer working on a real database, a concurrency/sync core, or a critical mend read keeps the session's model (`inherit`), its re-check too.
+
+**Named model / quota profiles (`profiles.model_profile`, `profiles.model_profiles`).** When a host gives you separate quotas (for example Antigravity's Gemini quota via `flash`/`pro`/`flash_lite` vs its separate Claude/GPT quota via `inherit` + the host model picker), define named presets under `profiles.model_profiles` and pick the active one with `profiles.model_profile`. Keys inside the active preset (`coder_model`, `reviewer_model`, `subagent_model`, `agents_at_once`, `testers_model`) override the top-level `profiles.*` keys for the current harness; any key omitted falls back to top-level `profiles.*` (or `inherit`). Switch in two ways:
+- **In chat (zero file edit, works mid-session):** select the desired model in the host picker if using `inherit`, then write `profile: <name>` — applies for the rest of the session/run without touching `forge/project.md`.
+- **In the repo (0-token CLI):** `node forge/packs/core/tools/backlog.mjs profile` lists presets; `node forge/packs/core/tools/backlog.mjs profile <name>` updates `model_profile:` in `forge/project.md`.
 
 ### Commands
 

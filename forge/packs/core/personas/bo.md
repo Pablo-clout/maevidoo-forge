@@ -28,6 +28,7 @@
 
 ### Money / precision (when applicable)
 - [ ] AC names both the stored precision and what the screen shows
+- [ ] Every calculation input is explicitly marked **binding** (governs the formula) vs **informational**, progressive/marginal rules state the full stacked base, and ≥1 sensitivity invariant or worked reference case is named
 - [ ] If figures can lag: freshness semantics + stale indicator
 - [ ] Scheduled jobs: failure alerting, partial re-run, who gets notified
 

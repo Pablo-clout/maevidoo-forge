@@ -33,6 +33,7 @@ Stack rules come on top: the enabled packs' own rules for the files in question 
 - **The second call, the late call, the call out of order**; a retry that does the thing twice.
 - **Edges the code never met**: empty, one, very many, the boundary date, the string that is a number, the absent optional field.
 - **State kept in two places** that can disagree: a cache and its source, a total and its lines, memory and the screen.
+- **Divergent models for one user concept / isolated marginal slices**: two screens or an explanatory label and the engine computing different quantities for the same concept; or a progressive/marginal rule (tax, tier, discount, quota) evaluated on an isolated slice instead of the full stacked base.
 - *Proof*: the input and the line where it goes wrong; a test that exists and should fail, or the three lines of one that would.
 
 ### Performance
@@ -57,12 +58,14 @@ Only what someone will feel, and only with a number or a growth law.
 
 ### Dead and duplicated code
 - **Nothing calls it**: an export, a route, a flag that is always off, a branch that cannot be reached, a file no build includes, a dependency nobody imports, a migration for a table that is gone. Search before you say it — a name built at run time is not dead.
+- **Passive inputs & bypassed constraints**: a parameter, slider or constraint exposed in UI or config that is stored or displayed but never reaches the decision/calculation engine (or is silently overridden downstream).
 - **Written twice**: the same logic in two places that have **already drifted apart** is a defect; identical copies are debt. Two things that look alike and mean different things are neither.
 - **Left behind**: commented-out blocks, debug output, a compatibility path for a version nobody runs, a `TODO` older than a year on a path that matters.
 - *Proof*: the search that returns no caller; the two blocks side by side and the line where they differ.
 
 ### The tests
 - **Do they prove anything?** A test with no assertion, one that asserts what it just mocked, one that passes when the code under it is removed. Pick the three tests that guard what matters most in your part and ask what breaking the code would do to them.
+- **Self-confirming engine tests**: a calculation or rule test that copies the production formula to compute its expected value instead of asserting causal/sensitivity invariants (monotonicity, conservation, boundary) or comparing against an independent worked reference.
 - **What matters and has no test**: a money path, an access rule, a migration, the unhappy path of the main flow.
 - **What is in the way**: tests that fail now and then, tests that must run in an order, tests skipped with no reason, a suite so slow nobody runs it — with its measured time.
 - **Tests tied to how, not to what**: they break on every refactoring and catch no defect.

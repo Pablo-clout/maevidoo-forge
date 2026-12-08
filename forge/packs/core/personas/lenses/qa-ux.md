@@ -30,6 +30,7 @@ Method: `forge/packs/core/skills/forge-ui-review/SKILL.md`: state matrix, one pr
 - [ ] Listed viewports actually captured — not desktop-only guesswork
 - [ ] **Zone-by-zone** vs refs: layout, hierarchy, spacing spirit, primary controls, states
 - [ ] Author's `evidence/visual.md` matches what you observed
+- [ ] **Demo vs real-server parity** (when app has demo/mock + real RLS/SQL backend): a green demo flow stays reachable and renders cleanly when a real table returns 0 rows under RLS
 
 ## Verdict format
 For each required viewport/state: `pass | fail` + note citing the ref path and **your** shot path. A state the ref does not draw (`no-ref`) is judged on consistency with the drawn parts — cite your shot and say `no-ref`.  

@@ -5,7 +5,7 @@
 > Leave a section empty when the task does not use it.
 
 ## Orient
-<!-- Written by main, or by the Orient agent on a large area (forge/packs/core/personas/orient.md). One fact per line; sub-bullets under a field are fine. -->
+<!-- Written by main, or by the Orient agent on a large area (forge/packs/core/personas/orient.md). One fact per line. -->
 - Request (one line):
 - code_root:
 - Briefs / visual refs read:
@@ -33,7 +33,7 @@
 - Reuse: <!-- what already exists that you use or extend; "nothing found — searched <where>" otherwise -->
 
 ## Decisions
-<!-- Only real ones — a choice a future reader could not guess from the code. The close keeps three at most. -->
+<!-- Only real ones — a choice a future reader could not guess from the code. -->
 - [date] decision — why
 
 ## Failed approaches
@@ -41,7 +41,7 @@
 - [date] tried — failed because
 
 ## Code handoff
-<!-- Leave out the lines that do not apply. The mend appends a `### Mend` block: what each finding became (fixed · decided for you: … (undo: …) · for the owner · disputed: both sides · left as follow-up). -->
+<!-- Leave out the lines that do not apply. The mend appends a `### Mend` block: what each finding became. -->
 ### Build — {{date}}
 - read: <files of § Load> · not read: <files> — <why>
 - exposes: <names others can now use>   <!-- only when other tasks read from this one -->
@@ -54,7 +54,7 @@
 <!-- PASS = the author's claim that the work is ready for the end review — not a verdict. The mend appends `### Mend` with the tests run and the reviewer's reproduction, now passing. -->
 ### Build — PASS | FAIL
 - Plan written before the first code edit: yes | no
-- Commands run: <!-- command → result (npm test → 21 pass, 0 fail); `not run — <why>` otherwise -->
+- Commands run: <!-- command → result; `not run — <why>` otherwise -->
 - AC evidence: <!-- AC-1: test name, command, or manual steps → what was observed -->
 - Neighbour flows used in the running app: <!-- each existing action on the screen or module touched: before → after (ok | already broken: what | fixed); “none” when nothing runs -->
 - UI probe: <!-- one summary line per run (viewport · state); `n/a — no UI touched` otherwise -->

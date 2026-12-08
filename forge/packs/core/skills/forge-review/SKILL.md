@@ -32,6 +32,7 @@ Follow `forge/packs/core/personas/review-checklist.md`. Check at least:
 - Security basics (secrets, injection, authz)
 - Tests / evidence missing
 - Silent error swallowing (empty `catch`)
+- Demo vs real-server parity (when project has demo/mock + real RLS/SQL backend): does a flow green in demo E2E remain reachable when a real table returns 0 rows under RLS?
 - Architecture fit (if packs enabled, **load only** the relevant pack rule files — do not load all packs)
 
 ### 4. Write report

@@ -1,6 +1,6 @@
 # Skill: /forge
 
-**Purpose:** The default command, and the only way to build. One message from the ask to shipped work: it **plans** the work with its contracts, then a team **builds** it, one review checks the whole change, and it closes — without a stop in between unless the work is risky. It adds no method of its own. It chains the two skills that hold the method:
+**Purpose:** The default command, and the only way to build. One message from the ask to shipped work: it **plans** the work with its contracts, then a team **builds** it, one review checks the whole change, and it closes — without a stop in between unless the work is risky. It chains the two skills that hold the method:
 
 1. `forge/packs/core/skills/forge-plan/SKILL.md` — orient, clarify, size, write the task artefacts;
 2. `forge/packs/core/skills/forge-pilot/SKILL.md` — the team of authors, the end review, one mend, the close, report.
@@ -41,7 +41,7 @@ It **stops and asks `Go`** (`Go` / `Revise`, as in `/forge-plan` § 5) when any 
 `plan-only` → stop here, as `/forge-plan` does.
 
 ### 3. Execute
-Follow `forge/packs/core/skills/forge-pilot/SKILL.md`. The tasks `node forge/packs/core/tools/backlog.mjs next` says can go together are built together, by one fresh author each (`forge/packs/core/rules/depends-on.md`), without stopping to plan between two: each is already detailed. The ceremony announced at planning is the starting level; the pilot raises it on evidence, never lowers it. Everything the pilot says about who does what applies: main never codes and never judges.
+Follow `forge/packs/core/skills/forge-pilot/SKILL.md`. The tasks `node forge/packs/core/tools/backlog.mjs next` says can go together are built together, by one fresh author each (`forge/packs/core/rules/depends-on.md`), without stopping to plan between two: each is already detailed. Everything the pilot says about who does what applies: main never codes and never judges.
 
 ### 4. Close and report
 The pilot closes each task with one command (`forge/packs/core/skills/forge-pilot/scrum-worker.md`). Nothing else stays on disk.  
@@ -50,6 +50,4 @@ Then the pilot's report (§ F), which opens with the owner's list, preceded by o
 ## Anti-goals
 
 - No method of its own: when this file and one of the two skills disagree, the skill wins, except for § 2 Gate
-- No silent guess on something that changes an acceptance criterion: ask, or stop
-- No going on by itself on `governed` work
 - No skipping the end review to finish faster: the level `lite` is the way to say so, never a shortcut taken here

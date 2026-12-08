@@ -311,7 +311,7 @@ if (command === 'deal') {
       'the one who gets it wrong',
       'the one who cannot hold everything in their head',
     ];
-    const COST_KINDS = ['clicks', 'retyped', 'remembered', 'dead end', 'lost', 'doubt', 'words'];
+    const COST_KINDS = ['clicks', 'retyped', 'remembered', 'dead end', 'lost', 'doubt', 'words', 'mismatch'];
     checkKeys(doc, ['role', 'person', 'errand', 'completed', 'stopped_at', 'effort', 'findings', 'what_went_well', 'dropped', 'telemetry'], 'root');
     if (!PERSONS.includes(doc.person)) errors.push(`person: must be one of ${PERSONS.join(' | ')}`);
     if (!isNonEmpty(doc.errand)) errors.push('errand: required non-empty string');

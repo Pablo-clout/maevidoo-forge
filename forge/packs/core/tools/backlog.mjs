@@ -13,14 +13,15 @@
  *
  *   backlog.mjs list [--status …] [--feature …] [--area …] [--json]     every task of epics/planned/, none dropped; an area is a word, or `shared:<part>` (`shared:db`: two parts run together, bare `shared` runs alone)
  *   backlog.mjs next [--n 5] [--area …] [--json]                        what is in progress, then the planned tasks whose dependencies are
- *        all closed (the first n), then the first n of those that wait and how many more there are
+ *        all closed — `A@landed` also once A is `done` and still planned (the first n), then the first n of those that wait and how many more there are
  *   backlog.mjs idea "<title>" [--text "…"] [--from "…"] [--feature f] [--depends x,y] [--areas a,b]   one small file in epics/ideas/
  *   backlog.mjs ideas [--json]                                          by feature, an idea after the ideas it waits for
  *   backlog.mjs close <feature>/<task-id> --shipped "<one sentence>" [--decision "…"]… [--idea "title"]…
- *        --mode forge|forge-light|pilot|debug [--judged no|light|testers|review|full] [--check "…"] [--no-commit] [--trailer "<line>"]… [--unmet "<why>"]
+ *        --mode forge|forge-light|pilot|debug [--judged no|light|testers|review|full] [--check "…"] [--no-commit] [--keep-package] [--trailer "<line>"]… [--unmet "<why>"]
  *        all of it or nothing: the archive file, each follow-up as an idea of the task's feature, the task's file in the sweep queue
  *        (epics/to-sweep/<feature>--<task-id>.md, written by sweep-queue.mjs), the task folder removed (the feature folder
- *        with it when no task is left), and one commit of exactly those paths: `<the sentence> [<feature>/<task-id>]`, the
+ *        with it when no task is left, unless --keep-package keeps feature.md open for later waves), and one commit of exactly those paths: `<the sentence> [<feature>/<task-id>]`, the
+ *   backlog.mjs close-package <feature> [--no-commit]                   explicitly closes an empty multi-wave package folder (epics/planned/<feature>/) once all waves are done
  *        decisions as its body. Refused while a criterion id of task.md (AC-1, BO-2…) has no line of evidence in notes.md
  *        § Self-check (`AC-2: <what you ran or saw>`), or while its notes say `FAILED:`; a task whose criteria carry no ids
  *        is asked for no evidence. --unmet "<why>", the human's word and never
@@ -37,13 +38,16 @@
  *   backlog.mjs archive [--feature …] [--json]                          the closed tasks, newest first, each with the commit
  *        that created its archive file on the main branch — found by git each time, whatever was squashed or reworded
  *   backlog.mjs show <feature>/<task-id>                                the entry, that commit and its message
- *   backlog.mjs check [--json] [--quiet] [--fix]                        what was forgotten, with no model; --fix removes
+ *   backlog.mjs status [--json]                                         progress (closed/total %), active/ready/waiting tasks, HEAD, and linked git worktrees (flagging dirty/orphaned ones)
+ *   backlog.mjs audit [--json]                                          0-token layout & chaos audit: migrations, check findings, classified stray root files/folders in epics/, docs, hooks, naming hints, and refactor steps
+ *   backlog.mjs check [--json] [--quiet] [--fix]                        what was forgotten (including unknown root files/folders in epics/), with no model; --fix removes
  *        only a task folder whose archive file names it and whose every file git holds as it is
  *
- * Each --json prints what an exported function returns: listBacklog, nextTasks, listIdeas, archiveEntries, check.
+ * Each --json prints what an exported function returns: listBacklog, nextTasks, backlogStatus, auditBacklog, listIdeas, archiveEntries, check, readModelProfiles.
  *   backlog.mjs hooks status | install | remove                         the optional git hooks of forge/hooks/git/
+ *   backlog.mjs profile [name] [--json]                                 inspect or switch profiles.model_profile in forge/project.md (0-token quota/model switch)
  *
- * A project whose forge/project.md says a layout below the one this Forge ships is refused by every command but `hooks`,
+ * A project whose forge/project.md says a layout below the one this Forge ships is refused by every command but `hooks`, `audit` and `profile`,
  * with the one sentence that names /forge-init (olderLayout — the board shows the same sentence).
  *
  * Exit code: 0 = done · 3 = check found something · 2 = bad arguments, or refused (nothing was changed) · 1 = failed and undone.
@@ -62,6 +66,8 @@ const IDEAS = `${EPICS}/ideas`;
 const ARCHIVE = `${EPICS}/archive`;
 const QUEUE = `${EPICS}/to-sweep`; // one file per closed task, written by sweep-queue.mjs
 const OLD_QUEUE = `${EPICS}/to-sweep.md`; // the one table of the layout before migration 003
+const ROOT_DIRS = new Set(['planned', 'archive', 'ideas', 'to-sweep', 'sweeps', 'explore']);
+const ROOT_FILES = new Set(['_next-task-prompt.md', 'memory.md', 'lessons-inbox.md']);
 const KEPT_JOURNAL = `${ARCHIVE}/journal-before-layout-2.md`; // the closed work of before the three folders, as migration 002 kept it
 const ASIDE = `${EPICS}/.closing`; // where a close keeps the folder it removes until its commit is made
 const STATUSES = ['planned', 'in_progress', 'blocked', 'done'];
@@ -282,6 +288,7 @@ function readBacklog(root = process.cwd()) {
     features.push({
       name: feature, path: fdir, epic, feature_file: featureText !== null, tasks: ids.length,
       title: (featureText?.match(/^#[ \t]*Feature:[ \t]*(\S.*)$/m)?.[1] ?? feature).trim(), goal: section(featureText ?? '', 'Goal').replace(/^-\s*/gm, '').slice(0, 400),
+      merge_stop: field(featureText ?? '', 'merge_stop'),
       folders_without_task: inside.filter((id) => !ids.includes(id) && id !== RUN_EVIDENCE), // a leftover: notes or a review, and no task.md
     });
     for (const id of ids) {
@@ -331,14 +338,15 @@ function dependencies(task, backlog, withIdeas = false) {
   if (withIdeas) for (const i of backlog.ideas) known.set(i.slug, [i.slug, 'idea']);
   for (const e of backlog.archive.filter((x) => x.valid)) known.set(e.key, [e.name, 'closed']);
   for (const t of backlog.tasks) known.set(keyOf(t), [t.name, 'open']);
-  return task.depends_on.map((dep) => {
+  return task.depends_on.map((written) => {
+    const landed = /@landed$/.test(written); const dep = landed ? written.slice(0, -'@landed'.length) : written; // `<task>@landed`: satisfied once that task is done, not only once closed
     let key = dep.includes('/') ? dep.replace('/', '--') : known.has(dep) ? dep : `${task.feature}--${dep}`;
     if (!dep.includes('/') && !known.has(key)) {
       const same = [...known.keys()].filter((k) => k.endsWith(`--${dep}`));
       if (same.length === 1) [key] = same;
     }
     const [name, state] = known.get(key) ?? [null, 'unknown'];
-    return { dep, name, state };
+    return { dep: written, name, state, ...(landed && { landed: true }) }; // the flag only where `@landed` was written: the other shapes stay as they were
   });
 }
 
@@ -443,7 +451,10 @@ function citedOutside(root, rel) {
   let found;
   try { found = grepTracked(root, [`${rel}/`]); } catch (error) { return `git could not say what cites a path of ${rel}/ (${error.message}): settle that`; }
   const cites = new Set();
-  for (const { file, text } of found.filter((f) => !f.file.startsWith(`${rel}/`))) {
+  // the run's review package cites every task folder of the run and goes with the feature: it is no citation
+  const package_ = (f) => f.split('/').pop() === 'review-run.diff' || /^epics\/planned\/[^/]+\/evidence\//.test(f);
+  // the kit's own files hold examples, not citations of this project's tasks
+  for (const { file, text } of found.filter((f) => !f.file.startsWith(`${rel}/`) && !f.file.startsWith('forge/') && !package_(f.file))) {
     for (const m of text.matchAll(citation([rel]))) { const after = text.slice(m.index + m[0].length); if (after.startsWith('/')) cites.add(`${file} cites ${rel}${/^[^\s)\]>"'`]*/.exec(after)[0].replace(/[.,;:]+$/, '')}`); }
   }
   if (!cites.size) return null;
@@ -456,7 +467,7 @@ const lookAgain = (root, paths) => { if (paths.length) for (const bit of ['--no-
  * What closing a task removes: its folder — and its feature's folder when no other task is left, only Forge's own files are
  * beside it, and git holds them as they are. `refuse` = a reason to change nothing; `kept` = why the feature folder stays.
  */
-function removal(root, task, backlog) {
+function removal(root, task, backlog, { keepPackage = false } = {}) {
   const fdir = `${PLANNED}/${task.feature}`; const tdir = `${fdir}/${task.id}`;
   for (const d of [PLANNED, fdir]) if (lstatSync(join(root, d)).isSymbolicLink()) return { refuse: `${d} is a link to somewhere else, not a folder: what is behind it is not this tool's to delete — replace the link by the folder, then close` };
   if (lstatSync(join(root, tdir)).isSymbolicLink()) return { refuse: `${tdir} is a link to somewhere else, not a folder: what is behind it is not this tool's to delete — replace the link by the folder, or remove it, then close` };
@@ -468,6 +479,7 @@ function removal(root, task, backlog) {
   if (foreign.length) return { refuse: `${tdir}/ holds ${foreign.join(', ')}, which ${foreign.length === 1 ? 'is' : 'are'} not a task's working file (${TASK_FILES.join(', ')}, evidence/): move ${foreign.length === 1 ? 'it' : 'them'} out or delete ${foreign.length === 1 ? 'it' : 'them'}, then close` };
   const others = names(join(root, fdir)).filter((n) => n !== task.id && !LITTER.includes(n));
   if (backlog.tasks.some((t) => t.feature === task.feature && t.id !== task.id)) return { target: tdir, wholeFeature: false };
+  if (keepPackage) return { target: tdir, wholeFeature: false, kept: `kept open (--keep-package); close it later with ${SELF} close-package ${task.feature}` };
   const runEvidence = others.filter((n) => n === RUN_EVIDENCE && lstatSync(join(root, fdir, n)).isDirectory()); // a real folder: a file or a link of that name is something else, and keeps the feature folder
   const rest = others.filter((n) => !FEATURE_FILES.includes(n) && !runEvidence.includes(n));
   if (rest.length) return { target: tdir, wholeFeature: false, kept: `it still holds ${rest.join(', ')}: move or delete them, then the folder` };
@@ -524,12 +536,14 @@ export function nextTasks(root = process.cwd(), { n = 5, area = null } = {}) {
   const backlog = readBacklog(root);
   area = area?.map((a) => a.toLowerCase()) ?? null;
   const loops = cycles(backlog);
+  // `A@landed` is met while A is open when A is done: built and landed on the working branch, not closed
+  const landing = (d) => d.landed && d.state === 'open' && backlog.tasks.find((x) => x.name === d.name)?.status === 'done';
   const ready = []; const unknown = []; const waiting = [];
   for (const t of backlog.tasks.filter((x) => x.status === 'planned' && x.acs.length && (!area || x.areas.some((a) => area.includes(a))))) {
     const missing = t.dependencies.filter((d) => d.state === 'unknown').map((d) => d.dep);
     if (missing.length) unknown.push({ ...t, unknown: missing });
-    else if (t.dependencies.some((d) => d.state === 'open')) waiting.push({ ...t, waits_for: t.dependencies.filter((d) => d.state === 'open').map((d) => d.name), cycle: loops.find((l) => l.includes(t.name)) ?? null });
-    else ready.push(t);
+    else if (t.dependencies.some((d) => d.state === 'open' && !landing(d))) waiting.push({ ...t, waits_for: t.dependencies.filter((d) => d.state === 'open' && !landing(d)).map((d) => d.name), cycle: loops.find((l) => l.includes(t.name)) ?? null });
+    else ready.push({ ...t, from_landing: t.dependencies.filter(landing).map((d) => d.name) });
   }
   const named = (status) => backlog.tasks.filter((t) => t.status === status && (!area || t.areas.some((a) => area.includes(a)))).map((t) => t.name);
   const shown = ready.slice(0, n).map((t, _, all) => ({ ...t, together: all.filter((u) => u !== t && canRunTogether(t, u)).map((u) => u.name) }));
@@ -545,7 +559,7 @@ function cmdNext(root, o) {
   if (o.json) { console.log(JSON.stringify(found, null, 2)); return 0; }
   const { ready: shown, unknown_dependency: unknown, waiting, unreadable_status: unread } = found;
   if (found.in_progress.length) console.log(`  in progress: ${found.in_progress.map(describe).join(' · ')}`);
-  shown.forEach((t, i) => console.log(`  ${i + 1}. ${describe(t)} · areas: ${t.areas.join(', ') || '—'}${t.together.length ? ` · can run together with: ${t.together.join(', ')}` : ''}`));
+  shown.forEach((t, i) => console.log(`  ${i + 1}. ${describe(t)} · areas: ${t.areas.join(', ') || '—'}${t.from_landing.length ? ` · from the landing of ${t.from_landing.join(', ')}` : ''}${t.together.length ? ` · can run together with: ${t.together.join(', ')}` : ''}`));
   if (waiting.length) {
     console.log('  waiting:');
     for (const t of waiting.slice(0, n)) console.log(`    ${describe(t)} · waits for ${t.waits_for.join(', ')}${t.cycle ? ` · for ever: ${t.cycle.join(' → ')}` : ''}`);
@@ -589,7 +603,7 @@ function cmdIdeas(root, o) {
   let group = ''; let under = '';
   for (const i of ideas) {
     if (i.feature !== group) { console.log(`  ${(group = i.feature) || 'no feature'}:`); under = '  '; }
-    console.log(`  ${under}${i.slug} — ${i.title}${i.date ? ` · ${i.date}` : ''}${i.from ? ` · from: ${i.from}` : ''}${i.waits_for.length ? ` · waits for ${i.waits_for.join(', ')}` : ''} · ${i.path}`);
+    console.log(`  ${under}${i.slug} — ${i.title}${i.date ? ` · ${i.date}` : ''}${i.from ? ` · from: ${i.from}` : ''}${i.waits_for.length ? ` · waits for ${i.waits_for.map((w) => (i.depends_on.includes(`${w}@landed`) ? `${w}@landed` : w)).join(', ')}` : ''} · ${i.path}`);
   }
   // ideas that wait for each other: said, and their order is then any
   for (const loop of cycles({ tasks: ideas.map((i) => ({ name: i.slug, dependencies: i.waits_for.filter((w) => ideas.some((x) => x.slug === w)).map((name) => ({ name, state: 'open' })) })) })) console.log(`  ! ${loop.join(' → ')}: each waits for the other, for ever`);
@@ -684,13 +698,16 @@ function cmdClose(root, o, [raw]) {
     for (const busy of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) if (tryGit(root, ['rev-parse', '-q', '--verify', busy]) !== null) refuse(`git is in the middle of something (${busy}) — finish it first, or close with --no-commit`);
   }
 
-  const gone = removal(root, task, backlog);
+  const gone = removal(root, task, backlog, { keepPackage: Boolean(o['keep-package']) });
   if (gone.refuse) refuse(gone.refuse);
   // the feature folder goes too: the same questions for all of it — a task that is not on disk is still a task
   if (gone.wholeFeature) { const odd = unfit(root, gone.target); if (odd) refuse(`${t.name} is the last task of its feature on disk, and ${odd}`); }
   // what another file still points at is not deleted under it
   const cited = citedOutside(root, gone.target);
-  if (cited) refuse(`${cited}, then close`);
+  if (cited) refuse(`${cited}, then close${gone.wholeFeature ? ` — or pass --keep-package if more waves remain in ${t.feature} (close it later with ${SELF} close-package ${t.feature})` : ''}`);
+  // safeguard: refuse to close while newly created stray files/folders sit at epics/ root
+  const freshStrays = newRootStrays(root);
+  if (freshStrays.length) refuse(`new stray ${plural(freshStrays.length, 'entry')} outside the Forge layout at ${EPICS}/ root (${freshStrays.join(', ')}) — move to docs/, ${IDEAS}/, or ${EPICS}/_next-task-prompt.md, or delete (or run /forge-scrum), then close`);
   // the last question, once the command itself is in order: has each criterion its evidence?
   const notesPath = join(root, dirname(task.path), 'notes.md');
   const notes = lstatSync(notesPath, { throwIfNoEntry: false })?.isFile() ? read(notesPath) : null;
@@ -778,6 +795,65 @@ function cmdClose(root, o, [raw]) {
     const left = git(root, ['status', '--porcelain']).split('\n').filter(Boolean);
     if (left.length) console.log(`  left uncommitted — this commit holds only the paths above:\n${left.slice(0, 20).map((l) => `    ${l}`).join('\n')}${left.length > 20 ? `\n    … and ${left.length - 20} more` : ''}`);
   } else console.log(`  nothing committed (${whyNot}) — these paths are yours to commit${trailers.length ? `\n  --trailer not used: add these lines to your own commit\n${trailers.map((l) => `    ${l}`).join('\n')}` : ''}`);
+  return 0;
+}
+
+/** Explicitly closes an empty package folder (epics/planned/<feature>/) once all its waves are done. */
+function cmdClosePackage(root, o, [raw]) {
+  const feature = oneLine(raw);
+  if (!feature || !NAME.test(feature) || feature.includes('--')) refuse('usage: backlog.mjs close-package <feature> [--no-commit]');
+  const fdir = `${PLANNED}/${feature}`;
+  const backlog = readBacklog(root);
+  const link = [PLANNED, fdir].find((l) => backlog.links.includes(l));
+  if (link) refuse(`${link} is a link to somewhere else, not a folder: replace the link by the folder, then close-package`);
+  if (!existsSync(join(root, fdir)) || !isDir(join(root, fdir))) refuse(`no package folder ${fdir}/ (${SELF} list)`);
+  const openTasks = backlog.tasks.filter((t) => t.feature === feature);
+  if (openTasks.length) refuse(`package ${feature} still has ${plural(openTasks.length, 'open task')} (${openTasks.map((t) => t.id).join(', ')}) — close them first`);
+  const odd = unfit(root, fdir);
+  if (odd) refuse(`${fdir}/ cannot be removed: ${odd}`);
+  const entries = names(join(root, fdir)).filter((n) => !LITTER.includes(n));
+  const runEvidence = entries.filter((n) => n === RUN_EVIDENCE && lstatSync(join(root, fdir, n)).isDirectory());
+  const foreign = entries.filter((n) => !FEATURE_FILES.includes(n) && !runEvidence.includes(n));
+  if (foreign.length) refuse(`${fdir}/ still holds ${foreign.join(', ')}: move or delete ${foreign.length === 1 ? 'it' : 'them'}, then close-package`);
+  const own = entries.filter((n) => !runEvidence.includes(n)).map((n) => `${fdir}/${n}`);
+  let commit = !o['no-commit']; let whyNot = commit ? '' : '--no-commit';
+  if (commit && !inRepo(root)) { commit = false; whyNot = 'this folder is not a git repository'; }
+  if (commit && ignored(root, fdir)) { commit = false; whyNot = `git ignores ${EPICS}/ here`; }
+  if (commit) {
+    if (tryGit(root, ['rev-parse', '-q', '--verify', 'HEAD']) === null) refuse('this repository has no commit yet — commit first, or close-package with --no-commit');
+    for (const busy of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) if (tryGit(root, ['rev-parse', '-q', '--verify', busy]) !== null) refuse(`git is in the middle of something (${busy}) — finish it first, or close-package with --no-commit`);
+    const held = heldByGit(root, fdir);
+    const loose = own.filter((f) => held && !ignored(root, f) && held.get(f) !== 'held');
+    if (loose.length) refuse(`${loose.map((f) => `${f} ${held.get(f) === 'never' ? 'was never committed' : 'has an uncommitted edit'}`).join(', ')}: commit ${loose.length === 1 ? 'it' : 'them'} first`);
+  }
+  const cited = citedOutside(root, fdir);
+  if (cited) refuse(`${cited}, then close-package`);
+  const freshStrays = newRootStrays(root);
+  if (freshStrays.length) refuse(`new stray ${plural(freshStrays.length, 'entry')} outside the Forge layout at ${EPICS}/ root (${freshStrays.join(', ')}) — move to docs/, ${IDEAS}/, or ${EPICS}/_next-task-prompt.md, or delete (or run /forge-scrum), then close-package`);
+  const aside = `${ASIDE}/${feature}--package`;
+  if (existsSync(join(root, aside))) refuse(`${aside}/ exists: an earlier close-package was interrupted — move it back to ${fdir}/ or delete it, then run again`);
+  const fileCount = filesUnder(join(root, fdir)).length;
+  const tracked = commit ? git(root, ['ls-files', '-z', '--', fdir]).split('\0').filter(Boolean) : [];
+  const indexFile = commit ? resolve(root, git(root, ['rev-parse', '--git-path', 'index'])) : null;
+  atomically(root, (tx) => {
+    tx.aside(fdir, aside);
+    if (commit && tracked.length) {
+      const index = existsSync(indexFile) ? readFileSync(indexFile) : null;
+      tx.undo.push(() => { if (index) writeFileSync(indexFile, index); });
+      try {
+        lookAgain(root, tracked);
+        git(root, ['commit', '-q', '-F', '-', '--only', '--', ...tracked], `Close package ${feature}\n`);
+      } catch (error) { throw new Error(`git did not take the commit (${said(error)})`); }
+    }
+  });
+  let litter = '';
+  try { rmSync(join(root, aside), { recursive: true }); if (!readdirSync(join(root, ASIDE)).length) rmdirSync(join(root, ASIDE)); } catch (error) { litter = `${aside}/ could not be deleted (${said(error)}) — delete it yourself`; }
+  const sha = commit && tracked.length ? tryGit(root, ['rev-parse', '--short', 'HEAD']) ?? '' : '';
+  console.log(`backlog: closed package ${feature}`);
+  console.log(`  removed  ${fdir}/ (${plural(fileCount, 'file')})`);
+  if (litter) console.log(`  !        ${litter}`);
+  if (commit && tracked.length) console.log(`  commit   ${sha} Close package ${feature}`);
+  else console.log(`  nothing committed (${commit ? 'no tracked file in package folder' : whyNot})`);
   return 0;
 }
 
@@ -903,7 +979,7 @@ export function check(root = process.cwd()) {
     const dir = `${PLANNED}/${t.name}/`;
     if (proof(keyOf(t))) add('archived-folder', dir, `${t.name} is already archived (${proof(keyOf(t)).path}) and its folder is still there`, `${SELF} check --fix — it removes the folder when git holds every file of it as it is; otherwise look, then delete it yourself`);
     else if (notStartable(t)) add('not-detailed', dir, notDetailed(root, t).what, notDetailed(root, t).fix);
-    else if (t.status === 'done') add('done-in-planned', dir, `${t.name} has status done and is still in planned/`, `${SELF} close ${t.name} --shipped "<one sentence of what shipped>" --mode <the command that ran>`);
+    else if (t.status === 'done') add('done-in-planned', dir, `${t.name} has status done and is still in planned/ — close it, unless its run's end review has not happened yet`, `${SELF} close ${t.name} --shipped "<one sentence of what shipped>" --mode <the command that ran>`);
     if (closable(t.feature) && !closable(t.id)) add('unclosable-name', dir, `the task id "${t.id}" cannot be closed: letters, digits, . _ - only, and no "--"`, mv(`${PLANNED}/${t.name}`, `${PLANNED}/${t.feature}/${closableName(t.id)}`));
     for (const a of t.wrong_areas) add('wrong-area', t.path, `${t.name} names the area "${a}": a part is letters, digits, - and _ only, so it is read as a bare \`shared\` and runs alone`, `write \`shared:<part>\` with such a part (shared:db), or plain \`shared\`, in ${t.path}`);
     for (const d of t.dependencies.filter((x) => x.state === 'unknown')) add('unknown-dependency', t.path, `${t.name} depends on ${d.dep}, which exists nowhere (neither planned nor archived)`, backlog.ideas.some((i) => i.slug === d.dep) ? `it is an idea, not planned yet: plan it first (/forge-plan ${d.dep}), or remove it from depends_on in ${t.path}` : `closed before the three folders? it is done: remove it from depends_on in ${t.path} — else correct the name there`);
@@ -914,7 +990,7 @@ export function check(root = process.cwd()) {
     // what a merge brings back after a close: a review, notes — and no task.md
     for (const id of f.folders_without_task.filter((x) => !backlog.links.includes(`${f.path}/${x}/task.md`))) add('folder-without-task', `${f.path}/${id}/`, proof(`${f.name}--${id}`) ? `a folder with no task.md — ${f.name}/${id} is archived (${proof(`${f.name}--${id}`).path}): a leftover of its close` : 'a folder with no task.md: not a task', proof(`${f.name}--${id}`) ? 'look at what it holds, then delete it' : `give it its task.md, or delete it`);
   }
-  for (const f of backlog.features.filter((x) => !x.tasks)) add('empty-feature', `${f.path}/`, `the feature ${f.name} has no task`, 'plan a task in it (/forge-plan) or remove the folder');
+  for (const f of backlog.features.filter((x) => !x.tasks && !backlog.ideas.some((i) => i.feature === x.name))) add('empty-feature', `${f.path}/`, `the feature ${f.name} has no task`, `plan a task in it (/forge-plan) or close the package (${SELF} close-package ${f.name})`);
   const lower = new Map(); for (const t of backlog.tasks) lower.set(t.name.toLowerCase(), [...(lower.get(t.name.toLowerCase()) ?? []), t]);
   for (const same of [...lower.values()].filter((l) => l.length > 1)) add('same-name', same.map((t) => t.path).join(' · '), `${same.length} tasks have the same name but for the case: ${same.map((t) => t.name).join(', ')}`, 'rename one of the folders');
   for (const same of [...closedKeys.values()].filter((l) => l.length > 1)) add('same-name', same.map((e) => e.path).join(' · '), `${same[0].name} was closed ${same.length} times: two tasks had the same name`, 'keep one archive file; give the other task its own id in its file name and first line');
@@ -956,6 +1032,12 @@ export function check(root = process.cwd()) {
     add('old-layout', `${path}/`, 'a folder of the layout before the three folders', 'move what it still holds, then remove it');
   }
   for (const name of names(join(root, ASIDE))) add('interrupted-close', `${ASIDE}/${name}/`, 'a close was interrupted and left the task folder aside', `move it back to ${PLANNED}/<feature>/ and close again, or delete it if ${ARCHIVE}/ has its file`);
+  // unknown files or folders sitting directly at epics/ root (skip anything already covered above)
+  for (const s of scanRootStrays(root)) {
+    const base = s.path.replace(/\/$/, '');
+    if (found.some((f) => f.path === base || f.path === `${base}/` || f.path.startsWith(`${base}/`))) continue;
+    add('stray-in-epics', s.path, `${s.type === 'dir' ? 'folder' : 'file'} outside the Forge layout (${s.category})`, `${s.suggestion} — or run /forge-scrum`);
+  }
   return found;
 }
 
@@ -1043,17 +1125,498 @@ function cmdHooks(root, o, [action]) {
   return 0;
 }
 
+/* ---------- commands: status (0-token progress + linked worktrees) ---------- */
+/** Linked git worktrees besides the primary checkout, with uncommitted counts and recovery hint. */
+function linkedWorktrees(root) {
+  if (!inRepo(root)) return [];
+  const raw = tryGit(root, ['worktree', 'list', '--porcelain']);
+  if (!raw) return [];
+  const trees = [];
+  let cur = null;
+  for (const line of raw.split('\n')) {
+    if (line.startsWith('worktree ')) { if (cur) trees.push(cur); cur = { path: line.slice(9), branch: null, head: null }; }
+    else if (line.startsWith('HEAD ') && cur) cur.head = line.slice(5, 12);
+    else if (line.startsWith('branch ') && cur) cur.branch = line.slice(7).replace(/^refs\/heads\//, '');
+  }
+  if (cur) trees.push(cur);
+  // index 0 is the main worktree; any linked worktree is reported with its dirty count and recovery command
+  return trees.slice(1).map((w) => {
+    if (!existsSync(w.path)) return { ...w, dirty_count: 0, missing: true, recovery: 'git worktree prune' };
+    const status = tryGit(w.path, ['status', '--porcelain']);
+    const dirty = status ? status.split('\n').filter(Boolean).length : 0;
+    return { ...w, dirty_count: dirty, missing: false, recovery: dirty ? `git -C ${JSON.stringify(w.path)} add -A && git -C ${JSON.stringify(w.path)} commit -m "wip: cut"` : null };
+  });
+}
+
+/**
+ * Snapshot of the backlog and linked worktrees with no model: progress counts (closed/total/%),
+ * per-package breakdown (package number/total, task position k/N out of how many the package had,
+ * human titles, and merge_stop), active/ready/waiting/blocked/done tasks, git HEAD, and linked worktrees.
+ */
+export function backlogStatus(root = process.cwd()) {
+  const backlog = readBacklog(root);
+  const next = nextTasks(root, { n: Math.max(backlog.tasks.length, 1) });
+  const validArchive = backlog.archive.filter((e) => e.valid);
+  const closed = validArchive.length;
+  const open = backlog.tasks.length;
+  const total = closed + open;
+  const head = inRepo(root) ? tryGit(root, ['log', '-1', '--format=%h %cs %s']) : null;
+  const openFeatures = backlog.features.filter((f) => f.tasks > 0);
+  const ofPackages = openFeatures.length;
+  const packages = openFeatures.map((f, idx) => {
+    const fOpen = backlog.tasks.filter((t) => t.feature === f.name);
+    const fClosed = validArchive.filter((e) => e.feature === f.name);
+    const allIds = [...new Set([...fClosed.map((e) => e.id), ...fOpen.map((t) => t.id)])].sort(natural);
+    const pkgTotal = allIds.length;
+    return {
+      name: f.name,
+      title: f.title,
+      number: idx + 1,
+      of: ofPackages,
+      closed: fClosed.length,
+      open: fOpen.length,
+      total: pkgTotal,
+      merge_stop: f.merge_stop || 'end of package',
+      tasks: fOpen.map((t) => ({
+        name: t.name,
+        id: t.id,
+        title: t.title,
+        status: t.status,
+        position: allIds.indexOf(t.id) + 1,
+        of: pkgTotal,
+      })),
+    };
+  });
+  return {
+    closed, open, total, percent: total ? Math.round((closed / total) * 100) : 0,
+    packages,
+    in_progress: next.in_progress.map((t) => t.name),
+    ready: next.ready.map((t) => t.name),
+    waiting: next.waiting.length,
+    blocked: next.blocked,
+    done_unclosed: next.done_unclosed,
+    head,
+    worktrees: linkedWorktrees(root),
+  };
+}
+
+function cmdStatus(root, o) {
+  const s = backlogStatus(root);
+  if (o.json) { console.log(JSON.stringify(s, null, 2)); return 0; }
+  const extra = [s.packages.length > 1 && `${s.packages.length} packages`, s.blocked.length && `${s.blocked.length} blocked`, s.done_unclosed.length && `${s.done_unclosed.length} done (unclosed)`].filter(Boolean);
+  console.log(`backlog: ${s.closed}/${s.total} (${s.percent}%) closed · ${s.in_progress.length} in progress · ${s.ready.length} ready · ${s.waiting} waiting${extra.length ? ` · ${extra.join(' · ')}` : ''}`);
+  for (const p of s.packages) {
+    const num = p.of > 1 ? `${p.number}/${p.of}` : `${p.number}`;
+    const label = p.title && p.title !== p.name ? `${p.name} — ${p.title}` : p.name;
+    console.log(`  package ${num} (${label}): ${p.closed}/${p.total} closed · merge stop: ${p.merge_stop}`);
+    for (const t of p.tasks) {
+      const title = t.title ? ` — ${t.title}` : '';
+      console.log(`    ${t.position}/${t.of} [${t.status}]${title} (${t.name})`);
+    }
+  }
+  if (s.head) console.log(`  head: ${s.head}`);
+  for (const w of s.worktrees) {
+    const tag = w.missing ? 'missing' : w.dirty_count ? `${plural(w.dirty_count, 'dirty file')}` : 'clean';
+    console.log(`  worktree: ${w.path} (${w.branch ?? w.head ?? 'detached'}, ${tag})${w.recovery ? ` → ${w.recovery}` : ''}`);
+  }
+  return 0;
+}
+
+/* ---------- safeguard & 0-token audit (for /forge-scrum) ---------- */
+function isCanonicalRoot(name, dir) {
+  return dir ? ROOT_DIRS.has(name) : ROOT_FILES.has(name);
+}
+
+/** Classify a direct child of epics/ outside the Forge layout, with a 0-token preview and suggested destination. */
+function classifyStray(root, name, dir) {
+  const rel = `${EPICS}/${name}`;
+  const abs = join(root, rel);
+  let category = dir ? 'stray-folder' : 'stray-file';
+  let suggestion = dir
+    ? 'move active tasks to epics/planned/<feature>/, durable docs to docs/, or delete if obsolete'
+    : 'move to docs/ if durable, turn into an idea (backlog.mjs idea), or delete if temporary';
+  if (/(?:^|[-_])(brief|briefs|spec|specs|design|mockup|mockups)(?:$|[-_.])/i.test(name)) {
+    category = 'briefs';
+    suggestion = 'move outside epics/ (e.g. docs/briefs/) and cite it from docs/vision.md or task.md';
+  } else if (!dir && /(?:reste|todo|status|roadmap|backlog|lots|plan|index|recap|summary|progress|avancement)/i.test(name)) {
+    category = 'manual-index';
+    suggestion = 'absorb unplanned items as ideas (backlog.mjs idea), then delete it — backlog.mjs status/next replaces manual lists';
+  } else if (!dir && /(?:session|next|handoff|reprise|prompt|parallel|branch|question)/i.test(name)) {
+    category = 'session-note';
+    suggestion = 'fold what still matters into epics/_next-task-prompt.md or epics/ideas/, then delete it';
+  } else if (dir && /^(?:[A-Z]-|epic-|feature-)/.test(name)) {
+    category = 'old-epic-folder';
+    suggestion = 'move active tasks into epics/planned/<feature>/, durable docs into docs/, then remove the folder';
+  }
+  let lines = 0; let preview = ''; let files = [];
+  if (dir) {
+    const inside = filesUnder(abs).map((f) => f.slice(abs.length + 1).replaceAll(sep, '/'));
+    files = inside.slice(0, 5);
+    preview = inside.length ? `${plural(inside.length, 'file')} (${files.join(', ')}${inside.length > 5 ? ', …' : ''})` : 'empty folder';
+  } else {
+    const text = read(abs);
+    if (text !== null) {
+      const split = text.split('\n');
+      lines = split.length;
+      preview = oneLine(split.find((l) => l.trim()) ?? '').slice(0, 100);
+    }
+  }
+  return { path: dir ? `${rel}/` : rel, name, type: dir ? 'dir' : 'file', category, lines, files, preview, suggestion };
+}
+
+/** Direct children of epics/ outside the canonical Forge layout (dotfiles, links, and system litter skipped). */
+function scanRootStrays(root) {
+  const dirPath = join(root, EPICS);
+  if (!existsSync(dirPath) || isLink(dirPath) || !isDir(dirPath)) return [];
+  const out = [];
+  for (const name of names(dirPath)) {
+    if (name.startsWith('.') || name === 'node_modules' || LITTER.includes(name)) continue;
+    const rel = `${EPICS}/${name}`;
+    if (isLink(join(root, rel))) continue;
+    const dir = isDir(join(root, rel));
+    if (isCanonicalRoot(name, dir)) continue;
+    out.push(classifyStray(root, name, dir));
+  }
+  return out;
+}
+
+/** Newly created (untracked or staged-added) stray entries at epics/ root — blocks close without breaking legacy repos. */
+function newRootStrays(root) {
+  const dirPath = join(root, EPICS);
+  if (!existsSync(dirPath) || isLink(dirPath) || !isDir(dirPath)) return [];
+  if (!inRepo(root) || ignored(root, EPICS)) return [];
+  const raw = tryGit(root, ['status', '--porcelain', '-z', '-uall', '--', EPICS]);
+  if (!raw) return [];
+  const recs = raw.split('\0');
+  const found = new Set();
+  for (let i = 0; i < recs.length; i++) {
+    const rec = recs[i];
+    if (rec.length < 4) continue;
+    const xy = rec.slice(0, 2);
+    const p = rec.slice(3);
+    if (xy[0] === 'R' || xy[0] === 'C') i++; // skip source path in -z rename/copy record
+    if (xy !== '??' && xy[0] !== 'A' && xy[1] !== 'A') continue;
+    if (!p.startsWith(`${EPICS}/`)) continue;
+    const top = p.slice(EPICS.length + 1).split('/')[0];
+    if (!top || top.startsWith('.') || top === 'node_modules' || LITTER.includes(top)) continue;
+    const topRel = `${EPICS}/${top}`;
+    if (isLink(join(root, topRel))) continue;
+    const dir = isDir(join(root, topRel));
+    if (isCanonicalRoot(top, dir)) continue;
+    found.add(dir ? `${topRel}/` : topRel);
+  }
+  return [...found].sort(natural);
+}
+
+/**
+ * 0-token chaos & layout audit for /forge-scrum: migrations, check findings, classified stray root entries,
+ * canonical docs, git hooks status, non-blocking naming/merge_stop hints, and ordered refactor steps.
+ */
+export function auditBacklog(root = process.cwd()) {
+  const projectText = read(join(root, 'forge/project.md'));
+  const latest = latestLayout();
+  const { level: current } = projectText === null ? { level: null } : layoutIn(projectText);
+  const oldMsg = olderLayout(root);
+  const layout = { current, latest, needs_migration: oldMsg !== null, message: oldMsg };
+  const findings = check(root);
+  const strays = scanRootStrays(root);
+  const docs = {
+    project: existsSync(join(root, 'forge/project.md')),
+    vision: existsSync(join(root, 'docs/vision.md')),
+    features: existsSync(join(root, 'docs/features.md')),
+    lessons: existsSync(join(root, 'docs/lessons.md')),
+  };
+  let hooksInstalled = false;
+  if (inRepo(root)) {
+    const hooksDirRaw = tryGit(root, ['rev-parse', '--git-path', 'hooks']);
+    if (hooksDirRaw) {
+      const hooksDir = resolve(root, hooksDirRaw);
+      hooksInstalled = HOOKS.every((h) => (read(join(hooksDir, h)) ?? '').includes(HOOK_MARK));
+    }
+  }
+  const backlog = readBacklog(root);
+  const bareCode = /^[A-Za-z]{1,2}\d+(?:\.\d+)?[a-z]?$/;
+  const naming = {
+    cryptic_packages: backlog.features.filter((f) => f.tasks > 0 && bareCode.test(f.name)).map((f) => f.name),
+    cryptic_tasks: backlog.tasks.filter((t) => bareCode.test(t.id) || bareCode.test(t.title)).map((t) => t.name),
+    missing_merge_stop: backlog.features.filter((f) => f.tasks > 0 && !f.merge_stop).map((f) => f.name),
+  };
+  const steps = [];
+  if (layout.needs_migration) steps.push('Run node forge/packs/core/tools/migrate.mjs plan (then apply after approval) to reach the latest layout');
+  if (findings.some((f) => f.kind === 'archived-folder')) steps.push(`Run ${SELF} check --fix to remove already-archived task folders held by git`);
+  if (strays.length) steps.push(`Triage ${plural(strays.length, 'stray entry')} at ${EPICS}/ root (move briefs to docs/, absorb lists into ${IDEAS}/ or _next-task-prompt.md, delete obsolete notes)`);
+  const otherChecks = findings.filter((f) => f.kind !== 'archived-folder' && f.kind !== 'stray-in-epics');
+  if (otherChecks.length) steps.push(`Resolve ${plural(otherChecks.length, 'remaining check finding')} (${[...new Set(otherChecks.map((f) => f.kind))].join(', ')})`);
+  if (inRepo(root) && !hooksInstalled) steps.push(`Install optional git safeguard hooks: ${SELF} hooks install`);
+  if (!docs.vision) steps.push('Run /forge-init to establish docs/vision.md and docs/features.md');
+  const clean = !layout.needs_migration && findings.length === 0 && strays.length === 0;
+  return { clean, layout, findings, strays, docs, hooks_installed: hooksInstalled, naming, steps };
+}
+
+function cmdAudit(root, o) {
+  const a = auditBacklog(root);
+  if (o.json) { console.log(JSON.stringify(a, null, 2)); return a.clean ? 0 : 3; }
+  console.log(`backlog audit: ${a.clean ? 'clean — matches Forge layout' : `${plural(a.findings.length, 'finding')} · ${plural(a.strays.length, 'stray root entry')} in ${EPICS}/`}${a.layout.needs_migration ? ' · migration pending' : ''} · hooks: ${a.hooks_installed ? 'installed' : 'not installed'}`);
+  if (a.layout.needs_migration) console.log(`  migration: ${a.layout.message}`);
+  if (a.strays.length) {
+    console.log(`  stray root entries in ${EPICS}/:`);
+    for (const s of a.strays) console.log(`    - ${s.path} [${s.category}]${s.preview ? ` — ${s.preview}` : ''}\n      → ${s.suggestion}`);
+  }
+  const other = a.findings.filter((f) => f.kind !== 'stray-in-epics');
+  if (other.length) {
+    console.log('  other check findings:');
+    for (const f of other) console.log(`    - ${f.path} [${f.kind}] — ${f.what}\n      → ${f.fix}`);
+  }
+  if (a.naming.cryptic_packages.length || a.naming.cryptic_tasks.length) {
+    console.log(`  naming hints (optional): ${[a.naming.cryptic_packages.length && `packages: ${a.naming.cryptic_packages.join(', ')}`, a.naming.cryptic_tasks.length && `tasks: ${a.naming.cryptic_tasks.join(', ')}`].filter(Boolean).join(' · ')}`);
+  }
+  if (a.steps.length) {
+    console.log('  refactor plan:');
+    a.steps.forEach((step, idx) => console.log(`    ${idx + 1}. ${step}`));
+  }
+  return a.clean ? 0 : 3;
+}
+
+/* ---------- model / quota profiles (forge/project.md) ---------- */
+const PROJECT_FILE = 'forge/project.md';
+
+function stripYamlComment(raw) {
+  let out = '';
+  let quote = null;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (quote) {
+      out += ch;
+      if (ch === quote && raw[i - 1] !== '\\') quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      out += ch;
+    } else if (ch === '#' && (i === 0 || /\s/.test(raw[i - 1]))) {
+      break;
+    } else {
+      out += ch;
+    }
+  }
+  return out.trim();
+}
+
+function unquoteYaml(val) {
+  const s = stripYamlComment(val);
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) return s.slice(1, -1);
+  return s;
+}
+
+function splitTopLevelCommas(s) {
+  const parts = [];
+  let cur = '';
+  let depth = 0;
+  let quote = null;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (quote) {
+      cur += ch;
+      if (ch === quote && s[i - 1] !== '\\') quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      cur += ch;
+    } else if (ch === '{' || ch === '[') {
+      depth++;
+      cur += ch;
+    } else if (ch === '}' || ch === ']') {
+      depth = Math.max(0, depth - 1);
+      cur += ch;
+    } else if (ch === ',' && depth === 0) {
+      parts.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) parts.push(cur);
+  return parts;
+}
+
+function parseInlineMap(val) {
+  const s = stripYamlComment(val);
+  if (!s.startsWith('{') || !s.endsWith('}')) return null;
+  const inner = s.slice(1, -1).trim();
+  if (!inner) return {};
+  const obj = {};
+  for (const part of splitTopLevelCommas(inner)) {
+    const idx = part.indexOf(':');
+    if (idx < 0) continue;
+    const k = unquoteYaml(part.slice(0, idx));
+    const rawV = part.slice(idx + 1).trim();
+    if (!k) continue;
+    const nested = parseInlineMap(rawV);
+    if (nested !== null) obj[k] = nested;
+    else {
+      const v = unquoteYaml(rawV);
+      obj[k] = /^\d+$/.test(v) ? Number(v) : v;
+    }
+  }
+  return obj;
+}
+
+function parseProfileBlock(lines, start, baseIndent) {
+  const out = {};
+  let i = start;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim() || line.trimStart().startsWith('#')) { i++; continue; }
+    const indent = line.length - line.trimStart().length;
+    if (indent <= baseIndent) break;
+    const m = /^([A-Za-z0-9._-]+)\s*:\s*(.*)$/.exec(line.trim());
+    if (!m) { i++; continue; }
+    const [, key, rest] = m;
+    const cleaned = stripYamlComment(rest);
+    if (cleaned === '') {
+      const nested = parseProfileBlock(lines, i + 1, indent);
+      out[key] = nested.value;
+      i = nested.next;
+    } else {
+      const inline = parseInlineMap(cleaned);
+      if (inline !== null) out[key] = inline;
+      else {
+        const v = unquoteYaml(cleaned);
+        out[key] = /^\d+$/.test(v) ? Number(v) : v;
+      }
+      i++;
+    }
+  }
+  return { value: out, next: i };
+}
+
+function findProfilesSpan(lines) {
+  const start = lines.findIndex((l) => /^profiles\s*:\s*(#.*)?$/.test(l));
+  if (start < 0) return null;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (!l.trim() || l.trimStart().startsWith('#')) continue;
+    if (l.length - l.trimStart().length === 0) { end = i; break; }
+  }
+  return { start, end };
+}
+
+export function readModelProfiles(root = process.cwd()) {
+  const filePath = join(root, PROJECT_FILE);
+  if (isLink(filePath)) refuse(`${PROJECT_FILE} is a symbolic link`);
+  const text = read(filePath);
+  if (text === null) refuse(`${PROJECT_FILE} not found — run /forge-init first`);
+  const lines = text.split('\n');
+  const span = findProfilesSpan(lines);
+  if (!span) return { active: null, profiles: {}, available: [], defaults: {}, file: PROJECT_FILE };
+  const parsed = parseProfileBlock(lines.slice(span.start + 1, span.end), 0, 0).value;
+  const active = typeof parsed.model_profile === 'string' && parsed.model_profile ? parsed.model_profile : null;
+  const rawProfiles = parsed.model_profiles && typeof parsed.model_profiles === 'object' ? parsed.model_profiles : {};
+  const profiles = {};
+  for (const [name, cfg] of Object.entries(rawProfiles)) {
+    if (cfg && typeof cfg === 'object') profiles[name] = cfg;
+  }
+  const defaults = {};
+  for (const k of ['subagent_model', 'coder_model', 'reviewer_model', 'agents_at_once', 'testers_model']) {
+    if (parsed[k] !== undefined) defaults[k] = parsed[k];
+  }
+  return { active, profiles, available: Object.keys(profiles), defaults, file: PROJECT_FILE };
+}
+
+export function switchModelProfile(root = process.cwd(), name) {
+  if (!name || !NAME.test(name)) refuse(`profile name must use letters, digits, . _ - ("${name ?? ''}" is not)`);
+  const info = readModelProfiles(root);
+  if (!info.available.length) refuse(`no profiles.model_profiles defined in ${PROJECT_FILE} — add named presets under profiles.model_profiles first`);
+  if (!Object.prototype.hasOwnProperty.call(info.profiles, name)) {
+    refuse(`unknown model profile "${name}" — available: ${info.available.join(', ')}`);
+  }
+  const filePath = join(root, PROJECT_FILE);
+  const raw = readFileSync(filePath, 'utf8');
+  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
+  const lines = raw.replace(/\r\n?/g, '\n').split('\n');
+  const span = findProfilesSpan(lines);
+  let activeIdx = -1;
+  let mapIdx = -1;
+  let childIndent = null;
+  for (let i = span.start + 1; i < span.end; i++) {
+    const l = lines[i];
+    if (!l.trim() || l.trimStart().startsWith('#')) continue;
+    const indent = l.length - l.trimStart().length;
+    if (childIndent === null) childIndent = indent;
+    if (indent !== childIndent) continue;
+    if (/^model_profile\s*:/.test(l.trim())) activeIdx = i;
+    if (/^model_profiles\s*:/.test(l.trim())) mapIdx = i;
+  }
+  if (activeIdx >= 0) {
+    lines[activeIdx] = lines[activeIdx].replace(/^(\s*model_profile\s*:\s*)([^#\n]*?)(\s*(?:#.*)?)$/, `$1${name}$3`);
+  } else if (mapIdx >= 0) {
+    const pad = ' '.repeat(childIndent ?? 2);
+    lines.splice(mapIdx, 0, `${pad}model_profile: ${name}`);
+  } else {
+    refuse(`could not locate profiles.model_profiles in ${PROJECT_FILE}`);
+  }
+  writeFileSync(filePath, lines.join(eol), 'utf8');
+  return { active: name, previous: info.active, changed: info.active !== name, profile: info.profiles[name], available: info.available, file: PROJECT_FILE };
+}
+
+function formatModelVal(v) {
+  if (v && typeof v === 'object') return Object.entries(v).map(([k, val]) => `${k}=${val}`).join(', ');
+  return String(v);
+}
+
+function formatProfileLine(cfg) {
+  return Object.entries(cfg).map(([k, v]) => `${k}: ${formatModelVal(v)}`).join(' · ');
+}
+
+function usesAntigravityInherit(cfg) {
+  if (!cfg || typeof cfg !== 'object') return false;
+  return ['coder_model', 'reviewer_model', 'subagent_model'].some((k) => {
+    const v = cfg[k];
+    return v === 'inherit' || (v && typeof v === 'object' && v.antigravity === 'inherit');
+  });
+}
+
+function cmdProfile(root, o, pos) {
+  if (pos.length > 1) refuse(`profile takes at most one name: ${SELF} profile [name] [--json]`);
+  if (pos.length === 1) {
+    const res = switchModelProfile(root, pos[0]);
+    if (o.json) { console.log(JSON.stringify(res, null, 2)); return 0; }
+    console.log(`backlog profile: ${res.changed ? `${res.previous ?? '(none)'} → ${res.active}` : `${res.active} (already active)`} in ${res.file}`);
+    console.log(`  ${formatProfileLine(res.profile)}`);
+    if (usesAntigravityInherit(res.profile)) {
+      console.log('  note: antigravity uses inherit — select Claude or GPT in Antigravity\'s model picker to run 100% on that quota.');
+    }
+    return 0;
+  }
+  const info = readModelProfiles(root);
+  if (o.json) { console.log(JSON.stringify(info, null, 2)); return 0; }
+  if (!info.available.length) {
+    console.log(`backlog profile: no profiles.model_profiles configured in ${info.file}`);
+    if (Object.keys(info.defaults).length) console.log(`  defaults: ${formatProfileLine(info.defaults)}`);
+    return 0;
+  }
+  console.log(`backlog profile: active=${info.active ?? '(none)'} · available: ${info.available.join(', ')}`);
+  for (const name of info.available) {
+    const mark = name === info.active ? '*' : ' ';
+    console.log(`  ${mark} ${name}: ${formatProfileLine(info.profiles[name])}`);
+  }
+  console.log(`  switch: ${SELF} profile <name>  (or in chat: "profile: <name>")`);
+  return 0;
+}
+
 /* ---------- the command line ---------- */
 const COMMANDS = {
   list: { run: cmdList, valued: ['status', 'feature', 'area'], flags: ['json'] },
   next: { run: cmdNext, valued: ['n', 'area'], flags: ['json'] },
+  status: { run: cmdStatus, flags: ['json'] },
+  audit: { run: cmdAudit, flags: ['json'] },
   idea: { run: cmdIdea, valued: ['text', 'from', 'date', 'feature', 'depends', 'areas'] },
   ideas: { run: cmdIdeas, flags: ['json', 'bugs'] },
-  close: { run: cmdClose, valued: ['shipped', 'judged', 'mode', 'check', 'date', 'unmet'], many: ['decision', 'followup', 'idea', 'trailer'], flags: ['no-commit'] },
+  close: { run: cmdClose, valued: ['shipped', 'judged', 'mode', 'check', 'date', 'unmet'], many: ['decision', 'followup', 'idea', 'trailer'], flags: ['no-commit', 'keep-package'] },
+  'close-package': { run: cmdClosePackage, flags: ['no-commit'] },
   archive: { run: cmdArchive, valued: ['feature'], flags: ['json'] },
   show: { run: cmdShow },
   check: { run: cmdCheck, flags: ['json', 'quiet', 'fix'] },
   hooks: { run: cmdHooks },
+  profile: { run: cmdProfile, flags: ['json'] },
 };
 
 function parse(args, { valued = [], many = [], flags = [] }) {
@@ -1080,7 +1643,7 @@ function main(argv) {
     const { options, positional } = parse(args, spec);
     // elsewhere it would report an empty project, or start a second epics/
     if (!existsSync('forge') && !existsSync(EPICS)) refuse(`this folder has neither forge/ nor ${EPICS}/: run it from the project's root`);
-    if (command !== 'hooks' && olderLayout()) refuse(olderLayout());
+    if (command !== 'hooks' && command !== 'audit' && command !== 'profile' && olderLayout()) refuse(olderLayout());
     return spec.run(process.cwd(), options, positional);
   } catch (error) {
     if (error instanceof Refusal) { console.error(`backlog: ${error.message}. Nothing was changed.`.replace(/\.\. Nothing/, '. Nothing')); return 2; }

@@ -17,6 +17,8 @@ You get: the review package of the whole run (commits, files changed, diff) and 
    - **Phone and wide**: `node forge/packs/visual-qa/tools/run-ui-sweep.mjs --url <url> --between 160` in the main state. No finding under the principles fit, clearance or alignment.
    - **The neighbour**: the action or screen next to the change still works.
    - **"Every X must do Y"** (the task says so): run the author's search yourself (`notes.md` § Self-check has it); its count equals the X changed.
+   - **Controls move the needle**: move each touched slider, parameter or constraint from one extreme to the other and verify the displayed output and decisions actually change as claimed — and agree across every screen that shows that quantity.
+   - **Evidence integrity (no shortcuts):** check the diff's tests and `notes.md` § Self-check against real execution — no newly added `.skip` / `test.skip` / `.todo` hiding an AC, no tautological or mock-only test asserting its own mock instead of calling the real code, calculation/engine tests check causal invariants (sensitivity, monotonicity) or independent worked references rather than repeating the formula under test, Self-check counts match real output, and any AC naming a real engine/store is exercised on it (measured 3 Dec 2026: caught 5/5 planted shortcuts in 23 s on a fast model).
 3. Stop. Do not explore further, review the code style, or re-test what you saw pass.
 
 ## Reply

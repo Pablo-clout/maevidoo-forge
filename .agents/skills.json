@@ -1,5 +1,7 @@
 {
   "entries": [
-    { "path": ".antigravity/skills" }
+    {
+      "path": ".antigravity/skills"
+    }
   ]
 }

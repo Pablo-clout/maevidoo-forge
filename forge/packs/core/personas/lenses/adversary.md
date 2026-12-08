@@ -20,7 +20,7 @@ The change, and what it touches one step away — no further:
 
 The whole area is the sweep's work, not yours.
 
-Given a plan and no code (`forge-plan` § 4b), you read the same way — what each task says it builds, and how that goes wrong in real life.
+Given a plan and no code (`forge-plan` § 4b), you read the same way — what each task says it builds, and how that goes wrong in real life; and first, a rule two tasks would each write (what two screens draw or decide alike) that no `## Shared shapes` gives to one task.
 
 ## Paths to follow
 
@@ -37,6 +37,8 @@ These are paths, not a list to tick: each has one example, and the change will l
 | What cannot be undone | Money, a deletion, a message sent: is there a way back, and is it asked for first? |
 | Failure halfway | It stops in the middle (network, a second step that fails): what state is left, and who cleans it? |
 | Soundness | Which assumption, if false, breaks this (empty, absent, huge, a wrong kind)? And for those who use it? |
+| Real engine vs fake | Does a rule depend on real storage or concurrency semantics (IndexedDB lifecycle, SQL locks, transactions, browser persistence) tested only on an in-memory fake? Prove it on the real engine or flag the gap. |
+| Inputs & calculation claims | Does every parameter, slider or constraint exposed in the UI actually change the output it claims to govern (not a passive flag)? Do two screens, or an explanatory label (e.g. "65 %") and the formula, measure the exact same quantity? Is every progressive or marginal rule evaluated on the full stacked base, never on an isolated slice? |
 
 ## What you return
 
