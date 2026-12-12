@@ -1,6 +1,6 @@
 import { AppError, HttpStatus } from '@app/shared-state/core';
 import { formatQuantity } from '../../core/format/ingredient';
-import { ApiErrorCode, ErrorInput, FieldErrorCode, LIMITS } from '../state/recipes';
+import { ApiErrorCode, ErrorInput, FieldErrorCode, LIMITS, TAG_ENTRY } from '../state/recipes';
 
 /** A text to show: a Transloco key and its parameters. */
 export interface Text {
@@ -24,6 +24,9 @@ const MAX_LENGTH: Readonly<Record<string, number>> = {
 
 /** Fields whose errors have their own texts (`errors.<field>.<code>` of fr.json). */
 const OWN_MESSAGES: readonly string[] = ['tags', 'category'];
+
+/** A text field of an ingredient row, whose `format` error is about its characters, not a number. */
+const TEXT_FIELD = /\.(name|unit)$/;
 
 /** Smallest quantity the API accepts: one unit of the last allowed decimal. */
 const QUANTITY_MIN = 10 ** -LIMITS.quantityDecimals;
@@ -57,10 +60,16 @@ function paramsOf(field: string, code: FieldErrorCode): Record<string, string | 
  * server's text. `params.what`, when present, is itself a key the view translates first.
  */
 export function messageOfField(error: ErrorInput): Text {
+  // one tag refused by the server for its length: the front already checks the 30 characters, so it is
+  // the stored, folded form that is too long (a word in hangul) — saying "30 at most" would be false
+  if (TAG_ENTRY.test(error.field) && error.code === FieldErrorCode.TooLong) return { key: 'errors.tags.entry_too_long' };
   // the tags are one field holding several entries, the category a choice: their texts are their own
-  if (OWN_MESSAGES.includes(error.field)) {
-    return { key: `errors.${error.field}.${error.code}`, params: paramsOf(error.field, error.code) };
+  const field = error.field.replace(/\[\d+\]$/, '');
+  if (OWN_MESSAGES.includes(field)) {
+    return { key: `errors.${field}.${error.code}`, params: paramsOf(error.field, error.code) };
   }
+  // a name or a unit has no format but its characters: a control character pasted in it
+  if (error.code === FieldErrorCode.Format && TEXT_FIELD.test(error.field)) return { key: 'errors.text.format' };
   return { key: errorKey(error.code), params: paramsOf(error.field, error.code) };
 }
 

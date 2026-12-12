@@ -16,14 +16,17 @@ import org.springframework.stereotype.Component;
  * The food search of the choice screen (HTTP contract § Food search): the words of {@code q} by the key's rule
  * ({@link NameWords}: articles and brackets dropped, singular); a food is listed when each word is found in its
  * name, folded and singular ({@code oeufs} finds « Oeuf cru »). Names starting with the first word first, then the
- * shorter names, then by code.
+ * shorter names, then by code. When the words find nothing, the default food of {@code q} is the one food listed
+ * ({@code "crème fraîche"}: no Ciqual name holds « fraîche », the default list names the cream counted).
  */
 @Component
 public class FoodSearch {
 
     private final List<Searchable> foods;
+    private final FoodMatcher matcher;
 
-    FoodSearch(CiqualTable table) {
+    FoodSearch(CiqualTable table, FoodMatcher matcher) {
+        this.matcher = matcher;
         this.foods = table.foods().stream().map(f -> new Searchable(f, NameWords.searchText(f.name()))).toList();
     }
 
@@ -51,6 +54,9 @@ public class FoodSearch {
                         .thenComparingLong(f -> f.food().number()))
                 .map(f -> new Food(f.food().code(), f.food().name()))
                 .toList();
+        if (found.isEmpty()) {
+            found = matcher.byDefault(query).map(f -> List.of(new Food(f.code(), f.name()))).orElse(List.of());
+        }
         long from = (long) pageQuery.page() * pageQuery.size();
         List<Food> items = from >= found.size() ? List.of()
                 : found.subList((int) from, (int) Math.min(found.size(), from + pageQuery.size()));

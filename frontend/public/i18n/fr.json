@@ -94,7 +94,8 @@
         "server": "Le changement n'a pas pu être enregistré. Réessayez.",
         "sendNetwork": "La photo n'a pas pu être envoyée : le serveur est injoignable. Vérifiez la connexion, puis réessayez.",
         "sendServer": "La photo n'a pas pu être envoyée. Réessayez."
-      }
+      },
+      "busy": "Une autre modification des photos est en cours : cette photo n'a pas été ajoutée. Choisissez-la de nouveau une fois la modification terminée."
     }
   },
   "form": {
@@ -132,7 +133,11 @@
       "title": "Quitter sans enregistrer ?",
       "text": "Vos modifications seront perdues.",
       "stay": "Rester",
-      "leave": "Quitter"
+      "leave": "Quitter",
+      "maybeSaved": {
+        "title": "Quitter ?",
+        "text": "L'enregistrement n'a pas pu être confirmé : la recette a peut-être déjà été enregistrée. Vérifiez la liste avant de la saisir de nouveau."
+      }
     },
     "atLeast": {
       "ingredient": "un ingrédient",
@@ -187,6 +192,7 @@
     "recipe_not_found": "Cette recette a été supprimée entre-temps.",
     "tags": {
       "too_long": "{{max}} caractères au plus par étiquette.",
+      "entry_too_long": "Étiquette trop longue : raccourcissez-la.",
       "list_too_long": "{{max}} étiquettes au plus.",
       "required": "Une étiquette est vide.",
       "format": "Une étiquette ne peut pas contenir de virgule."
@@ -194,6 +200,9 @@
     "category": {
       "required": "Choisissez une catégorie.",
       "format": "Choisissez une catégorie de la liste."
+    },
+    "text": {
+      "format": "Caractère spécial non autorisé : retapez le texte."
     }
   },
   "categories": {
@@ -255,6 +264,8 @@
     },
     "incompleteMark": "*",
     "incompleteValue": "valeur incomplète",
+    "unknownValue": "—",
+    "unknownValueLabel": "inconnu",
     "incomplete": "Valeur incomplète : la table n'a pas cette donnée pour tous les aliments.",
     "estimated": "Certains poids sont estimés (≈) : les valeurs le sont aussi.",
     "uncounted": {

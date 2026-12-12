@@ -19,6 +19,11 @@
   background: var(--colour-danger-background);
 }
 
+.message--warning {
+  border-left-color: var(--colour-warning);
+  background: var(--colour-warning-background);
+}
+
 .icon {
   flex: none;
   display: inline-flex;
@@ -36,6 +41,10 @@
 
 .message--error .icon {
   background: var(--colour-danger);
+}
+
+.message--warning .icon {
+  background: var(--colour-warning);
 }
 
 .content {

@@ -17,28 +17,28 @@
 - kind: defect · size: S
 - where: `backend/src/main/java/app/maevidoo/nutrition/business/NutritionValidator.java:167-169, 178-179` (`isText` refuse les caractères de contrôle) vs `recipes/business/RecipeValidator.java:134-158` (ne les refuse pas); `IngredientLimitsTest` ne compare que 7 constantes
 - check: créer une recette avec l'ingrédient `"sel\u0007"` → 201 ; `GET` de sa composition → 400, « Réessayer » n'aide jamais
-- status: backlog — corriger des deux côtés (recettes refuse aussi), ou une règle commune
+- status: fixed (recipes/T05)
 - first seen: 2026-12-04
 
 ### C-31 · Basse — La recherche pré-remplie du sélecteur peut être refusée par l'API : erreur sans fin, ou attente infinie
 - kind: defect · size: S
 - where: `nutrition/state/composition/model/composition.validators.ts:42` (`slice(0,100)` coupe un emoji); `facade.impl` `search` (`:66-67`, pas de `catch`); `NutritionValidator.java:80-83` (`(facultatif)` → `required`)
 - check: ingrédient `(facultatif)` → ouvrir le sélecteur ; nom de 99 caractères + emoji → attente sans fin
-- status: backlog — depuis nutrition/T03, « (facultatif) » a une clé de choix (PUT 200) mais `/foods` répond toujours `required` : la moitié « choix » du constat n'est plus vraie
+- status: fixed (nutrition/T04)
 - first seen: 2026-12-04
 
 ### C-32 · Basse — Fermer un sélecteur pendant un enregistrement puis en ouvrir un autre : l'ancien enregistrement agit sur le nouveau
 - kind: defect · size: S
 - where: `frontend/src/app/nutrition/composition/nutrition-container.ts:206-213`; `food-picker.ts:30,160`
 - check: lire `send` : seul `pickedIndex() === null` est testé après l'attente
-- status: backlog — les données enregistrées restent justes, seul l'affichage du second sélecteur est faux
+- status: fixed (nutrition/T04)
 - first seen: 2026-12-04
 
 ### C-33 · Basse — L'écran a sa propre liste des unités « grammes », différente de `units.csv`
 - kind: defect · size: S
 - where: `nutrition-view.ts:26,38` (`GRAM_UNITS`) vs `backend/src/main/resources/nutrition/units.csv`
 - check: ingrédient `100 gr.` → poids affiché deux fois
-- status: backlog
+- status: fixed (nutrition/T04)
 - first seen: 2026-12-04
 
 ### C-34 · Basse — Surface inutilisée, et « le dernier enregistrement a échoué » tenu à deux endroits

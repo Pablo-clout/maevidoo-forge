@@ -124,6 +124,7 @@ class NutritionApiTest {
                     .isEqualByComparingTo(total.divide(BigDecimal.valueOf(4), scale, RoundingMode.HALF_UP));
             assertThat((Boolean) JsonPath.read(body, "$.total." + nutrient + ".complete")).as(nutrient).isEqualTo(complete);
             assertThat((Boolean) JsonPath.read(body, "$.perServing." + nutrient + ".complete")).isEqualTo(complete);
+            assertThat((Boolean) JsonPath.read(body, "$.total." + nutrient + ".known")).as(nutrient).isTrue();
         }
         // by hand, kcal per 100 g × grams / 100: 350 × 2.5 + 399 + 140 + 0 × 0.005 + 899 × 0.15 + 42.5 × 0.4 = 1565.85
         assertThat(((Number) JsonPath.read(body, "$.total.energyKcal.value")).intValue()).isEqualTo(1566);
@@ -154,7 +155,19 @@ class NutritionApiTest {
                 .andExpect(jsonPath("$.estimated").value(false))
                 .andExpect(jsonPath("$.total.energyKcal.value").value(0))
                 .andExpect(jsonPath("$.total.energyKcal.complete").value(true))
+                // nutrition/T04 mend N2: no counted ingredient at all → every value is unknown, not 0
+                .andExpect(jsonPath("$.total.energyKcal.known").value(false))
+                .andExpect(jsonPath("$.perServing.salt.known").value(false))
                 .andExpect(jsonPath("$.perServing.salt.value").value(0.0));
+    }
+
+    // nutrition/T04 mend N2: a value is known as soon as one counted food has it, even when it is 0
+    @Test
+    void aValueIsKnownWhenACountedFoodHasIt() throws Exception {
+        composition("{\"servings\": 1, \"ingredients\": [{\"quantity\": 1, \"unit\": \"g\", \"name\": \"sel\"}]}")
+                .andExpect(jsonPath("$.total.energyKcal.value").value(0))
+                .andExpect(jsonPath("$.total.energyKcal.known").value(true))
+                .andExpect(jsonPath("$.total.energyKcal.complete").value(true));
     }
 
     @Test
@@ -165,8 +178,15 @@ class NutritionApiTest {
         composition("{\"servings\": 1, \"ingredients\": [{\"quantity\": 100, \"unit\": \"g\", \"name\": \"Mungo\"}]}")
                 .andExpect(jsonPath("$.total.sugars.value").value(0.0))
                 .andExpect(jsonPath("$.total.sugars.complete").value(false))
+                .andExpect(jsonPath("$.total.sugars.known").value(false))
                 .andExpect(jsonPath("$.total.energyKcal.value").value(343))
-                .andExpect(jsonPath("$.total.energyKcal.complete").value(true));
+                .andExpect(jsonPath("$.total.energyKcal.complete").value(true))
+                .andExpect(jsonPath("$.total.energyKcal.known").value(true));
+        // beside a food that has a value for the sugars: known, still incomplete
+        composition("{\"servings\": 1, \"ingredients\": [{\"quantity\": 100, \"unit\": \"g\", \"name\": \"Mungo\"},"
+                + " {\"quantity\": 10, \"unit\": \"g\", \"name\": \"sucre\"}]}")
+                .andExpect(jsonPath("$.total.sugars.complete").value(false))
+                .andExpect(jsonPath("$.total.sugars.known").value(true));
     }
 
     // AC-5
@@ -449,6 +469,98 @@ class NutritionApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("page"))
                 .andExpect(jsonPath("$.errors[0].code").value("format"));
+    }
+
+    // nutrition/T04 AC-1: a note in brackets is not part of the choice key; a variant still is
+    @Test
+    void aNoteInBracketsSharesTheChoiceOfThePlainName() throws Exception {
+        mvc.perform(json(put("/api/nutrition/choices"), "{\"ingredient\": \"beurre (pour le moule)\", \"foodCode\": \"16402\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ingredient").value("beurre (pour le moule)"));
+        assertThat(jdbc.queryForList("select ingredient_key from nutrition_ingredient_choice", String.class))
+                .containsExactly("beurre");
+        composition("""
+                {"servings": 1, "ingredients": [
+                  {"quantity": 10, "unit": "g", "name": "beurre"},
+                  {"quantity": 10, "unit": "g", "name": "Beurre (environ 10 g)"},
+                  {"quantity": 10, "unit": "g", "name": "beurre (facultatif)"},
+                  {"quantity": 10, "unit": "g", "name": "beurre (doux)"}]}
+                """)
+                .andExpect(jsonPath("$.ingredients[*].matchedBy").value(contains("chosen", "chosen", "chosen", "automatic")))
+                .andExpect(jsonPath("$.ingredients[*].food.code").value(contains("16402", "16402", "16402", "16400")));
+        mvc.perform(delete("/api/nutrition/choices").param("ingredient", "beurre (selon le moule)"))
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select count(*) from nutrition_ingredient_choice", Long.class)).isZero();
+    }
+
+    // nutrition/T04 AC-2: a name that is only a bracket is an empty name everywhere
+    @Test
+    void aNameInBracketsOnlyIsEmptyEverywhere() throws Exception {
+        for (String name : List.of("(facultatif)", "()", "(T45)")) {
+            mvc.perform(json(put("/api/nutrition/choices"), "{\"ingredient\": \"" + name + "\", \"foodCode\": \"9436\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("ingredient"))
+                    .andExpect(jsonPath("$.errors[0].code").value("required"));
+            mvc.perform(delete("/api/nutrition/choices").param("ingredient", name))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].code").value("required"));
+            mvc.perform(get("/api/nutrition/foods").param("q", name))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("q"))
+                    .andExpect(jsonPath("$.errors[0].code").value("required"));
+        }
+        composition("{\"servings\": 1, \"ingredients\": [{\"quantity\": 10, \"unit\": \"g\", \"name\": \"(facultatif)\"},"
+                + " {\"quantity\": 10, \"unit\": \"g\", \"name\": \"(farine)\"}]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ingredients[*].food").value(contains(nullValue(), nullValue())))
+                .andExpect(jsonPath("$.ingredients[*].matchedBy").value(contains("none", "none")))
+                .andExpect(jsonPath("$.uncounted").value(2));
+        assertThat(jdbc.queryForObject("select count(*) from nutrition_ingredient_choice", Long.class)).isZero();
+    }
+
+    // nutrition/T04 AC-4: the words find nothing, the name has a default food → that food is offered
+    @Test
+    void foodSearchOffersTheDefaultFoodWhenTheWordsFindNothing() throws Exception {
+        mvc.perform(get("/api/nutrition/foods").param("q", "crème fraîche"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].code").value(contains("19410")))
+                .andExpect(jsonPath("$.items[0].name").value("Crème 30% MG, épaisse, rayon frais"))
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1));
+        mvc.perform(get("/api/nutrition/foods").param("q", "Sucre semoule"))
+                .andExpect(jsonPath("$.items[*].code").value(contains("31016")));
+        mvc.perform(get("/api/nutrition/foods").param("q", "sucre semoule").param("page", "1"))
+                .andExpect(jsonPath("$.items", hasSize(0)))
+                .andExpect(jsonPath("$.totalItems").value(1));
+        // the words find foods: those, as before; no default food: nothing
+        mvc.perform(get("/api/nutrition/foods").param("q", "sucre"))
+                .andExpect(jsonPath("$.totalItems").value(org.hamcrest.Matchers.greaterThan(1)));
+        mvc.perform(get("/api/nutrition/foods").param("q", "pâte feuilletée maison zzz"))
+                .andExpect(jsonPath("$.totalItems").value(0));
+    }
+
+    // nutrition/T04 AC-5: « 1 cube » of stock counts one dehydrated stock cube (10 g, units.csv)
+    @Test
+    void aCubeOfStockCountsTheDehydratedStock() throws Exception {
+        composition("""
+                {"servings": 1, "ingredients": [
+                  {"quantity": 1, "unit": "cube", "name": "bouillon"},
+                  {"quantity": 2, "unit": "cubes", "name": "bouillon de boeuf"},
+                  {"quantity": 1, "unit": "l", "name": "bouillon"}]}
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ingredients[*].food.code").value(contains("11174", "11001", "25909")))
+                .andExpect(jsonPath("$.ingredients[*].matchedBy").value(everyItem(is("automatic"))))
+                .andExpect(jsonPath("$.ingredients[*].grams").value(contains(10, 20, 1000)))
+                .andExpect(jsonPath("$.ingredients[0].weight").value("estimated"))
+                // salt: 10 g × 56.4 + 20 g × 33 + 1000 g × 0.82, per 100 g = 5.64 + 6.6 + 8.2
+                .andExpect(jsonPath("$.total.salt.value").value(20.4));
+        // the cook's choice for the name still wins
+        mvc.perform(json(put("/api/nutrition/choices"), "{\"ingredient\": \"bouillon\", \"foodCode\": \"25970\"}"))
+                .andExpect(status().isOk());
+        composition("{\"servings\": 1, \"ingredients\": [{\"quantity\": 1, \"unit\": \"cube\", \"name\": \"bouillon\"}]}")
+                .andExpect(jsonPath("$.ingredients[0].food.code").value("25970"))
+                .andExpect(jsonPath("$.ingredients[0].matchedBy").value("chosen"));
     }
 
     /** The value of nutrient {@code n} of food {@code code}, read from the CSV without the application code. */

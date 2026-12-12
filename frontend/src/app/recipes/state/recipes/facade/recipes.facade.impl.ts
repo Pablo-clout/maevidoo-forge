@@ -5,6 +5,7 @@ import { draftFromReading } from '../data/recipes.mapper';
 import { RecipesRepository } from '../data/recipes.repository';
 import {
   ApiErrorCode,
+  PHOTO_UNREADABLE,
   PhotoChange,
   PhotoFailure,
   PhotoErrorField,
@@ -16,6 +17,7 @@ import {
   claudeMayRead,
   photoFailureOf,
   readingFailureOf,
+  saveOutcomeUnknown,
 } from '../model/recipes.model';
 import { DraftRecipe } from '../model/recipes.validators';
 import { RecipesStore } from '../store/recipes.store';
@@ -25,6 +27,41 @@ const FIRST_PAGE = 0;
 
 /** Failures of an add after which the recipe's photos are read again before anything else is offered. */
 const REREAD_AFTER: readonly PhotoFailure[] = ['network', 'server', 'full', 'recipeMissing'];
+
+/**
+ * The same picture as the one sent before: the same object, or the same file picked again from the
+ * device (a new File each time: same name, size, type and date).
+ */
+function samePicture(sent: Blob, picked: Blob): boolean {
+  if (sent === picked) return true;
+  return (
+    sent instanceof File &&
+    picked instanceof File &&
+    sent.name === picked.name &&
+    sent.size === picked.size &&
+    sent.type === picked.type &&
+    sent.lastModified === picked.lastModified
+  );
+}
+
+/**
+ * A photo is there that was not before the send. Ids rather than a count: a count misses a photo saved
+ * while another was deleted elsewhere. A photo added from another device meanwhile still reads as saved:
+ * the API does not say which photo a lost send became.
+ */
+function addedSince(before: ReadonlySet<number>, photos: readonly PhotoRef[]): boolean {
+  return photos.some((p) => !before.has(p.id));
+}
+
+/**
+ * What a catch received, as the project's error model: the repository only rejects with AppErrors, but
+ * anything else thrown on the way (a picture the canvas could not redraw) must not break a screen that
+ * reads `fields` — it reads as unanswered (status 0).
+ */
+function asAppError(error: unknown): AppError {
+  const known = error as Partial<AppError> | null;
+  return known && typeof known.status === 'number' && Array.isArray(known.fields) ? (error as AppError) : appError(HttpStatus.NoAnswer);
+}
 
 /** Coordination of the recipes domain: calls the repository, hands the outcome to the store. */
 @Injectable()
@@ -49,8 +86,17 @@ export class RecipesFacadeImpl extends RecipesFacade {
   private saveInProgress: number | null = null;
   private deleteInProgress: number | null = null;
   private photoInProgress: number | null = null;
-  /** An add whose outcome is unknown, and how many photos the recipe had before it. */
-  private unconfirmedAdd: { recipeId: number; count: number } | null = null;
+  /**
+   * An add whose outcome is unknown: the picture sent, and the ids of the photos the recipe had before it.
+   * Only a retry of that same picture looks first; it is forgotten when a screen opens or the photos are read again.
+   */
+  private unconfirmedAdd: { recipeId: number; before: ReadonlySet<number>; file: Blob } | null = null;
+  /**
+   * A creation whose outcome is unknown (no answer, server error): its `Idempotency-Key` and what it sent.
+   * The same input sent again (« Enregistrer » once more: a retry) reuses the key, so the API answers the
+   * recipe it may have created rather than a second one; another input, or a new screen, draws a new key.
+   */
+  private unconfirmedCreation: { key: string; sent: string } | null = null;
 
   readonly list = this.store.listItems;
   readonly statusList = computed(() => this.store.list().status);
@@ -119,6 +165,8 @@ export class RecipesFacadeImpl extends RecipesFacade {
 
   select(id: number): void {
     this.generation++;
+    this.unconfirmedAdd = null;
+    this.unconfirmedCreation = null;
     const signal = this.requestRecipe.next();
     this.store.forgetRecipe();
     this.store.start('recipe');
@@ -138,19 +186,33 @@ export class RecipesFacadeImpl extends RecipesFacade {
     this.saveInProgress = generation;
     this.store.start('save');
     try {
-      const recipe = target
-        ? await this.repository.edit(target.id, input, target.version)
-        : await this.repository.create(input);
+      const recipe = target ? await this.repository.edit(target.id, input, target.version) : await this.create(input, generation);
       if (generation !== this.generation) return null;
       this.store.succeed('save', recipe);
       this.store.succeed('recipe', recipe);
       return recipe;
     } catch (error) {
       if (generation !== this.generation) return null;
-      this.store.fail('save', error as AppError);
+      this.store.fail('save', asAppError(error));
       return null;
     } finally {
       if (this.saveInProgress === generation) this.saveInProgress = null;
+    }
+  }
+
+  /**
+   * POST of a new recipe with its `Idempotency-Key`: the key of the creation left unknown when the same
+   * input is sent again, else a new one. The key is kept while the outcome stays unknown.
+   */
+  private async create(input: RecipeInput, generation: number): Promise<Recipe> {
+    const sent = JSON.stringify(input);
+    const key = this.unconfirmedCreation?.sent === sent ? this.unconfirmedCreation.key : this.repository.creationKey();
+    this.unconfirmedCreation = null;
+    try {
+      return await this.repository.create(input, key);
+    } catch (error) {
+      if (generation === this.generation && saveOutcomeUnknown(asAppError(error))) this.unconfirmedCreation = { key, sent };
+      throw error;
     }
   }
 
@@ -162,8 +224,8 @@ export class RecipesFacadeImpl extends RecipesFacade {
     try {
       await this.repository.delete(id);
     } catch (error) {
-      if ((error as AppError).status !== HttpStatus.NotFound) {
-        if (generation === this.generation) this.store.fail('delete', error as AppError);
+      if (asAppError(error).status !== HttpStatus.NotFound) {
+        if (generation === this.generation) this.store.fail('delete', asAppError(error));
         return false;
       }
       // 404: someone removed it already — the outcome the person asked for.
@@ -178,14 +240,25 @@ export class RecipesFacadeImpl extends RecipesFacade {
 
   savePhoto(file: Blob): Promise<boolean> {
     return this.changePhotos('add', async (recipeId, photos) => {
-      // the last send's outcome is unknown (its answer lost, the card could not be re-read): look first
+      // « Retry » of a send whose outcome is unknown (its answer lost, the card could not be
+      // re-read): look first, so a photo saved after all is not sent twice. Another picture is
+      // simply sent: the one before stays as it is, saved or not. The same picture picked again
+      // from the device (a new File object) counts as « Retry ».
       const unknown = this.unconfirmedAdd;
-      if (unknown?.recipeId === recipeId) {
-        const fresh = await this.repository.read(recipeId);
-        this.unconfirmedAdd = null;
-        if (fresh.photos.length > unknown.count) return fresh.photos;
+      this.unconfirmedAdd = null;
+      if (unknown?.recipeId === recipeId && samePicture(unknown.file, file)) {
+        let fresh: Recipe;
+        try {
+          fresh = await this.repository.read(recipeId);
+        } catch (error) {
+          // still unreachable: the next retry looks again
+          this.unconfirmedAdd = unknown;
+          throw error;
+        }
+        if (addedSince(unknown.before, fresh.photos)) return fresh.photos;
       }
-      const image = await this.images.prepare(file);
+      // a picture the browser fails on in an unexpected way is one it could not read
+      const image = await this.images.prepare(file).catch(() => PHOTO_UNREADABLE);
       if (!(image instanceof Blob)) {
         // refused before sending, with the field code the API would give (or `unreadable`)
         throw appError(HttpStatus.BadRequest, ApiErrorCode.InvalidInput, [{ field: PhotoErrorField.File, code: image }]);
@@ -193,7 +266,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
       try {
         return await this.repository.addPhoto(recipeId, image);
       } catch (error) {
-        const saved = await this.reread(recipeId, photos.length, error as AppError);
+        const saved = await this.reread(recipeId, new Set(photos.map((p) => p.id)), file, asAppError(error));
         if (saved) return saved;
         throw error;
       }
@@ -203,21 +276,22 @@ export class RecipesFacadeImpl extends RecipesFacade {
   /**
    * After an add that failed in a way that may hide the truth (answer lost, server error, the
    * recipe full or gone from another device), the card takes the recipe's photos as they are now.
-   * Resolves those photos when, after a network or server failure, there are more than before the
-   * send (it was saved after all), else null. When they cannot be read, the next add looks before sending.
+   * Resolves those photos when, after a network or server failure, one of them was not there before
+   * the send (it was saved after all), else null. When they cannot be read, a retry of the same picture
+   * looks before sending.
    */
-  private async reread(recipeId: number, countBefore: number, error: AppError): Promise<readonly PhotoRef[] | null> {
+  private async reread(recipeId: number, before: ReadonlySet<number>, file: Blob, error: AppError): Promise<readonly PhotoRef[] | null> {
     const failure = photoFailureOf(error);
     if (!REREAD_AFTER.includes(failure)) return null;
     // only a lost answer can hide a saved photo; a refusal (10 photos, recipe gone) saved nothing
     const unknownOutcome = failure === 'network' || failure === 'server';
     try {
       const fresh = await this.repository.read(recipeId);
-      if (unknownOutcome && fresh.photos.length > countBefore) return fresh.photos;
+      if (unknownOutcome && addedSince(before, fresh.photos)) return fresh.photos;
       this.store.setPhotos(recipeId, fresh.photos);
     } catch {
       // still unreachable: « Retry » stays offered, and the retry looks before sending again
-      if (unknownOutcome) this.unconfirmedAdd = { recipeId, count: countBefore };
+      if (unknownOutcome) this.unconfirmedAdd = { recipeId, before, file };
     }
     return null;
   }
@@ -228,7 +302,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
         return await this.repository.coverPhoto(recipeId, photoId);
       } catch (error) {
         // deleted elsewhere: it leaves the card, and the failure says why
-        if ((error as AppError).code === ApiErrorCode.PhotoNotFound) this.store.setPhotos(recipeId, photos.filter((p) => p.id !== photoId));
+        if (asAppError(error).code === ApiErrorCode.PhotoNotFound) this.store.setPhotos(recipeId, photos.filter((p) => p.id !== photoId));
         throw error;
       }
     });
@@ -240,7 +314,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
         return await this.repository.deletePhoto(recipeId, photoId);
       } catch (error) {
         // already gone (deleted elsewhere): the outcome the person asked for
-        if ((error as AppError).code === ApiErrorCode.PhotoNotFound) return photos.filter((p) => p.id !== photoId);
+        if (asAppError(error).code === ApiErrorCode.PhotoNotFound) return photos.filter((p) => p.id !== photoId);
         throw error;
       }
     });
@@ -266,7 +340,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
       this.store.succeed('photo', change);
       return true;
     } catch (error) {
-      if (generation === this.generation) this.store.fail('photo', error as AppError);
+      if (generation === this.generation) this.store.fail('photo', asAppError(error));
       return false;
     } finally {
       if (this.photoInProgress === generation) this.photoInProgress = null;
@@ -288,7 +362,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
       this.photoSent = image;
       return await this.read(image, ReadingReader.Ollama, signal);
     } catch (error) {
-      if (!signal.aborted) this.store.fail('reading', error as AppError);
+      if (!signal.aborted) this.store.fail('reading', asAppError(error));
       return null;
     }
   }
@@ -303,7 +377,7 @@ export class RecipesFacadeImpl extends RecipesFacade {
     try {
       return await this.read(image, ReadingReader.Claude, signal);
     } catch (error) {
-      if (!signal.aborted) this.store.fail('reading', error as AppError);
+      if (!signal.aborted) this.store.fail('reading', asAppError(error));
       return null;
     }
   }
@@ -340,6 +414,8 @@ export class RecipesFacadeImpl extends RecipesFacade {
 
   reset(): void {
     this.generation++;
+    this.unconfirmedAdd = null;
+    this.unconfirmedCreation = null;
     this.requestReading.cancel();
     this.photoSent = null;
     this.requestList.cancel();

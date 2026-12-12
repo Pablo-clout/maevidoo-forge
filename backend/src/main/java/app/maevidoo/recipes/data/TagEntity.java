@@ -1,6 +1,7 @@
 package app.maevidoo.recipes.data;
 
 import app.maevidoo.common.data.TextFold;
+import app.maevidoo.recipes.api.RecipeInput;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
@@ -11,7 +12,7 @@ import jakarta.persistence.Embeddable;
 @Embeddable
 public record TagEntity(
         @Column(name = "name", length = RecipeEntity.TAG_LENGTH, nullable = false) String name,
-        @Column(name = "fold_key", length = RecipeEntity.TAG_LENGTH * 2, nullable = false) String foldKey) {
+        @Column(name = "fold_key", length = RecipeInput.TAG_FOLDED_MAX, nullable = false) String foldKey) {
 
     static TagEntity of(String name) {
         return new TagEntity(name, TextFold.fold(name));

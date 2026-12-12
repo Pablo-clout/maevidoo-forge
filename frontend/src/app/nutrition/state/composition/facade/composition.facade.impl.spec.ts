@@ -122,6 +122,19 @@ describe('CompositionFacadeImpl', () => {
     await vi.waitFor(() => expect(facade.statusFoods()).toBe('error'));
   });
 
+  // nutrition/T04 mend N3: a typed text the API would refuse (`required`) is not sent; the picker asks for a name
+  it('search: a text with no word outside its brackets is not sent and clears the foods', () => {
+    for (const typed of ['(T45)', '-', '()', '🍓', ' ( facultatif ) ', '\u0301']) {
+      facade.search(typed);
+      expect(facade.statusFoods()).toBe('idle');
+      expect(facade.foods()).toEqual([]);
+    }
+    expect(repository.searchFoods).not.toHaveBeenCalled();
+    repository.searchFoods.mockResolvedValueOnce([]);
+    facade.search('farine (T45)');
+    expect(repository.searchFoods.mock.calls[0][0]).toBe('farine (T45)');
+  });
+
   // AC-4
   it('save: keeps the choice, then computes again; remove does the same with DELETE', async () => {
     repository.read.mockResolvedValue(recipe(7));

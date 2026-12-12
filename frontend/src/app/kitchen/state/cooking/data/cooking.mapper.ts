@@ -3,6 +3,26 @@ import { AppError, appError } from '@app/shared-state/core';
 import { CookingRecipe } from '../model/cooking.model';
 import { RecipeDto } from './cooking.dto';
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const isNumberOrNull = (v: unknown) => v === null || typeof v === 'number';
+const isStringOrNull = (v: unknown) => v === null || typeof v === 'string';
+
+/** Whether an answer has the shape of the contract's recipe, for the fields the kitchen mode reads. */
+export function isRecipeDto(value: unknown): value is RecipeDto {
+  return (
+    isObject(value) &&
+    typeof value['id'] === 'number' &&
+    typeof value['title'] === 'string' &&
+    typeof value['servings'] === 'number' &&
+    Array.isArray(value['ingredients']) &&
+    value['ingredients'].every(
+      (i) => isObject(i) && isNumberOrNull(i['quantity']) && isStringOrNull(i['unit']) && typeof i['name'] === 'string',
+    ) &&
+    Array.isArray(value['steps']) &&
+    value['steps'].every((s) => isObject(s) && typeof s['text'] === 'string')
+  );
+}
+
 export function toCookingRecipe(dto: RecipeDto): CookingRecipe {
   return {
     id: dto.id,
@@ -20,9 +40,5 @@ export function toCookingRecipe(dto: RecipeDto): CookingRecipe {
 export function toAppError(error: unknown): AppError {
   if (!(error instanceof HttpErrorResponse)) return appError(0);
   const body: unknown = error.error;
-  const code =
-    typeof body === 'object' && body !== null && typeof (body as Record<string, unknown>)['code'] === 'string'
-      ? ((body as Record<string, unknown>)['code'] as string)
-      : null;
-  return appError(error.status, code);
+  return appError(error.status, isObject(body) && typeof body['code'] === 'string' ? body['code'] : null);
 }

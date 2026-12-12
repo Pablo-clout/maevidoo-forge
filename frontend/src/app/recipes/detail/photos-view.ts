@@ -41,6 +41,11 @@ import { LIMITS, PhotoFailure, PhotoRef, photoAddress } from '../state/recipes';
           <p>{{ 'detail.photos.sending' | transloco }}</p>
         </ui-message>
       }
+      @if (pickIgnored()) {
+        <ui-message variant="warning" announcement="status">
+          <p>{{ 'detail.photos.busy' | transloco }}</p>
+        </ui-message>
+      }
       @if (failureInSection(); as failure) {
         <ui-message variant="error" announcement="alert">
           <p>{{ sectionFailureKey(failure) | transloco: failureParams }}</p>
@@ -124,6 +129,8 @@ export class PhotosView {
   readonly retryable = input(false);
   /** The failure to show in the viewer, or null. */
   readonly failureInViewer = input<PhotoFailure | null>(null);
+  /** A picture chosen while another change of the photos ran was not added: a message says to choose it again. */
+  readonly pickIgnored = input(false);
 
   /** A picture was chosen in the phone's picker. */
   readonly picked = output<File>();

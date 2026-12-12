@@ -198,6 +198,14 @@ export type PhotoChange = 'add' | 'cover' | 'remove';
  */
 export type PhotoFailure = 'unreadable' | 'format' | 'tooLarge' | 'full' | 'photoMissing' | 'recipeMissing' | 'network' | 'server';
 
+/**
+ * Whether a failed save may have created the recipe all the same: no answer (network, timeout) or a
+ * server error (an answer the app could not read included). A 4xx answer is a refusal: nothing was created.
+ */
+export function saveOutcomeUnknown(error: { readonly status: number }): boolean {
+  return error.status === 0 || error.status >= 500;
+}
+
 /** Field and codes of a refused photo — the API's `errors[]`, plus `unreadable` (refused by the app before sending). */
 export const PhotoErrorField = { File: 'file', Photos: 'photos' } as const;
 export const PHOTO_UNREADABLE = 'unreadable';
@@ -250,6 +258,12 @@ export const READING_TIMEOUT_MS: Readonly<Record<ReadingReader, number>> = {
   ollama: 150_000,
   claude: 120_000,
 };
+
+/**
+ * The longest the app waits for any other request of the recipes API: past it, the request fails as
+ * unanswered (status 0, like the network), so the screen offers « Retry » rather than staying busy.
+ */
+export const REQUEST_TIMEOUT_MS = 30_000;
 
 /** Codes of a failed reading — the API's `code` of a 422 and a 503. */
 export const ReadingErrorCode = {

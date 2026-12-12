@@ -30,7 +30,8 @@ public final class RecipeReadingCleaner {
     }
 
     /**
-     * The draft within the limits: texts trimmed and cut to their maximum length, lists cut to their maximum,
+     * The draft within the limits: texts without control characters, trimmed and cut to their maximum length
+     * (a tag also until its folded key fits its column), lists cut to their maximum,
      * blank lines and nameless ingredients dropped, an empty unit null, a quantity out of range null and one
      * with more than 3 decimals rounded, servings outside 1..100 (or not whole) null, an unknown category null,
      * tags split at commas, cleaned and merged before the list is cut to its maximum.
@@ -115,7 +116,8 @@ public final class RecipeReadingCleaner {
                 continue;
             }
             for (String part : entry.split(RecipeValidator.TAG_SEPARATOR)) {
-                String tag = RecipeValidator.cleanTag(cut(RecipeValidator.cleanTag(part), RecipeValidator.TAG_MAX));
+                String tag = foldedFit(RecipeValidator.cleanTag(cut(RecipeValidator.cleanTag(
+                        InputText.withoutControls(part)), RecipeValidator.TAG_MAX)));
                 if (!tag.isEmpty()) {
                     kept.add(tag);
                 }
@@ -124,9 +126,24 @@ public final class RecipeReadingCleaner {
         return kept.stream().limit(RecipeValidator.TAGS_MAX).toList();
     }
 
-    /** Trimmed and cut to {@code max} characters; null when blank. */
+    /**
+     * A tag cut, from its end, until its folded key fits ({@link RecipeValidator#foldedFits}: a tag of hangul
+     * syllables folds longer than it is).
+     */
+    private static String foldedFit(String tag) {
+        String fitting = tag;
+        while (!RecipeValidator.foldedFits(fitting)) {
+            fitting = cut(fitting, fitting.length() - 1);
+        }
+        return InputText.trim(fitting);
+    }
+
+    /**
+     * Without the characters the API refuses (control characters, lone surrogate halves), trimmed and cut to
+     * {@code max} characters; null when blank.
+     */
     private static String text(String read, int max) {
-        String trimmed = InputText.trim(read);
+        String trimmed = InputText.trim(InputText.withoutControls(read));
         if (trimmed == null || trimmed.isEmpty()) {
             return null;
         }

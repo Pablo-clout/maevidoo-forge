@@ -65,6 +65,9 @@ export const FOODS: TableFood[] = [
   { code: '9532', name: 'Farine de seigle T85', per100: values(345, 9.82, 68.7, 0.93, 1.33, 0.15, 8, 0.005) },
   { code: '19033', name: 'Lait demi-écrémé (aliment moyen)', per100: values(47.5, 3.46, 4.97, 4.91, 1.55, 0.98, 0, 0.087) },
   { code: '22000', name: 'Oeuf cru', per100: values(140, 12.8, 0.06, 0.06, 9.83, 2.64, 0, 0.31) },
+  { code: '19410', name: 'Crème 30% MG, épaisse, rayon frais', per100: values(285, 2.32, 1.38, 1.38, 29.9, 19.5, 0, 0.065) },
+  { code: '25909', name: 'Bouillon de viande et légumes type pot-au-feu, prêt à consommer', per100: values(5.76, 0.53, 0.24, 0, 0.3, 0.13, 0, 0.82) },
+  { code: '11174', name: 'Bouillon de volaille, déshydraté', per100: values(193, 13, 17, 4, 8, 5, 0.5, 56.4) },
   {
     code: '11017',
     name: 'Sel blanc alimentaire, non iodé, non fluoré (marin, ignigène ou gemme)',
@@ -73,7 +76,18 @@ export const FOODS: TableFood[] = [
 ];
 
 /** default-foods.csv (its lines for these foods): ingredient → code. */
-const DEFAULT_FOODS: Record<string, string> = { farine: '9436', lait: '19033', oeuf: '22000', sel: '11017' };
+const DEFAULT_FOODS: Record<string, string> = {
+  farine: '9436',
+  lait: '19033',
+  oeuf: '22000',
+  sel: '11017',
+  'creme fraiche': '19410',
+  bouillon: '25909',
+};
+/** unit-foods.csv (its line for these foods): "ingredient|unit" → code — « 1 cube » of stock is the dehydrated stock. */
+const UNIT_FOODS: Record<string, string> = { 'bouillon|cube': '11174' };
+/** note-words.csv: a part of a bracket starting with one of these is a note, not a variant. */
+const NOTE_WORDS = ['facultatif', 'facultative', 'optionnel', 'optionnelle', 'environ', 'env', 'pour', 'selon', 'au goût', 'à volonté', 'si besoin', 'si nécessaire', 'de préférence'];
 /** pieces.csv (its line for these foods): grams of one piece. */
 const PIECES: Record<string, number> = { '22000': 50 };
 /** units.csv (a part of it): grams of one unit and whether that weight is exact. */
@@ -94,6 +108,7 @@ const UNITS: [string, number, boolean][] = [
   ['cuillère à café', 5, false],
   ['càc', 5, false],
   ['pincée', 0.5, false],
+  ['cube', 10, false],
 ];
 
 /** TextFold: lower case, no accents, œ → oe, æ → ae. */
@@ -121,16 +136,53 @@ function ingredientWords(name: string, keepBrackets = false): string[] {
   while (start < words.length - 1 && ARTICLES.has(words[start])) start++;
   return words.slice(start).map(singular);
 }
-/** The key of a choice (contract § Ingredient name key): the words in brackets are kept, « farine (T45) » ≠ « farine ». */
-export const keyOf = (name: string) => ingredientWords(name, true).join(' ');
 const clean = (name: string) => name.trim().replace(/\s+/g, ' ');
 const unitKey = (unit: string) => wordsOf(unit.replace(/\./g, '')).join(' ');
 const UNIT_BY_KEY = new Map(UNITS.map(([unit, grams, exact]) => [unitKey(unit), { grams, exact }]));
+const NOTES = NOTE_WORDS.map((note) => wordsOf(note).join(' '));
+/**
+ * A part of a bracket that is a note (NameWords): it starts with a note word, or it is a quantity followed by a unit
+ * (« 200 g », « 200g », « 1,5 l »).
+ */
+function isNote(part: string): boolean {
+  const words = split(part, true).map(singular);
+  if (NOTES.some((note) => words.slice(0, note.split(' ').length).join(' ') === note)) return true;
+  let unitAt = 0;
+  while (unitAt < words.length && /^\p{N}+$/u.test(words[unitAt])) unitAt++;
+  const glued = unitAt === words.length - 1 ? /^\p{N}+(\p{L}+)$/u.exec(words[unitAt]) : null;
+  if (glued && UNIT_BY_KEY.has(glued[1])) return true;
+  return unitAt > 0 && unitAt < words.length && UNIT_BY_KEY.has(words.slice(unitAt).join(' '));
+}
+/**
+ * The name without the notes of its brackets (a bracket split on its commas, not one between two digits; only the
+ * note parts go); empty when no word stands outside its brackets (contract § Ingredient name key).
+ */
+function withoutNotes(name: string): string {
+  if (split(name).length === 0) return '';
+  return name.replace(/\([^)]*\)?/g, (bracket) => {
+    const inner = bracket.slice(1, bracket.endsWith(')') ? -1 : undefined);
+    const kept = inner.split(/(?<!\p{N}),|,(?!\p{N})/u).filter((part) => !isNote(part));
+    return kept.length === 0 ? ' ' : ` (${kept.join(',')}) `;
+  });
+}
+/**
+ * The key of a choice (contract § Ingredient name key): the words in brackets are kept, « farine (T45) » ≠ « farine »,
+ * but not a note (« sel (facultatif) » = « sel », « sucre (glace, pour décorer) » = « sucre glace »); a name in
+ * brackets only has an empty key.
+ */
+export const keyOf = (name: string) => ingredientWords(withoutNotes(name), true).join(' ');
 
-/** The automatic match (contract § Matching, FoodMatcher): the default list, else a food whose words start with the name's. */
-function automatic(name: string): TableFood | null {
+const foodOf = (code: string | undefined) => FOODS.find((f) => f.code === code) ?? null;
+
+/**
+ * The automatic match (contract § Matching, FoodMatcher): the food of the unit for that name, the default list,
+ * else a food whose words start with the name's.
+ */
+function automatic(name: string, unit: string | null = null): TableFood | null {
   const words = ingredientWords(name);
   if (words.length === 0) return null;
+  const withUnit = unit ? foodOf(UNIT_FOODS[`${words.join(' ')}|${unitKey(unit)}`]) : null;
+  if (withUnit) return withUnit;
   const byDefault = DEFAULT_FOODS[words.join(' ')];
   if (byDefault) return FOODS.find((f) => f.code === byDefault) ?? null;
   const candidates = FOODS.filter((f) => {
@@ -160,21 +212,27 @@ function weigh(line: Line, food: TableFood | null, fallback: TableFood | null): 
 }
 
 function compose(body: { servings: number; ingredients: Line[] }, choices: Map<string, string>) {
-  const total = Object.fromEntries(NUTRIENTS.map((k) => [k, { value: 0, complete: true }])) as Record<Key, { value: number; complete: boolean }>;
+  const total = Object.fromEntries(NUTRIENTS.map((k) => [k, { value: 0, complete: true, known: false }])) as Record<
+    Key,
+    { value: number; complete: boolean; known: boolean }
+  >;
   let estimated = false;
   let counted = 0;
   const ingredients = body.ingredients.map((line) => {
     const chosen = FOODS.find((f) => f.code === choices.get(keyOf(line.name))) ?? null;
-    const matched = automatic(line.name);
+    const matched = automatic(line.name, line.unit);
     const food = chosen ?? matched;
-    const { grams, weight } = weigh(line, food, matched);
+    const { grams, weight } = weigh(line, food, automatic(line.name));
     if (food && grams !== null) {
       counted++;
       if (weight === 'estimated') estimated = true;
       for (const k of NUTRIENTS) {
         const per100 = food.per100[k];
         if (per100 === null) total[k].complete = false;
-        else total[k].value += (per100 * grams) / 100;
+        else {
+          total[k].value += (per100 * grams) / 100;
+          total[k].known = true;
+        }
       }
     }
     return {
@@ -188,15 +246,15 @@ function compose(body: { servings: number; ingredients: Line[] }, choices: Map<s
   });
   const round = (k: Key, v: number) => (k === 'energyKcal' ? Math.round(v) : Math.round(v * 10) / 10);
   const out = (divide: number) =>
-    Object.fromEntries(NUTRIENTS.map((k) => [k, { value: round(k, total[k].value / divide), complete: total[k].complete }]));
+    Object.fromEntries(NUTRIENTS.map((k) => [k, { value: round(k, total[k].value / divide), complete: total[k].complete, known: total[k].known }]));
   return { servings: body.servings, total: out(1), perServing: out(body.servings), ingredients, estimated, uncounted: ingredients.length - counted };
 }
 
-/** The food search (contract § Food search, as amended). */
+/** The food search (contract § Food search, as amended): nothing found → the default food of `q`, if any. */
 function search(q: string): { code: string; name: string }[] | null {
   const words = ingredientWords(q);
   if (words.length === 0) return null;
-  return FOODS.filter((f) => words.every((w) => fold(f.name).includes(w)))
+  const found = FOODS.filter((f) => words.every((w) => fold(f.name).includes(w)))
     .sort(
       (a, b) =>
         (fold(a.name).startsWith(words[0]) ? 0 : 1) - (fold(b.name).startsWith(words[0]) ? 0 : 1) ||
@@ -204,6 +262,8 @@ function search(q: string): { code: string; name: string }[] | null {
         Number(a.code) - Number(b.code),
     )
     .map((f) => ({ code: f.code, name: f.name }));
+  const byDefault = foodOf(DEFAULT_FOODS[words.join(' ')]);
+  return found.length === 0 && byDefault ? [{ code: byDefault.code, name: byDefault.name }] : found;
 }
 
 /**
@@ -247,13 +307,16 @@ export async function simulateApi(page: Page, start: Recipe[] = []) {
     }
     if (call === 'choices' && request.method() === 'PUT') {
       const body = request.postDataJSON() as { ingredient: string; foodCode: string };
-      const food = FOODS.find((f) => f.code === body.foodCode);
-      if (!food) return route.fulfill(problem(400, 'invalid_input'));
-      choices.set(keyOf(body.ingredient), food.code);
-      return route.fulfill({ json: { ingredient: clean(body.ingredient), food: { code: food.code, name: food.name } } });
+      const chosen = foodOf(body.foodCode);
+      // a name with an empty key (« (facultatif) ») is required, as an unknown food is a format error
+      if (!chosen || !keyOf(body.ingredient)) return route.fulfill(problem(400, 'invalid_input'));
+      choices.set(keyOf(body.ingredient), chosen.code);
+      return route.fulfill({ json: { ingredient: clean(body.ingredient), food: { code: chosen.code, name: chosen.name } } });
     }
     if (call === 'choices' && request.method() === 'DELETE') {
-      choices.delete(keyOf(url.searchParams.get('ingredient') ?? ''));
+      const key = keyOf(url.searchParams.get('ingredient') ?? '');
+      if (!key) return route.fulfill(problem(400, 'invalid_input'));
+      choices.delete(key);
       return route.fulfill({ status: 204 });
     }
     return route.fulfill(problem(400, 'unreadable_request'));

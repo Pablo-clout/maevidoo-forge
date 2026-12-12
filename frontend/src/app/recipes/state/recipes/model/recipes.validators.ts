@@ -23,7 +23,7 @@ export interface DraftRecipe {
 /**
  * A field error on the rows **as displayed**: `field` = "title", "servings", "category", "tags",
  * "ingredients", "steps", "ingredients[2].name", "steps[0].text" — the index is the row the person sees.
- * The tags are one field: an error on one of them (`tags[1]` from the API) shows under it.
+ * The tags are one field: an error on one of them (`tags[1]` from the API, index kept) shows under it.
  */
 export interface ErrorInput {
   readonly field: string;
@@ -40,7 +40,25 @@ export type ResultValidation =
   | { readonly valid: true; readonly input: RecipeInput; readonly match: Match }
   | { readonly valid: false; readonly errors: readonly ErrorInput[] };
 
+/** Tab, line feed, carriage return: the only control characters a text may hold. */
+const ALLOWED_CONTROLS: ReadonlySet<number> = new Set([0x09, 0x0a, 0x0d]);
+
 const QUANTITY_PATTERN = /^(\d+([.,]\d*)?|[.,]\d+)$/;
+
+/**
+ * Whether a name or a unit holds only characters the API accepts (`format` otherwise): no control
+ * character but tab, carriage return and line feed (as `InputText.isText`), and no lone half of a
+ * surrogate pair. Pasted text can hold one.
+ */
+export function isText(text: string): boolean {
+  for (const character of text) {
+    // a lone surrogate half comes out of the iteration alone; a pair comes out whole (above U+FFFF)
+    const code = character.codePointAt(0) ?? 0;
+    const control = (code < 0x20 && !ALLOWED_CONTROLS.has(code)) || (code >= 0x7f && code <= 0x9f);
+    if (control || (code >= 0xd800 && code <= 0xdfff)) return false;
+  }
+  return true;
+}
 
 /** Reads a typed quantity ("0,5" or "0.5"); empty → null. */
 export function readQuantity(text: string): { value: number | null } | { code: FieldErrorCode } {
@@ -102,9 +120,11 @@ export function validateInput(draft: DraftRecipe): ResultValidation {
     if ('code' in quantity) errors.push({ field: `ingredients[${i}].quantity`, code: quantity.code });
     const unit = line.unit.trim();
     if (unit.length > LIMITS.unit) errors.push({ field: `ingredients[${i}].unit`, code: FieldErrorCode.TooLong });
+    else if (!isText(unit)) errors.push({ field: `ingredients[${i}].unit`, code: FieldErrorCode.Format });
     const name = line.name.trim();
     if (!name) errors.push({ field: `ingredients[${i}].name`, code: FieldErrorCode.Required });
     else if (name.length > LIMITS.name) errors.push({ field: `ingredients[${i}].name`, code: FieldErrorCode.TooLong });
+    else if (!isText(name)) errors.push({ field: `ingredients[${i}].name`, code: FieldErrorCode.Format });
     ingredients.push({ quantity: 'value' in quantity ? quantity.value : null, unit: unit || null, name });
     linesIngredients.push(i);
   });
@@ -148,12 +168,15 @@ export function validateInput(draft: DraftRecipe): ResultValidation {
 export function toDisplayedLines(errors: readonly ErrorInput[], match: Match): ErrorInput[] {
   return errors.map(({ field, code }) => ({
     code,
-    field: field.replace(/^tags\[\d+\]$/, 'tags').replace(/^(ingredients|steps)\[(\d+)\]/, (all, list: 'ingredients' | 'steps', i: string) => {
+    field: field.replace(/^(ingredients|steps)\[(\d+)\]/, (all, list: 'ingredients' | 'steps', i: string) => {
       const displayed = match[list][Number(i)];
       return displayed === undefined ? all : `${list}[${displayed}]`;
     }),
   }));
 }
+
+/** The field of one tag in a server error (`tags[1]`): shown under the tags field. */
+export const TAG_ENTRY = /^tags\[\d+\]$/;
 
 /** An empty ingredient row. */
 export const EMPTY_INGREDIENT_LINE: LineIngredient = { quantity: '', unit: '', name: '' };

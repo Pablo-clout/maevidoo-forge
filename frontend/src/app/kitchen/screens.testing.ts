@@ -12,9 +12,14 @@ import { CookingFacade, CookingFacadeMock, CookingMockState, CookingRecipe, prov
 @Component({ template: '' })
 class Card {}
 
+/** Stands for the list of recipes (another area): the page before the card. */
+@Component({ template: '' })
+class List {}
+
 /** The kitchen route, with the container loaded eagerly (no route-level domain). */
 const ROUTES: Routes = [
   { path: 'cook/:id', component: CookContainer },
+  { path: 'recipes', component: List },
   { path: 'recipes/:id', component: Card },
 ];
 
@@ -25,6 +30,9 @@ export async function open<T>(url: string, type: Type<T>, state: Partial<Cooking
     providers: [provideRouter(ROUTES, withComponentInputBinding()), provideCookingDomainMock(state)],
   });
   const facade = TestBed.inject(CookingFacade) as CookingFacadeMock;
+  // the app's first navigation sets this up; the harness does not: without it the router would not
+  // follow the history's Back (popstate)
+  TestBed.inject(Router).setUpLocationChangeListener();
   const harness = await RouterTestingHarness.create();
   const screen = await harness.navigateByUrl(url, type);
   await harness.fixture.whenStable();

@@ -12,8 +12,9 @@ import {
   NutrientUnit,
   NutritionRecipe,
   Weight,
-  hasIncomplete,
   isCounted,
+  isGramUnit,
+  isUnknown,
 } from '../state/composition';
 
 /** How a value is written: kcal to the unit, grams always to 0.1 (the API's rounding: "1,0 g" beside "1,4 g"), the French way. */
@@ -22,8 +23,6 @@ const FORMATS: Record<NutrientUnit, Intl.NumberFormat> = {
   g: new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
 };
 const GRAMS = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
-/** Units that already say the weight in grams: an exact weight equal to the line is not written twice. */
-const GRAM_UNITS = new Set(['g', 'gr', 'gramme', 'grammes']);
 
 /**
  * The Transloco key of the weight shown for an ingredient, or null when the line already says it
@@ -35,7 +34,7 @@ function weightKey(counted: IngredientComposition, line: Ingredient | undefined)
   }
   if (counted.weight === Weight.Estimated) return 'nutrition.weight.estimated';
   const sameAsLine =
-    !!line && line.quantity !== null && GRAM_UNITS.has((line.unit ?? '').trim().toLowerCase()) && Math.round(line.quantity) === counted.grams;
+    !!line && line.quantity !== null && isGramUnit(line.unit) && Math.round(line.quantity) === counted.grams;
   return sameAsLine ? null : 'nutrition.weight.exact';
 }
 
@@ -46,6 +45,8 @@ interface ValueRow {
   readonly unit: NutrientUnit;
   readonly value: string;
   readonly complete: boolean;
+  /** No data at all for it: written "—" (unknown), without the asterisk of an incomplete value. */
+  readonly unknown: boolean;
   readonly part: boolean;
 }
 
@@ -61,7 +62,8 @@ interface IngredientRow {
 
 /**
  * The nutrition screen of a recipe (presentational): its values per serving or for the whole recipe
- * (a toggle), in large text; an asterisk on an incomplete value and its note; a sentence when weights
+ * (a toggle), in large text; an asterisk on an incomplete value and its note, "—" for a value with no
+ * data at all; a sentence when weights
  * are estimated or ingredients not counted; the table's source; then each ingredient with the food
  * and the weight counted — pressing one asks to change its food (`openIngredient`, its index).
  */
@@ -115,8 +117,13 @@ interface IngredientRow {
                 <div class="value" [class.value--part]="row.part" [class.value--energy]="row.unit === 'kcal'">
                   <dt>{{ row.label | transloco }}</dt>
                   <dd>
-                    {{ 'nutrition.units.' + row.unit | transloco: { value: row.value } }}
-                    @if (!row.complete) {
+                    @if (row.unknown) {
+                      <span aria-hidden="true">{{ 'nutrition.unknownValue' | transloco }}</span>
+                      <span class="visuellement-cache">{{ 'nutrition.unknownValueLabel' | transloco }}</span>
+                    } @else {
+                      {{ 'nutrition.units.' + row.unit | transloco: { value: row.value } }}
+                    }
+                    @if (!row.complete && !row.unknown) {
                       <span class="mark" aria-hidden="true">{{ 'nutrition.incompleteMark' | transloco }}</span>
                       <span class="visuellement-cache">({{ 'nutrition.incompleteValue' | transloco }})</span>
                     }
@@ -194,10 +201,6 @@ export class NutritionView {
     const composition = this.composition();
     return composition ? (this.whole() ? composition.total : composition.perServing) : null;
   });
-  protected readonly incomplete = computed(() => {
-    const nutrients = this.nutrients();
-    return nutrients ? hasIncomplete(nutrients) : false;
-  });
   protected readonly rows = computed<ValueRow[]>(() => {
     const nutrients = this.nutrients();
     if (!nutrients) return [];
@@ -207,9 +210,12 @@ export class NutritionView {
       unit: row.unit,
       value: FORMATS[row.unit].format(nutrients[row.key].value),
       complete: nutrients[row.key].complete,
+      unknown: isUnknown(nutrients[row.key]),
       part: row.part,
     }));
   });
+  /** The note of the asterisk: only when a value carries one (an unknown value carries none). */
+  protected readonly incomplete = computed(() => this.rows().some((row) => !row.complete && !row.unknown));
   protected readonly ingredients = computed<IngredientRow[]>(() => {
     const lines = this.recipe().ingredients;
     return (this.composition()?.ingredients ?? []).map((counted, i) => ({

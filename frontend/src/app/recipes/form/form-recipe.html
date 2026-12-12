@@ -1,7 +1,7 @@
 <form
   class="form"
   novalidate
-  [attr.inert]="locked() ? '' : null"
+  [attr.inert]="frozen() ? '' : null"
   [attr.aria-busy]="locked() ? 'true' : null"
   (submit)="$event.preventDefault()"
 >
@@ -134,7 +134,8 @@
       }
     </ui-message>
   }
-  <ui-button [fullWidth]="true" [disabled]="locked()" (press)="abandon.emit()">{{ 'form.cancel' | transloco }}</ui-button>
+  <!-- not while a save runs: its outcome is shown first (a recipe created is opened, never left behind) -->
+  <ui-button [fullWidth]="true" [disabled]="locked() || sendInProgress()" (press)="abandon.emit()">{{ 'form.cancel' | transloco }}</ui-button>
   <ui-button [fullWidth]="true" variant="main" [busy]="sendInProgress()" [disabled]="locked()" (press)="submit()">{{
     (sendInProgress() ? 'form.saving' : 'form.save') | transloco
   }}</ui-button>
@@ -142,8 +143,8 @@
 
 <ui-dialog-confirmation
   [open]="dialogExit()"
-  [title]="'form.exit.title' | transloco"
-  [text]="'form.exit.text' | transloco"
+  [title]="(exitMaybeSaved() ? 'form.exit.maybeSaved.title' : 'form.exit.title') | transloco"
+  [text]="(exitMaybeSaved() ? 'form.exit.maybeSaved.text' : 'form.exit.text') | transloco"
   [labelCancel]="'form.exit.stay' | transloco"
   [labelConfirm]="'form.exit.leave' | transloco"
   variant="danger"

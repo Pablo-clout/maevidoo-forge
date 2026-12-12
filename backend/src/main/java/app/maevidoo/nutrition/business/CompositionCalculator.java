@@ -32,8 +32,11 @@ final class CompositionCalculator {
     record Counted(CiqualFood food, BigDecimal grams) {
     }
 
-    /** The exact sums, and the nutrients that a counted food has no value for. */
-    record Totals(Map<Nutrient, BigDecimal> sums, Set<Nutrient> incomplete) {
+    /**
+     * The exact sums, the nutrients that a counted food has no value for, and those that at least one counted food
+     * has a value for.
+     */
+    record Totals(Map<Nutrient, BigDecimal> sums, Set<Nutrient> incomplete, Set<Nutrient> known) {
 
         /** The amounts divided by {@code divisor} (1 for the whole recipe), then rounded. */
         Nutrients divideBy(int divisor) {
@@ -45,13 +48,14 @@ final class CompositionCalculator {
 
         private Amount amount(Nutrient nutrient, int divisor) {
             BigDecimal value = sums.get(nutrient).divide(BigDecimal.valueOf(divisor), scale(nutrient), ROUNDING);
-            return new Amount(value, !incomplete.contains(nutrient));
+            return new Amount(value, !incomplete.contains(nutrient), known.contains(nutrient));
         }
     }
 
     static Totals sum(List<Counted> counted) {
         Map<Nutrient, BigDecimal> sums = new EnumMap<>(Nutrient.class);
         Set<Nutrient> incomplete = EnumSet.noneOf(Nutrient.class);
+        Set<Nutrient> known = EnumSet.noneOf(Nutrient.class);
         for (Nutrient nutrient : Nutrient.values()) {
             BigDecimal sum = BigDecimal.ZERO;
             for (Counted c : counted) {
@@ -59,12 +63,13 @@ final class CompositionCalculator {
                 if (per100g.isEmpty()) {
                     incomplete.add(nutrient);
                 } else {
+                    known.add(nutrient);
                     sum = sum.add(per100g.get().multiply(c.grams()).movePointLeft(PER_100_G));
                 }
             }
             sums.put(nutrient, sum);
         }
-        return new Totals(sums, incomplete);
+        return new Totals(sums, incomplete, known);
     }
 
     /** The weight given back for a line: rounded to the gram. */

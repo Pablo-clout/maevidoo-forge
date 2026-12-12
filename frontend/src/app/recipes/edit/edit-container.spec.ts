@@ -111,6 +111,27 @@ describe('Edit a recipe', () => {
     expect(dialogOpen(root)).toBeNull();
   });
 
+  // recipes/T04 AC-4: nothing typed while a save runs can be lost by its answer
+  it('while sending, the fields are locked; a conflict unlocks them with what was typed', async () => {
+    const { root, facade, save, stable } = await edit();
+    const form = () => root.querySelector('form')!;
+    let end!: (r: null) => void;
+    facade.responseSave = () => {
+      facade.statusSave.set('loading');
+      return new Promise((ok) => (end = ok));
+    };
+    field(root, T.title).type('Crêpes fines');
+    await stable();
+    await save();
+    expect(form().hasAttribute('inert')).toBe(true);
+    facade.errorSave.set(appError(409, 'stale_version'));
+    facade.statusSave.set('error');
+    end(null);
+    await stable();
+    expect(form().hasAttribute('inert')).toBe(false);
+    expect(field(root, T.title).value()).toBe('Crêpes fines');
+  });
+
   it('Cancel goes back to the card (asking first when something changed)', async () => {
     const { root, router, stable } = await edit();
     button(root, text('form.cancel')).press();

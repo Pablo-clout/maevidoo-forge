@@ -38,6 +38,7 @@ import {
   RecipeInput,
   validateInput,
   toDisplayedLines,
+  TAG_ENTRY,
 } from '../state/recipes';
 import { Text, messageOfField } from './messages';
 
@@ -52,6 +53,15 @@ interface EditedStepLine {
   readonly key: number;
   readonly text: WritableSignal<string>;
 }
+
+/** An error shown under a field, and what the field held when it was found: changing it hides the error. */
+interface ShownError {
+  readonly error: ErrorInput;
+  readonly value: string;
+}
+
+/** The value of a field whose row was removed: never equal to what the row held. */
+const ROW_GONE = '\u0000gone';
 
 let next = 0;
 const ingredient = (quantity = '', unit = '', name = ''): EditedIngredientLine => ({
@@ -82,6 +92,7 @@ export class FormRecipe {
   readonly initialValue = input.required<DraftRecipe>();
   /** Field errors of a 400, with the indexes of the arrays sent. */
   readonly serverErrors = input<readonly ErrorInput[]>([]);
+  /** A save is running: the fields are locked (inert) until it ends, so nothing typed meanwhile is lost. */
   readonly sendInProgress = input(false);
   /** A message about the last save, shown above the buttons and announced. */
   readonly message = input<Text | null>(null);
@@ -109,8 +120,19 @@ export class FormRecipe {
   protected readonly tags = signal<readonly string[]>([]);
   protected readonly ingredients = signal<readonly EditedIngredientLine[]>([]);
   protected readonly steps = signal<readonly EditedStepLine[]>([]);
-  protected readonly errors = signal<ReadonlyMap<string, ErrorInput>>(new Map());
+  /** The errors found by the last check, by field key ("title", "i<row key>.name"…), each with the value it was found on. */
+  private readonly found = signal<ReadonlyMap<string, ShownError>>(new Map());
+  /**
+   * The errors shown: those found whose field still holds the value they were found on. An error goes as
+   * soon as its field is changed (the person is correcting it); the others stay until the next check.
+   */
+  protected readonly errors = computed<ReadonlyMap<string, ShownError>>(() => {
+    const found = this.found();
+    return new Map([...found].filter(([key, { value }]) => this.valueOf(key) === value));
+  });
   protected readonly dialogExit = signal(false);
+  /** The question to leave says the recipe may already be saved (a creation whose outcome is unknown). */
+  protected readonly exitMaybeSaved = signal(false);
   protected readonly dialogReload = signal(false);
 
   private readonly draft = computed<DraftRecipe>(() => {
@@ -137,7 +159,12 @@ export class FormRecipe {
   /** Whether what is typed differs from what the form started from. */
   readonly edited = computed(() => JSON.stringify(this.draft()) !== this.start());
   /** Set after a successful save: leaving no longer asks. */
-  private releases = false;
+  private readonly released = signal(false);
+  /**
+   * Nothing can be typed or changed: while a photo is read, while a save runs, and once it succeeded
+   * until the screen is left — a change made then would be dropped by the answer without a word.
+   */
+  protected readonly frozen = computed(() => this.locked() || this.sendInProgress() || this.released());
 
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
@@ -173,9 +200,13 @@ export class FormRecipe {
     });
   }
 
-  /** Asks "Leave without saving?"; resolves true when the person leaves. */
-  confirmExit(): Promise<boolean> {
+  /**
+   * Asks "Leave without saving?" — or, with `maybeSaved` (a save whose outcome is unknown: no answer,
+   * a server error), says the recipe may already be saved; resolves true when the person leaves.
+   */
+  confirmExit(maybeSaved = false): Promise<boolean> {
     this.resolveExit?.(false);
+    this.exitMaybeSaved.set(maybeSaved);
     this.dialogExit.set(true);
     return new Promise((resolve) => (this.resolveExit = resolve));
   }
@@ -194,12 +225,12 @@ export class FormRecipe {
 
   /** After a successful save: leaving no longer asks. */
   release(): void {
-    this.releases = true;
+    this.released.set(true);
   }
 
   /** Whether leaving now would lose what was typed. */
   hasChanges(): boolean {
-    return !this.releases && this.edited();
+    return !this.released() && this.edited();
   }
 
   protected answerExit(leave: boolean): void {
@@ -221,7 +252,7 @@ export class FormRecipe {
   }
 
   protected textError(key: string): string | null {
-    const error = this.errors().get(key);
+    const error = this.errors().get(key)?.error;
     if (!error) return null;
     const { key: keyText, params = {} } = messageOfField(error);
     const translated = Object.fromEntries(
@@ -266,7 +297,7 @@ export class FormRecipe {
       this.displayErrors(result.errors);
       return;
     }
-    this.errors.set(new Map());
+    this.found.set(new Map());
     this.match = result.match;
     this.save.emit(result.input);
   }
@@ -278,29 +309,55 @@ export class FormRecipe {
     this.tags.set([...draft.tags]);
     this.ingredients.set(draft.ingredients.map((l) => ingredient(l.quantity, l.unit, l.name)));
     this.steps.set(draft.steps.map((t) => step(t)));
-    this.errors.set(new Map());
+    this.found.set(new Map());
     this.match = null;
     this.start.set(JSON.stringify(this.draft()));
   }
 
   /** Errors on displayed rows, keyed by the rows' stable keys; focus goes to the first one. */
   private displayErrors(errors: readonly ErrorInput[]): void {
-    const byKey = new Map<string, ErrorInput>();
+    const byKey = new Map<string, ShownError>();
     for (const error of errors) {
       const key = this.fieldKey(error.field);
-      if (key && !byKey.has(key)) byKey.set(key, error);
+      if (key && !byKey.has(key)) byKey.set(key, { error, value: untracked(() => this.valueOf(key)) });
     }
-    this.errors.set(byKey);
+    this.found.set(byKey);
     afterNextRender(() => this.focusFirstError(), { injector: this.injector });
   }
 
-  /** "ingredients[2].name" → "i<row key>.name"; null when no displayed field matches. */
+  /** "ingredients[2].name" → "i<row key>.name", "tags[1]" → "tags"; null when no displayed field matches. */
   private fieldKey(field: string): string | null {
     if (['title', 'servings', 'category', 'tags', 'ingredients', 'steps'].includes(field)) return field;
+    // the tags are one field: an error on one of them (`tags[1]` from the API) shows under it
+    if (TAG_ENTRY.test(field)) return 'tags';
     const m = /^(ingredients|steps)\[(\d+)\]\.(quantity|unit|name|text)$/.exec(field);
     if (!m) return null;
     const line = (m[1] === 'ingredients' ? this.ingredients() : this.steps())[Number(m[2])];
     return line ? `${m[1] === 'ingredients' ? 'i' : 'e'}${line.key}.${m[3]}` : null;
+  }
+
+  /** What the field of an error key holds now, as text (a list as JSON); a removed row's never matches. */
+  private valueOf(key: string): string {
+    switch (key) {
+      case 'title':
+        return this.title();
+      case 'servings':
+        return this.servings();
+      case 'category':
+        return this.category();
+      case 'tags':
+        return JSON.stringify(this.tags());
+      case 'ingredients':
+        return JSON.stringify(this.draft().ingredients);
+      case 'steps':
+        return JSON.stringify(this.draft().steps);
+    }
+    const m = /^([ie])(\d+)\.(quantity|unit|name|text)$/.exec(key);
+    if (!m) return ROW_GONE;
+    const row = Number(m[2]);
+    if (m[1] === 'e') return this.steps().find((l) => l.key === row)?.text() ?? ROW_GONE;
+    const line = this.ingredients().find((l) => l.key === row);
+    return line ? line[m[3] as 'quantity' | 'unit' | 'name']() : ROW_GONE;
   }
 
   private focusFirstError(): void {

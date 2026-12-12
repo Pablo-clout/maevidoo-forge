@@ -75,7 +75,9 @@ export abstract class RecipesFacade {
   /**
    * Creates the recipe, or changes it when `target` is given. Resolves with the recipe saved, or
    * null when it failed (see `errorSave`), a save of the same screen was already running
-   * (no double send), or a screen opened since (`select`, `reset`) abandoned it.
+   * (no double send), or a screen opened since (`select`, `reset`) abandoned it. A creation carries an
+   * `Idempotency-Key`: after one whose outcome stayed unknown (no answer, server error), the same input
+   * saved again (« Retry ») sends the same key, so a recipe created after all is answered, not doubled.
    */
   abstract save(input: RecipeInput, target?: TargetEdit): Promise<Recipe | null>;
   /**
@@ -87,7 +89,9 @@ export abstract class RecipesFacade {
    * Adds a photo to the recipe opened: the picture is redrawn (JPEG, ≤ 1600 px, orientation applied)
    * and sent; the recipe's photos become those the API answers. Resolves true when added, false when
    * it failed (see `failurePhoto`), a change of the photos was already running (a double choice sends
-   * once), or a screen opened since abandoned it.
+   * once), or a screen opened since abandoned it. After an add whose outcome stayed unknown, the
+   * same picture given again (« Retry », or the same file picked again: same name, size, type and date)
+   * first reads the recipe and is not sent when a photo not there before the send is found.
    */
   abstract savePhoto(file: Blob): Promise<boolean>;
   /** Makes a photo of the recipe opened its cover (first). Same outcome rules as `savePhoto`. */

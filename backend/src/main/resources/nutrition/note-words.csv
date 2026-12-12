@@ -1,0 +1,20 @@
+# Words that make a bracket of an ingredient name a note, not a variant (nutrition/T04, Pablo, 2026-12-06):
+# "beurre (pour le moule)", "sel (facultatif)", "farine (environ 200 g)" share the choice of "beurre", "sel", "farine",
+# while "farine (T45)" stays a variant. A bracket is split on its commas; a part is a note when it starts with one of
+# these (several words: in a row) or is a quantity followed by a unit of units.csv ("200 g", "1 c. à soupe"); any other
+# part stays ("sucre (glace, pour décorer)" keeps "glace"; "farine (T45 de préférence)" stays whole).
+# note: written as a cook would; compared folded (case, accents), plural s/x ignored.
+note
+facultatif
+facultative
+optionnel
+optionnelle
+environ
+env
+pour
+selon
+au goût
+à volonté
+si besoin
+si nécessaire
+de préférence

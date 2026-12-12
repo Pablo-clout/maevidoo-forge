@@ -16,7 +16,7 @@ import { FocusArrival } from '../../core/navigation/focus-arrival';
 import { TitleDocument } from '../../core/navigation/document-title';
 import { ArrivalFocus, focusOnArrival, idFrom, openingOf } from '../../core/opening/opening';
 import { OpeningStates, OpeningTexts } from '../../core/opening/opening-states';
-import { Choice, CompositionFacade, Food, searchText } from '../state/composition';
+import { Choice, CompositionFacade, Food, prefillText } from '../state/composition';
 import { FoodPicker } from './food-picker';
 import { NutritionView } from './nutrition-view';
 
@@ -63,7 +63,7 @@ type Attempt = { readonly save: Choice } | { readonly remove: string };
         [query]="query()"
         [foods]="facade.foods()"
         [statusFoods]="facade.statusFoods()"
-        [saving]="facade.statusChoice() === 'loading'"
+        [saving]="saving()"
         [savingCode]="savingCode()"
         [failed]="failed() !== null"
         (queryChange)="type($event)"
@@ -94,6 +94,20 @@ export class NutritionContainer {
   protected readonly whole = signal(false);
   /** The index of the ingredient whose food picker is open, or null. */
   private readonly pickedIndex = signal<number | null>(null);
+  /**
+   * Counts the openings and closings of a picker: a save sent from one picker acts on it only, never on a
+   * picker opened after it was closed (nutrition/T04 AC-6).
+   */
+  private readonly pickerSession = signal(0);
+  /** The picker session whose change of food is being sent (or waits its turn), or null. */
+  private readonly savingFor = signal<number | null>(null);
+  /** "Saving…" and the busy food belong to the picker that sent the change, never to one opened after it. */
+  protected readonly saving = computed(() => this.savingFor() === this.pickerSession());
+  /**
+   * The changes of food are sent one after another (the facade takes one at a time): a pick made in a second
+   * picker while the first one's is still being saved waits for it, then is sent (nutrition/T04 mend N4).
+   */
+  private queue: Promise<unknown> = Promise.resolve();
   protected readonly query = signal('');
   protected readonly failed = signal<Attempt | null>(null);
   /** The food being saved (null while going back to the automatic choice). */
@@ -151,8 +165,9 @@ export class NutritionContainer {
   }
 
   /**
-   * Opens the food picker of an ingredient, searched at once with its name. The foods of a previous
-   * search are dropped first: they belong to another ingredient and must never be pressed for this one.
+   * Opens the food picker of an ingredient, searched at once with its name — or not searched when the
+   * API would refuse its name (« (facultatif) »). The foods of a previous search are dropped first: they
+   * belong to another ingredient and must never be pressed for this one.
    */
   protected openPicker(index: number): void {
     const ingredient = this.facade.composition()?.ingredients[index];
@@ -160,8 +175,9 @@ export class NutritionContainer {
     this.cancelSearch();
     this.facade.search('');
     this.failed.set(null);
+    this.pickerSession.update((n) => n + 1);
     this.pickedIndex.set(index);
-    this.query.set(searchText(ingredient.name));
+    this.query.set(prefillText(ingredient.name));
     this.facade.search(this.query());
   }
 
@@ -170,6 +186,7 @@ export class NutritionContainer {
     const index = this.pickedIndex();
     this.cancelSearch();
     if (index !== null) this.facade.search(''); // drops the foods found and a search in flight
+    this.pickerSession.update((n) => n + 1);
     this.pickedIndex.set(null);
     this.failed.set(null);
     if (refocus && index !== null) {
@@ -202,12 +219,22 @@ export class NutritionContainer {
     if (attempt) void this.send(attempt);
   }
 
-  /** Sends a change of food; kept → the panel closes; failed → it stays open with "Retry". */
+  /**
+   * Sends a change of food, after the one of another picker still in flight; kept → the panel closes;
+   * failed → it stays open with "Retry". One change at a time per picker: a press meanwhile is ignored.
+   */
   private async send(attempt: Attempt): Promise<void> {
-    if (this.facade.statusChoice() === 'loading') return;
+    const session = this.pickerSession();
+    if (this.savingFor() === session) return;
+    this.savingFor.set(session);
     this.savingCode.set('save' in attempt ? attempt.save.foodCode : null);
-    const done = 'save' in attempt ? await this.facade.save(attempt.save) : await this.facade.remove(attempt.remove);
-    if (this.pickedIndex() === null) return; // closed meanwhile
+    const sent = this.queue.then(() =>
+      'save' in attempt ? this.facade.save(attempt.save) : this.facade.remove(attempt.remove),
+    );
+    this.queue = sent;
+    const done = await sent;
+    if (this.savingFor() === session) this.savingFor.set(null);
+    if (this.pickerSession() !== session) return; // closed meanwhile, perhaps another picker opened since
     if (done) this.closePicker();
     else this.failed.set(attempt);
   }

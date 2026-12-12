@@ -6,6 +6,7 @@ import {
   toDisplayedLines,
   readTags,
   cleanTag,
+  isText,
 } from './recipes.validators';
 
 const draft = (partial: Partial<DraftRecipe> = {}): DraftRecipe => ({
@@ -22,6 +23,14 @@ const errors = (b: DraftRecipe) => {
   return r.valid ? [] : r.errors;
 };
 const x = (n: number) => 'x'.repeat(n);
+
+describe('isText (recipes/T05 AC-7): the characters the API accepts in a name or a unit', () => {
+  it('refuses a control character but the spaces, and a lone surrogate half', () => {
+    expect(isText('sel fin\tde Guérande 😀\n')).toBe(true);
+    expect(isText('c.\u00a0à\u00a0s.\r\n')).toBe(true);
+    for (const bad of ['sel\u0007', '\u0000', '\u001b', 'sel\u000b', 'sel\u000c', 's\u001c', 's\u001d', 's\u001e', 's\u001f', 'x\u007f', '\u0085', 'a\ud83d', '\ude00a']) expect(isText(bad)).toBe(false);
+  });
+});
 
 describe('validateInput', () => {
   it('accepts a full recipe and trims every text', () => {
@@ -55,9 +64,9 @@ describe('validateInput', () => {
     expect(errors(draft({ tags: ['ok', x(31)] }))).toEqual([{ field: 'tags', code: 'too_long' }]);
   });
 
-  it('a server error on one tag shows under the tags field', () => {
+  it('a server error on one tag keeps its index (the form shows it under the tags field)', () => {
     expect(toDisplayedLines([{ field: 'tags[3]', code: 'too_long' }], { ingredients: [], steps: [] })).toEqual([
-      { field: 'tags', code: 'too_long' },
+      { field: 'tags[3]', code: 'too_long' },
     ]);
   });
 

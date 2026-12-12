@@ -1,10 +1,13 @@
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
+import { Router } from '@angular/router';
 import { appError } from '@app/shared-state/core';
 import { aButton, button, link, loadingVisible, panel, stepper, textsMessages } from '@app/ui-wrapper/testing';
 import { text } from '../../core/i18n/transloco-test';
 import { open, recipe } from '../screens.testing';
 import { CookContainer } from './cook-container';
+import { SCREEN_CHANGE_GAP_MS } from './cook-view';
 
 const loaded = { statusRecipe: 'success' as const, recipe: recipe() };
 const h1 = (root: HTMLElement) => root.querySelector('h1')?.textContent?.trim();
@@ -21,21 +24,32 @@ function key(name: string): KeyboardEvent {
   return event;
 }
 
-/** A finger move on the screen's content, from (x, y) by (dx, dy). */
-function swipe(root: HTMLElement, dx: number, dy = 0): void {
+/** A pointer event on the screen's content (jsdom has no PointerEvent: a MouseEvent carrying its fields). */
+function pointer(root: HTMLElement, type: string, x: number, y: number, fields: Partial<PointerEventInit> = {}): void {
   const area = root.querySelector('.swipe') as HTMLElement;
-  const at = (type: string, x: number, y: number) =>
-    area.dispatchEvent(
-      Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }), {
-        pointerId: 1,
-        isPrimary: true,
-      }),
-    );
-  at('pointerdown', 200, 300);
-  at('pointerup', 200 + dx, 300 + dy);
+  const init = { pointerId: 1, isPrimary: true, pointerType: 'touch', ...fields };
+  area.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }), init));
+}
+
+/** A move on the screen's content, from (200, 300) by (dx, dy): a finger unless `pointerType` says otherwise. */
+function swipe(root: HTMLElement, dx: number, dy = 0, pointerType = 'touch'): void {
+  pointer(root, 'pointerdown', 200, 300, { pointerType });
+  pointer(root, 'pointerup', 200 + dx, 300 + dy, { pointerType });
+}
+
+/**
+ * Lets `SCREEN_CHANGE_GAP_MS` pass (the clock is faked: Date only, the router's timers run). No
+ * `vi.waitFor` between: with fake timers it moves the clock on each of its tries.
+ */
+function later(ms = SCREEN_CHANGE_GAP_MS): void {
+  vi.setSystemTime(Date.now() + ms);
 }
 
 describe('Kitchen mode', () => {
+  // the clock of the 400 ms between two changes of screen (kitchen/T02 AC-1): `later()` moves it
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+  afterEach(() => vi.useRealTimers());
+
   // AC-1, AC-2, AC-9
   it('opens the recipe of the address on its ingredients screen; the document title is the recipe', async () => {
     const { facade, root } = await open('/cook/7', CookContainer, loaded);
@@ -60,8 +74,10 @@ describe('Kitchen mode', () => {
     await stable();
     expect(stepText(root)).toBe('Cuire.');
     expect(live(root)).toBe(text('cook.step', { number: 2, total: 3 }));
+    later();
     button(root, text('cook.previous')).press();
     await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
+    later();
     button(root, text('cook.previous')).press();
     await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=0'));
     await stable();
@@ -103,8 +119,161 @@ describe('Kitchen mode', () => {
     swipe(root, -120);
     await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=2'));
     await stable();
+    later();
     swipe(root, 120);
     await vi.waitFor(() => expect(router.url).toBe('/cook/7?step=1'));
+  });
+
+  describe('kitchen/T02', () => {
+    // kitchen/T02 AC-1
+    it('a double tap on Next moves one screen (and never finishes); two taps 400 ms apart move two', async () => {
+      const { root, router, stable } = await open('/cook/7?step=1', CookContainer, loaded);
+      button(root, text('cook.next')).press();
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+      later(SCREEN_CHANGE_GAP_MS - 1);
+      button(root, text('cook.next')).press(); // the same tap, made twice
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+      later(1);
+      button(root, text('cook.next')).press();
+      await stable();
+      expect(router.url).toBe('/cook/7?step=3');
+      button(root, text('cook.finish')).press(); // a double tap that reached the last step does not finish
+      await stable();
+      expect(router.url).toBe('/cook/7?step=3');
+      later();
+      button(root, text('cook.finish')).press();
+      await stable();
+      expect(router.url).toBe('/recipes/7');
+    });
+
+    // kitchen/T02 AC-1
+    it('a double tap on Previous, or a swipe right after a tap, moves one screen', async () => {
+      const { root, router, stable } = await open('/cook/7?step=3', CookContainer, loaded);
+      button(root, text('cook.previous')).press();
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+      button(root, text('cook.previous')).press();
+      swipe(root, 120);
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+      later();
+      swipe(root, 120);
+      await stable();
+      expect(router.url).toBe('/cook/7?step=1');
+      swipe(root, -120);
+      await stable();
+      expect(router.url).toBe('/cook/7?step=1');
+      later();
+      swipe(root, -120);
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+    });
+
+    // kitchen/T02 AC-4, AC-3
+    it('a mouse drag selects text and never swipes; a finger and a pen do; a second finger (pinch) cancels it', async () => {
+      const { root, router, stable } = await open('/cook/7?step=1', CookContainer, loaded);
+      swipe(root, -120, 0, 'mouse');
+      await stable();
+      expect(router.url).toBe('/cook/7?step=1');
+      swipe(root, -120, 0, 'pen');
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+      later();
+      pointer(root, 'pointerdown', 200, 300);
+      pointer(root, 'pointerdown', 260, 320, { pointerId: 2, isPrimary: false }); // the second finger of a pinch
+      pointer(root, 'pointerup', 60, 300);
+      await stable();
+      expect(router.url).toBe('/cook/7?step=2');
+      swipe(root, 120, 0, 'touch');
+      await stable();
+      expect(router.url).toBe('/cook/7?step=1');
+    });
+
+    /**
+     * The list, then the card, then the kitchen mode opened from it — as a person goes (the screen
+     * first opened by `open` is left behind in the history).
+     */
+    async function fromTheCard(state: Parameters<typeof open>[2], step = '') {
+      const opened = await open('/cook/7', CookContainer, state);
+      await opened.router.navigateByUrl('/recipes');
+      await opened.router.navigateByUrl('/recipes/7');
+      await opened.router.navigateByUrl(`/cook/7${step}`);
+      await opened.stable();
+      return opened;
+    }
+
+    /** Goes back once, as the phone's Back does, and lets the router follow. */
+    async function back(stable: () => Promise<void>): Promise<void> {
+      const location = TestBed.inject(Location);
+      const router = TestBed.inject(Router);
+      const before = location.path();
+      location.back();
+      await vi.waitFor(() => {
+        expect(location.path()).not.toBe(before);
+        expect(router.url).toBe(location.path());
+      });
+      await stable();
+    }
+
+    // kitchen/T02 AC-2, end review K1
+    it('"Finish", opened from the card: back in the history to it, and one Back then leaves the card', async () => {
+      const { root, router, stable } = await fromTheCard(loaded, '?step=3');
+      button(root, text('cook.finish')).press();
+      await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
+      await back(stable);
+      expect(router.url).toBe('/recipes');
+    });
+
+    // kitchen/T02 AC-2, end review K1
+    it('"Quit" too, after moves inside the kitchen mode; the address of the link stays the card', async () => {
+      const { root, router, stable } = await fromTheCard(loaded);
+      await router.navigateByUrl('/cook/7?step=2', { replaceUrl: true }); // a change of step, as "Next" makes it
+      await stable();
+      expect(link(root, text('cook.quit')).href()).toBe('/recipes/7');
+      link(root, text('cook.quit')).click();
+      await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
+      await back(stable);
+      expect(router.url).toBe('/recipes');
+    });
+
+    // kitchen/T02 AC-2, end review K1
+    it('and the "Quit" link of a failed opening', async () => {
+      const { root, router, stable } = await fromTheCard({ statusRecipe: 'error', errorRecipe: appError(500) });
+      link(root, text('cook.quit')).click();
+      await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
+      await back(stable);
+      expect(router.url).toBe('/recipes');
+    });
+
+    // kitchen/T02 AC-2
+    it('opened otherwise (its address, a reload, another page): leaving replaces it by the card, Back never reopens it', async () => {
+      const { root, router, stable } = await open('/cook/7?step=3', CookContainer, loaded);
+      await router.navigateByUrl('/recipes');
+      await router.navigateByUrl('/cook/7?step=3'); // from the list, not from the card
+      await stable();
+      button(root, text('cook.finish')).press();
+      await vi.waitFor(() => expect(router.url).toBe('/recipes/7'));
+      await back(stable);
+      expect(router.url).toBe('/recipes');
+
+      TestBed.resetTestingModule();
+      const cold = await open('/cook/7?step=2', CookContainer, loaded);
+      link(cold.root, text('cook.quit')).click();
+      await vi.waitFor(() => expect(cold.router.url).toBe('/recipes/7'));
+      expect(TestBed.inject(Location).path()).toBe('/recipes/7'); // the kitchen mode's entry was replaced
+
+      TestBed.resetTestingModule();
+      const failed = await open('/cook/7', CookContainer, { statusRecipe: 'error', errorRecipe: appError(500) });
+      await failed.router.navigateByUrl('/recipes');
+      await failed.router.navigateByUrl('/cook/7');
+      await failed.stable();
+      link(failed.root, text('cook.quit')).click();
+      await vi.waitFor(() => expect(failed.router.url).toBe('/recipes/7'));
+      await back(failed.stable);
+      expect(failed.router.url).toBe('/recipes');
+    });
   });
 
   // AC-3

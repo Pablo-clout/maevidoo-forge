@@ -13,15 +13,15 @@
 - kind: defect · size: S
 - where: `frontend/src/app/recipes/state/recipes/facade/recipes.facade.impl.ts:163-168, 201, 101-114, 257-264`; `frontend/src/app/recipes/detail/detail-container.ts:160-166`
 - check: `recipes.facade.impl.spec.ts:339-351` — un second `savePhoto` avec une autre image n'appelle pas `addPhoto`
-- status: open · batch B-2 (`epics/sweeps/code-2026-12-04.md`)
-- first seen: 2026-12-04 · last seen: 2026-12-04
+- status: fixed 7c4f8ac, 6767476 (recipes/T04)
+- first seen: 2026-12-04 · last seen: 2026-12-06
 
 ### C-3 · Moyenne — Ce qui est tapé pendant un enregistrement est perdu quand il réussit
 - kind: defect · size: S
 - where: `frontend/src/app/recipes/form/form-recipe.html:131`; `edit/edit-container.ts:126-131`; `new/new-container.ts:63-67`; `form/form-recipe.ts:179-186`; `form/input-guard.ts:13`
 - check: suivre `edit-container.ts:126` → `release()` → `hasChanges()` false → garde passe ; aucun spec ne tape pendant un envoi
-- status: open · batch B-2
-- first seen: 2026-12-04 · last seen: 2026-12-04
+- status: fixed 7c4f8ac (recipes/T04) — le formulaire est verrouillé (`inert`) pendant un enregistrement
+- first seen: 2026-12-04 · last seen: 2026-12-06
 
 ### P-3 · Proposition — Sortir les photos de la façade des recettes
 - kind: proposal · size: M
@@ -37,21 +37,21 @@
 - kind: debt · size: S
 - where: migrations Java de `backend/src/main/java/app/maevidoo/recipes/data/migration/` (V2 `TitleSortKey.MAX_LENGTH`, V3 `RecipeEntity.TAG_LENGTH`, `CATEGORY_LENGTH`, `SearchText.MAX_LENGTH`, `RecipeCategory.OTHER.name()`); `getChecksum()` null ; `ddl-auto=validate` ne compare pas les longueurs
 - check: `grep -n "TAG_LENGTH\|MAX_LENGTH\|getChecksum" backend/src/main/java/app/maevidoo/recipes/data/migration/*.java`
-- status: backlog — **à corriger avant d'élargir une colonne (voir C-9)** : figer les valeurs dans les migrations
+- status: fixed (recipes/T05)
 - first seen: 2026-12-04
 
 ### C-9 · Basse — Une étiquette de 21 syllabes hangul ou plus donne une erreur 500 (`fold_key` déborde ses 60 caractères)
 - kind: defect · size: S
 - where: `RecipeValidator.java:233` (longueur vérifiée avant pliage), colonne `fold_key` (V3, 2 × `TAG_LENGTH`), `TextFold`
 - check: `POST /api/recipes` avec l'étiquette `"각"×30` → 500 `internal_error`
-- status: backlog
+- status: fixed (recipes/T05)
 - first seen: 2026-12-04
 
 ### C-10 · Basse — N'importe quelle page ouverte dans le navigateur peut ajouter des photos (aucun contrôle d'origine)
 - kind: defect · size: S
 - where: `backend/src/main/java/app/maevidoo/recipes/service/RecipePhotoController.java` ; aucun filtre Origin/CORS dans `backend/src/main`
 - check: `curl -H 'Origin: https://evil.example' -F file=@x.png http://localhost:8080/api/recipes/<id>/photos` → 201
-- status: backlog
+- status: fixed (recipes/T05)
 - first seen: 2026-12-04
 
 ### C-11 · Basse — Photos en cache un an `immutable` alors que leurs ids peuvent revenir après une restauration de la base
@@ -93,21 +93,21 @@
 - kind: defect · size: S
 - where: `frontend/src/app/app.config.ts:17` (`provideHttpClient()` nu); `recipes.facade.impl.ts:118, 240`
 - check: `grep -rn "timeout\|interceptor" frontend/src` → rien côté HTTP
-- status: backlog
+- status: fixed (recipes/T05)
 - first seen: 2026-12-04
 
 ### C-17 · Basse — Une erreur qui n'est pas une `AppError` est traitée comme telle ; sur les photos, elle peut casser la fiche
 - kind: defect · size: S
 - where: `recipes/state/recipes/data/recipes.repository.ts:40,45,51` (mapper hors du `try`); `recipes.facade.impl.ts:250`; `recipes.model.ts:207`
 - check: comparer à `kitchen/.../cooking.repository.ts:22` qui garde le mapper dans le `try`
-- status: backlog
+- status: fixed (recipes/T05)
 - first seen: 2026-12-04
 
 ### C-18 · Basse — Les erreurs serveur sur `tags` et `category` sont filtrées avant le formulaire
 - kind: defect · size: S
 - where: `frontend/src/app/recipes/form/server-errors.ts:4` (`FORM_FIELD_PATTERN`); `form-recipe.ts:282`; `recipes.validators.ts:151`; backend `RecipeValidator.java:104-107, 229-235`
 - check: `node -e` avec `FORM_FIELD_PATTERN` sur `tags`, `tags[1]`, `category` → false
-- status: backlog
+- status: fixed (recipes/T05)
 - first seen: 2026-12-04
 
 ### C-19 · Basse — « Pas de réponse / réessayable » écrit en quatre endroits, et le commentaire d'`app-error.ts` contredit le mapper

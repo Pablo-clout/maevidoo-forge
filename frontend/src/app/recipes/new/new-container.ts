@@ -5,7 +5,7 @@ import { HeaderScreen } from '../header/header-screen';
 import { FormRecipe } from '../form/form-recipe';
 import { ScreenWithInput } from '../form/input-guard';
 import { Text, saveMessage } from '../form/messages';
-import { DraftRecipe, ErrorInput, DEFAULT_SERVINGS, RecipeInput, RecipesFacade, newDraft } from '../state/recipes';
+import { DraftRecipe, ErrorInput, DEFAULT_SERVINGS, Recipe, RecipeInput, RecipesFacade, newDraft, saveOutcomeUnknown } from '../state/recipes';
 import { errorsOfFields } from '../form/server-errors';
 import { ImportPhotoView } from './import-photo-view';
 
@@ -69,6 +69,16 @@ export class NewContainer implements ScreenWithInput {
   protected readonly message = signal<Text | null>(null);
   /** Set when the screen is left: an answer arriving later no longer navigates nor shows anything. */
   private left = false;
+  /**
+   * The save running, or null. Leaving waits for it, so that a recipe it creates is opened rather than
+   * left behind without a word.
+   */
+  private saving: Promise<Recipe | null> | null = null;
+  /**
+   * The person went back (or forward) in the history while a save ran: the browser already shows the
+   * entry they went to, so the recipe saved is opened as a new entry after it, not in its place.
+   */
+  private leftByHistory = false;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -84,21 +94,37 @@ export class NewContainer implements ScreenWithInput {
   }
 
   hasChanges(): boolean {
-    return this.form().hasChanges();
+    return this.saving !== null || this.form().hasChanges();
   }
 
-  confirmExit(): Promise<boolean> {
-    return this.form().confirmExit();
+  /**
+   * While a save runs, leaving (back, a link) first waits for it: once saved, the recipe opens instead
+   * (`save` goes there, this navigation is dropped); once failed, "Leave without saving?" as usual — or,
+   * when its outcome is unknown (no answer, a server error), the question says the recipe may already be
+   * saved.
+   */
+  async confirmExit(): Promise<boolean> {
+    if (this.saving) {
+      this.leftByHistory = this.router.currentNavigation()?.trigger === 'popstate';
+      if (await this.saving) return false;
+      this.leftByHistory = false;
+    }
+    if (!this.form().hasChanges()) return true;
+    const error = this.facade.errorSave();
+    return this.form().confirmExit(error !== null && saveOutcomeUnknown(error));
   }
 
   protected async save(input: RecipeInput): Promise<void> {
     this.message.set(null);
     this.serverErrors.set([]);
-    const recipe = await this.facade.save(input);
+    const saving = this.facade.save(input);
+    this.saving = saving;
+    const recipe = await saving;
+    this.saving = null;
     if (this.left) return;
     if (recipe) {
       this.form().release();
-      await this.router.navigate(['/recipes', recipe.id], { replaceUrl: true });
+      await this.router.navigate(['/recipes', recipe.id], { replaceUrl: !this.leftByHistory });
       return;
     }
     const error = this.facade.errorSave();

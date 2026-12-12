@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { CompositionRepository } from './composition.repository';
 
-const amount = (value: number, complete = true) => ({ value, complete });
+const amount = (value: number, complete = true, known = true) => ({ value, complete, known });
 const nutrients = {
   energyKcal: amount(523),
   protein: amount(12.3),
@@ -80,7 +80,7 @@ describe('CompositionRepository', () => {
     const composition = await composed;
     expect(composition.ingredients[0].food).toEqual({ code: '9410', name: 'Farine de blé' });
     expect(composition.ingredients[1]).toEqual({ name: 'sel', food: null, matchedBy: 'none', grams: null, weight: 'unknown' });
-    expect(composition.perServing.saturatedFat).toEqual({ value: 8.5, complete: false });
+    expect(composition.perServing.saturatedFat).toEqual({ value: 8.5, complete: false, known: true });
     expect(composition.uncounted).toBe(1);
     expect(composition.estimated).toBe(false);
   });
@@ -91,6 +91,13 @@ describe('CompositionRepository', () => {
     expect(req.request.params.get('q')).toBe('farine de blé');
     req.flush({ items: [{ code: '9436', name: 'Farine de blé' }], page: 0, size: 20, totalItems: 1, totalPages: 1 });
     expect(await found).toEqual([{ code: '9436', name: 'Farine de blé' }]);
+  });
+
+  // nutrition/T04 (C-31): half an emoji cannot go in an address — a rejected AppError, never a throw nor a wait
+  it('a text the address cannot hold rejects with an AppError, without a request', async () => {
+    await expect(repository.searchFoods('sel \ud83e')).rejects.toEqual({ status: 0, code: null, fields: [] });
+    await expect(repository.forget('sel \ud83e')).rejects.toEqual({ status: 0, code: null, fields: [] });
+    http.expectNone(() => true);
   });
 
   it('PUT /api/nutrition/choices and DELETE /api/nutrition/choices?ingredient=', async () => {
@@ -123,5 +130,17 @@ describe('CompositionRepository', () => {
     controller.abort();
     expect(req.cancelled).toBe(true);
     await expect(aborted).rejects.toMatchObject({ status: 0 });
+  });
+
+  it('a 200 answer that is not the contract: logged once, rejects as 500 malformed_answer (the shared rule)', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const foods = repository.searchFoods('lait');
+      http.expectOne((r) => r.url === '/api/nutrition/foods').flush({ items: null });
+      await expect(foods).rejects.toEqual({ status: 500, code: 'malformed_answer', fields: [] });
+      expect(log).toHaveBeenCalledTimes(1);
+    } finally {
+      log.mockRestore();
+    }
   });
 });

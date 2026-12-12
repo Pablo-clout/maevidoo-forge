@@ -122,6 +122,31 @@ describe('Recipe detail — photos', () => {
     expect(add.hasFocus()).toBe(true);
   });
 
+  // recipes/T05 AC-3
+  it('a picture chosen while another send runs is not sent, and the card says so; « Retry » keeps the first one', async () => {
+    const { facade, root, stable } = await open('/recipes/7', DetailContainer, withPhotos(4));
+    const end = answer(facade, 'network');
+    const first = new File(['a'], 'a.jpg', { type: 'image/jpeg' });
+    choose(root, first);
+    await stable();
+    const second = new File(['b'], 'b.jpg', { type: 'image/jpeg' });
+    choose(root, second);
+    await stable();
+    expect(facade.callsOf('savePhoto')).toEqual([[first]]);
+    expect(messages(root).map((m) => [m.text(), m.role(), m.variant()])).toContainEqual([text('detail.photos.busy'), 'status', 'warning']);
+
+    end();
+    await vi.waitFor(() => expect(aButton(root, text('common.retry'))).toBe(true));
+    // the change that stood in the way ended: « en cours » no longer stands
+    expect(messages(root).map((m) => m.text())).not.toContain(text('detail.photos.busy'));
+    answer(facade, photos(4, 8))();
+    button(root, text('common.retry')).press();
+    await vi.waitFor(() => expect(thumbnails(root)).toHaveLength(2));
+    // the picture retried is the one being sent, not the one ignored; the message went with the new send
+    expect(facade.callsOf('savePhoto')).toEqual([[first], [first]]);
+    expect(messages(root).map((m) => m.text())).not.toContain(text('detail.photos.busy'));
+  });
+
   it('a new photo action takes the previous outcome (« Photo ajoutée »…) off the screen', async () => {
     const { facade, root, stable } = await open('/recipes/7', DetailContainer, withPhotos(5, 2));
     const announcer = TestBed.inject(Announcer);
